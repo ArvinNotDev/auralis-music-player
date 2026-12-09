@@ -1,5 +1,14 @@
 allprojects {
     repositories {
+        maven {
+            name = "MyketGoogleMirror"
+            url = uri("https://maven.myket.ir")
+            content {
+                includeGroupByRegex("androidx(\\..*)?")
+                includeGroupByRegex("com\\.android\\.tools(\\..*)?")
+            }
+        }
+
         google()
         mavenCentral()
     }

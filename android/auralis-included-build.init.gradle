@@ -1,0 +1,32 @@
+gradle.beforeProject { project ->
+    project.buildscript.repositories.maven {
+        name = 'MyketAndroidBuildscriptMirror'
+        url = uri('https://maven.myket.ir')
+        content {
+            includeGroupByRegex('com\\.android\\.tools(\\..*)?')
+            includeGroup('androidx.annotation')
+            includeGroup('androidx.databinding')
+            includeGroup('com.android.databinding')
+            includeGroup('com.android')
+        }
+    }
+}
+
+gradle.settingsEvaluated { settings ->
+    def buildDirectory = settings.settingsDir.canonicalFile
+        .toPath()
+        .toString()
+        .replace('\\', '/')
+
+    if (buildDirectory.endsWith('/packages/flutter_tools/gradle')) {
+        settings.dependencyResolutionManagement.repositories.maven {
+            name = 'MyketFlutterGradleMirror'
+            url = uri('https://maven.myket.ir')
+            content {
+                includeGroup('androidx.annotation')
+                includeGroup('com.android.tools.build')
+                includeGroup('com.android')
+            }
+        }
+    }
+}
