@@ -32,6 +32,10 @@ migrate_working_dir/
 .pub-cache-auralis-*/
 .pub/
 /build/
+/android/build/
+/windows/flutter/generated_plugin_registrant.cc
+/windows/flutter/generated_plugin_registrant.h
+/windows/flutter/generated_plugins.cmake
 /coverage/
 
 # Symbolication related
