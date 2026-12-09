@@ -58,7 +58,11 @@ class AuralisPlaybackHandler extends BaseAudioHandler
 
   Future<void> playTrack(Track track, List<Track> library) async {
     final index = library.indexWhere((item) => item.id == track.id);
-    await playTracks(library, initialIndex: index < 0 ? 0 : index);
+    if (index < 0) {
+      await playTracks([track]);
+    } else {
+      await playTracks(library, initialIndex: index);
+    }
   }
 
   @override
@@ -233,11 +237,11 @@ class AuralisPlaybackHandler extends BaseAudioHandler
     album: track.album,
     duration: track.duration,
     artUri: track.artworkPath == null ? null : Uri.file(track.artworkPath!),
-    extras: {'path': track.path},
+    extras: {'path': track.playbackLocation},
   );
 
   static AudioSource _source(Track track) =>
-      AudioSource.file(track.path, tag: _mediaItem(track));
+      AudioSource.uri(track.playbackUri, tag: _mediaItem(track));
 
   Track? _trackFrom(MediaItem item) {
     final existing = _tracks.where((track) => track.id == item.id).firstOrNull;

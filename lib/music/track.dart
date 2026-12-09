@@ -11,6 +11,11 @@ class Track {
     this.playCount = 0,
     this.artworkPath,
     this.importOrder = 0,
+    this.mediaUri,
+    this.sourceFolder,
+    this.fileName,
+    this.albumArtist,
+    this.genre,
   });
 
   final String id;
@@ -24,22 +29,35 @@ class Track {
   final int playCount;
   final String? artworkPath;
   final int importOrder;
+  final String? mediaUri, sourceFolder, fileName, albumArtist, genre;
+  String get playbackLocation => mediaUri ?? path;
+  Uri get playbackUri => playbackLocation.startsWith('content:')
+      ? Uri.parse(playbackLocation)
+      : Uri.file(playbackLocation);
 
   Duration get duration => Duration(milliseconds: durationMs);
 
-  factory Track.fromMap(Map<String, Object?> map) => Track(
-    id: map['id']! as String,
-    path: map['path']! as String,
-    title: map['title']! as String,
-    artist: map['artist']! as String,
-    album: map['album']! as String,
-    durationMs: map['duration_ms'] as int? ?? 0,
-    trackNumber: map['track_number'] as int?,
-    favorite: (map['favorite'] as int? ?? 0) == 1,
-    playCount: map['play_count'] as int? ?? 0,
-    artworkPath: map['artwork_path'] as String?,
-    importOrder: map['import_order'] as int? ?? 0,
-  );
+  factory Track.fromMap(Map<String, Object?> map, {bool useMedia = true}) =>
+      Track(
+        id: map['id']! as String,
+        path: map['path']! as String,
+        title: map['title']! as String,
+        artist: map['artist']! as String,
+        album: map['album']! as String,
+        durationMs: map['duration_ms'] as int? ?? 0,
+        trackNumber: map['track_number'] as int?,
+        favorite: (map['favorite'] as int? ?? 0) == 1,
+        playCount: map['play_count'] as int? ?? 0,
+        artworkPath: map['artwork_path'] as String?,
+        importOrder: map['import_order'] as int? ?? 0,
+        mediaUri: useMedia && (map['available'] as int? ?? 1) == 1
+            ? map['media_uri'] as String?
+            : null,
+        sourceFolder: map['folder'] as String?,
+        fileName: map['file_name'] as String?,
+        albumArtist: map['album_artist'] as String?,
+        genre: map['genre'] as String?,
+      );
 
   Map<String, Object?> toMap() => {
     'id': id,

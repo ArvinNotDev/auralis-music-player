@@ -2,15 +2,23 @@ import 'dart:io';
 import 'dart:isolate';
 
 import 'package:audio_metadata_reader/audio_metadata_reader.dart';
+import 'package:flutter/services.dart';
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 import 'package:sqflite/sqflite.dart';
 
 import 'track.dart';
 
+const mediaChannel = MethodChannel('dev.auralis.music/discovery');
+
 class LibraryStore {
   LibraryStore._(this._db);
   final Database _db;
+  bool mediaAccess = false;
+  final _albumArt = <(String, int), String?>{};
+  String get _visible => mediaAccess
+      ? "(available = 1 OR (path NOT LIKE 'content:%' AND path NOT LIKE 'retired:%' AND (source_path IS NULL OR source_path != path)))"
+      : "path NOT LIKE 'content:%' AND path NOT LIKE 'retired:%'";
   static const _extensions = {
     '.mp3',
     '.flac',
@@ -26,7 +34,7 @@ class LibraryStore {
     final dir = await getApplicationSupportDirectory();
     final db = await openDatabase(
       p.join(dir.path, 'auralis_library.db'),
-      version: 2,
+      version: 3,
       onConfigure: (db) async => db.execute('PRAGMA foreign_keys = ON'),
       onCreate: (db, version) async {
         await db.execute('''CREATE TABLE tracks(
@@ -43,32 +51,342 @@ class LibraryStore {
           PRIMARY KEY(playlist_id, track_id),
           FOREIGN KEY(playlist_id) REFERENCES playlists(id) ON DELETE CASCADE,
           FOREIGN KEY(track_id) REFERENCES tracks(id) ON DELETE CASCADE)''');
+        await _installMediaIndex(db);
       },
       onUpgrade: (db, oldVersion, newVersion) async {
         if (oldVersion < 2) {
           await db.execute('ALTER TABLE tracks ADD COLUMN artwork_path TEXT');
         }
+        if (oldVersion < 3) await _installMediaIndex(db);
       },
     );
     return LibraryStore._(db);
+  }
+
+  static Future<void> _installMediaIndex(Database db) async {
+    for (final column in [
+      'media_uri TEXT',
+      'media_volume TEXT',
+      'media_signature TEXT',
+      'source_path TEXT',
+      'file_name TEXT',
+      'folder TEXT',
+      'album_artist TEXT',
+      'genre TEXT',
+      'media_size INTEGER',
+      'available INTEGER NOT NULL DEFAULT 1',
+      'media_seen INTEGER',
+    ]) {
+      await db.execute('ALTER TABLE tracks ADD COLUMN $column');
+    }
+    await db.execute(
+      'CREATE UNIQUE INDEX tracks_media_uri ON tracks(media_uri)',
+    );
+    await db.execute(
+      'CREATE INDEX tracks_media_volume ON tracks(media_volume)',
+    );
+    await db.execute('CREATE INDEX tracks_source_path ON tracks(source_path)');
+    await db.execute(
+      'CREATE INDEX tracks_match_title ON tracks(title COLLATE NOCASE)',
+    );
+    await db.execute(
+      'CREATE INDEX tracks_match_file ON tracks(file_name COLLATE NOCASE)',
+    );
+    await db.execute('''CREATE TABLE media_sync(volume TEXT PRIMARY KEY,
+      version TEXT NOT NULL, generation INTEGER, checked INTEGER NOT NULL,
+      attached INTEGER NOT NULL DEFAULT 1)''');
+  }
+
+  Track _decode(Map<String, Object?> row) =>
+      Track.fromMap(row, useMedia: mediaAccess);
+
+  Future<String> deviceArtworkDirectory() async {
+    _albumArt.clear();
+    return p.join(
+      (await getApplicationSupportDirectory()).path,
+      'media-artwork',
+    );
+  }
+
+  Future<Map<String, Object?>?> scanState(String volume) async =>
+      (await _db.query(
+        'media_sync',
+        where: 'volume = ?',
+        whereArgs: [volume],
+        limit: 1,
+      )).firstOrNull;
+
+  Future<int> indexedMediaCount() async =>
+      Sqflite.firstIntValue(
+        await _db.rawQuery(
+          'SELECT COUNT(*) FROM tracks WHERE media_uri IS NOT NULL AND available = 1',
+        ),
+      ) ??
+      0;
+
+  Future<int> hideDetachedVolumes(Iterable<String> names) =>
+      _db.transaction((txn) async {
+        final keep = names.toList();
+        final marks = List.filled(keep.length, '?').join(',');
+        final missing = keep.isEmpty ? '1 = 1' : 'volume NOT IN ($marks)';
+        await txn.update(
+          'media_sync',
+          {'attached': 0},
+          where: missing,
+          whereArgs: keep,
+        );
+        return txn.update(
+          'tracks',
+          {'available': 0},
+          where: keep.isEmpty
+              ? 'media_volume IS NOT NULL AND available = 1'
+              : 'media_volume NOT IN ($marks) AND available = 1',
+          whereArgs: keep,
+        );
+      });
+
+  Future<void> markMediaSeen(
+    String volume,
+    Iterable<String> uris,
+    int token,
+  ) async {
+    final list = uris.toList();
+    if (list.isEmpty) return;
+    await _db.update(
+      'tracks',
+      {'media_seen': token},
+      where:
+          'media_volume = ? AND media_uri IN (${List.filled(list.length, '?').join(',')})',
+      whereArgs: [volume, ...list],
+    );
+  }
+
+  Future<void> finishMediaVolume(
+    String volume,
+    int token,
+    Map<String, Object?> info,
+    int checked,
+  ) => _db.transaction((txn) async {
+    await txn.rawUpdate(
+      '''UPDATE tracks SET available = CASE WHEN media_seen = ? THEN 1 ELSE 0 END
+        WHERE media_volume = ? AND media_uri IS NOT NULL AND
+        available != CASE WHEN media_seen = ? THEN 1 ELSE 0 END''',
+      [token, volume, token],
+    );
+    await txn.insert('media_sync', {
+      'volume': volume,
+      'version': info['version'],
+      'generation': info['generation'],
+      'checked': checked,
+      'attached': 1,
+    }, conflictAlgorithm: ConflictAlgorithm.replace);
+  });
+
+  static Future<bool> _sameFile(String uri, String path, Object? size) async {
+    if (!Platform.isAndroid || size == null) return false;
+    try {
+      return await mediaChannel.invokeMethod<bool>('sameFile', {
+            'uri': uri,
+            'path': path,
+            'size': size,
+          }) ??
+          false;
+    } on PlatformException {
+      return false;
+    } on MissingPluginException {
+      return false;
+    }
+  }
+
+  static String _canonical(String path) => p
+      .normalize(path)
+      .replaceFirst(
+        RegExp(r'^(/sdcard|/storage/self/primary)(?=/|$)'),
+        '/storage/emulated/0',
+      );
+
+  Future<({int added, bool changed})> indexMediaPage(
+    String volume,
+    String version,
+    List<Map<String, Object?>> rows,
+    String directory,
+  ) async {
+    var added = 0;
+    var changed = false;
+    for (final row in rows) {
+      final uri = row['uri'] as String?;
+      if (uri == null) continue;
+      final rawPath = row['source'] as String?;
+      final source = rawPath == null || !rawPath.startsWith('/')
+          ? null
+          : _canonical(rawPath);
+      final name = row['name'] as String?;
+      final title =
+          _clean(row['title'] as String?) ??
+          p.basenameWithoutExtension(name ?? rawPath ?? '${row['key']}');
+      final artist = _clean(row['artist'] as String?) ?? 'Unknown artist';
+      final album = _clean(row['album'] as String?) ?? 'Unknown album';
+      final folder = row['folder'] as String?;
+      final signature = [
+        version,
+        row['generation'],
+        row['modified'],
+        row['size'],
+        source,
+        name,
+        title,
+        artist,
+        album,
+        folder,
+        row['albumArtist'],
+        row['genre'],
+        row['duration'],
+        row['track'],
+      ].toString();
+      final existing = (await _db.query(
+        'tracks',
+        where: 'media_uri = ?',
+        whereArgs: [uri],
+        limit: 1,
+      )).firstOrNull;
+      if (existing?['media_signature'] == signature) continue;
+      // An ID may be reused after MediaStore rebuilds. Never move user data
+      // to a different known source path solely because the URI is the same.
+      final reused =
+          existing != null &&
+          existing['source_path'] != null &&
+          source != null &&
+          existing['source_path'] != source &&
+          (existing['available'] != 1 ||
+              !(existing['media_signature'] as String? ?? '').startsWith(
+                '[$version,',
+              ));
+      var match = reused ? null : existing;
+      if (match == null && source != null) {
+        final primaryAlias = source.startsWith('/storage/emulated/0/')
+            ? source.replaceFirst('/storage/emulated/0', '/sdcard')
+            : source;
+        match = (await _db.query(
+          'tracks',
+          where: '(path = ? OR path = ? OR source_path = ?) AND (media_uri IS NULL OR available = 0)',
+          whereArgs: [source, primaryAlias, source],
+          orderBy: 'available DESC, rowid ASC',
+          limit: 1,
+        )).firstOrNull;
+      }
+      if (match == null) {
+        final duration = row['duration'] as int? ?? 0;
+        final candidates = await _db.query(
+          'tracks',
+          where: "media_uri IS NULL AND path NOT LIKE 'retired:%' AND ((title = ? COLLATE NOCASE AND duration_ms BETWEEN ? AND ?) OR file_name = ? COLLATE NOCASE)",
+          whereArgs: [title, duration - 1500, duration + 1500, name ?? ''],
+        );
+        for (final candidate in candidates) {
+          if (await _sameFile(uri, candidate['path']! as String, row['size'])) {
+            match = candidate;
+            break;
+          }
+        }
+      }
+      String? art;
+      final albumKey = row['albumKey'] as int?;
+      final key = albumKey == null || album == 'Unknown album'
+          ? null
+          : (volume, albumKey);
+      if (key != null) art = _albumArt[key];
+      if (art == null) {
+        try {
+          art = await mediaChannel.invokeMethod<String>('artwork', {
+            'uri': uri,
+            'directory': directory,
+            'modified': row['modified'],
+            'generation': row['generation'],
+            'version': version,
+          });
+        } on PlatformException {
+          /* Artwork is optional. */
+        }
+        if (key != null && art != null) {
+          if (_albumArt.length >= 256) _albumArt.remove(_albumArt.keys.first);
+          _albumArt[key] = art;
+        }
+      }
+      final matched = match;
+      final inserted = await _db.transaction((txn) async {
+        if (reused) {
+          final previous = existing;
+          await txn.update(
+            'tracks',
+            {
+              'media_uri': null,
+              'media_volume': null,
+              'available': 0,
+              if ((previous['path']! as String).startsWith('content:'))
+                'path': 'retired:${previous['id']}',
+            },
+            where: 'id = ?',
+            whereArgs: [previous['id']],
+          );
+        }
+        final data = <String, Object?>{
+          'media_uri': uri,
+          'media_volume': volume,
+          'media_signature': signature,
+          'source_path': source,
+          'file_name': name,
+          'folder': folder,
+          'media_size': row['size'],
+          'available': 1,
+          'title': title,
+          'artist': row['artist'] ?? matched?['artist'] ?? artist,
+          'album': row['album'] ?? matched?['album'] ?? album,
+          'duration_ms': (row['duration'] as int? ?? 0) > 0
+              ? row['duration']
+              : matched?['duration_ms'] ?? 0,
+          'track_number': row['track'] ?? matched?['track_number'],
+          'album_artist': row['albumArtist'] ?? matched?['album_artist'],
+          'genre': row['genre'] ?? matched?['genre'],
+          'artwork_path': art ?? matched?['artwork_path'],
+        };
+        if (matched != null) {
+          await txn.update(
+            'tracks',
+            data,
+            where: 'id = ?',
+            whereArgs: [matched['id']],
+          );
+          return false;
+        }
+        await txn.insert('tracks', {
+          ...data,
+          'id': '$uri@${DateTime.now().microsecondsSinceEpoch}',
+          'path': uri,
+        });
+        return true;
+      });
+      changed = true;
+      if (inserted) added++;
+    }
+    return (added: added, changed: changed);
   }
 
   Future<List<Track>> tracks() async {
     final rows = await _db.query(
       'tracks',
       columns: ['*', 'rowid AS import_order'],
+      where: _visible,
       orderBy: 'title COLLATE NOCASE',
     );
-    return rows.map(Track.fromMap).toList();
+    return rows.map(_decode).toList();
   }
 
   Future<List<Track>> favorites() async {
     final rows = await _db.query(
       'tracks',
-      where: 'favorite = 1',
+      where: 'favorite = 1 AND ($_visible)',
       orderBy: 'title COLLATE NOCASE',
     );
-    return rows.map(Track.fromMap).toList();
+    return rows.map(_decode).toList();
   }
 
   Future<int> importPaths(Iterable<String> paths) async {
@@ -89,16 +407,52 @@ class LibraryStore {
         final data = await Isolate.run(
           () => _readMetadata(path, artworkDir.path),
         );
-        await _db.insert(
-          'tracks',
-          data,
-          conflictAlgorithm: ConflictAlgorithm.ignore,
-        );
-        if (await _db
-            .rawQuery('SELECT changes() AS changed')
-            .then((rows) => rows.first['changed'] == 1)) {
-          imported++;
+        if (mediaAccess) {
+          final samePath = await _db.query(
+            'tracks',
+            columns: ['id'],
+            where: 'source_path = ? AND available = 1',
+            whereArgs: [_canonical(path)],
+            limit: 1,
+          );
+          if (samePath.isNotEmpty) continue;
+          final duration = data['duration_ms'] as int? ?? 0;
+          final candidates = await _db.query(
+            'tracks',
+            columns: ['media_uri', 'media_size'],
+            where: 'media_uri IS NOT NULL AND available = 1 AND ((title = ? COLLATE NOCASE AND duration_ms BETWEEN ? AND ?) OR file_name = ? COLLATE NOCASE)',
+            whereArgs: [
+              data['title'],
+              duration - 1500,
+              duration + 1500,
+              p.basename(path),
+            ],
+          );
+          var matched = false;
+          for (final candidate in candidates) {
+            if (await _sameFile(
+              candidate['media_uri']! as String,
+              path,
+              candidate['media_size'],
+            )) {
+              matched = true;
+              break;
+            }
+          }
+          if (matched) continue;
         }
+        final inserted = await _db.transaction((txn) async {
+          await txn.insert(
+            'tracks',
+            data,
+            conflictAlgorithm: ConflictAlgorithm.ignore,
+          );
+          return Sqflite.firstIntValue(
+                await txn.rawQuery('SELECT changes()'),
+              ) ==
+              1;
+        });
+        if (inserted) imported++;
       } on Object {
         // Invalid or unsupported files are skipped without stopping the scan.
       }
@@ -131,6 +485,8 @@ class LibraryStore {
     return {
       'id': path,
       'path': path,
+      'file_name': p.basename(path),
+      'folder': p.dirname(path),
       'title': _clean(meta.title) ?? base,
       'artist': _clean(meta.artist) ?? 'Unknown artist',
       'album': _clean(meta.album) ?? 'Unknown album',
@@ -196,12 +552,14 @@ class LibraryStore {
   }
 
   Future<Map<String, List<Track>>> playlistPreviews() async {
-    final rows = await _db.rawQuery('''SELECT playlist_tracks.playlist_id,
+    final rows = await _db.rawQuery(
+      '''SELECT playlist_tracks.playlist_id,
       tracks.* FROM playlist_tracks JOIN tracks ON tracks.id = playlist_tracks.track_id
-      ORDER BY playlist_tracks.playlist_id, playlist_tracks.position''');
+      WHERE ($_visible) ORDER BY playlist_tracks.playlist_id, playlist_tracks.position''',
+    );
     final result = <String, List<Track>>{};
     for (final row in rows) {
-      (result[row['playlist_id']! as String] ??= []).add(Track.fromMap(row));
+      (result[row['playlist_id']! as String] ??= []).add(_decode(row));
     }
     return result;
   }
@@ -210,10 +568,10 @@ class LibraryStore {
     final rows = await _db.rawQuery(
       '''SELECT tracks.* FROM tracks
       JOIN playlist_tracks ON tracks.id = playlist_tracks.track_id
-      WHERE playlist_tracks.playlist_id = ? ORDER BY playlist_tracks.position''',
+      WHERE playlist_tracks.playlist_id = ? AND ($_visible) ORDER BY playlist_tracks.position''',
       [playlistId],
     );
-    return rows.map(Track.fromMap).toList();
+    return rows.map(_decode).toList();
   }
 
   Future<void> removeFromPlaylist(String playlistId, String trackId) async {

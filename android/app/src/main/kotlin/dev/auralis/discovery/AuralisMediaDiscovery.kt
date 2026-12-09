@@ -1,0 +1,239 @@
+package dev.auralis.discovery
+
+import android.Manifest
+import android.app.Activity
+import android.content.ContentResolver
+import android.content.ContentUris
+import android.content.Context
+import android.content.Intent
+import android.content.pm.PackageManager
+import android.media.MediaMetadataRetriever
+import android.net.Uri
+import android.os.Build
+import android.os.Bundle
+import android.provider.MediaStore
+import android.provider.Settings
+import io.flutter.plugin.common.BinaryMessenger
+import io.flutter.plugin.common.MethodCall
+import io.flutter.plugin.common.MethodChannel
+import java.io.File
+import java.io.InputStream
+import java.util.concurrent.Executors
+
+/** Attach to the existing audio_service activity; do not replace its superclass. */
+class AuralisMediaDiscovery(private val activity: Activity, messenger: BinaryMessenger) {
+    companion object {
+        private const val REQUEST = 24679
+        private const val LIMIT = 128
+        private val audioExtensions = setOf("mp3", "flac", "wav", "m4a", "aac", "ogg", "opus", "wma", "mp4", "aiff", "aif", "amr", "mka", "oga", "weba")
+    }
+
+    private val channel = MethodChannel(messenger, "dev.auralis.music/discovery")
+    private val worker = Executors.newSingleThreadExecutor()
+    private val resolver = activity.contentResolver
+    private val prefs = activity.getSharedPreferences("auralis.permissions", Context.MODE_PRIVATE)
+    private var pending: MethodChannel.Result? = null
+
+    init { channel.setMethodCallHandler(::handle) }
+
+    private val permission: String
+        get() = if (Build.VERSION.SDK_INT >= 33) "android.permission.READ_MEDIA_AUDIO" else Manifest.permission.READ_EXTERNAL_STORAGE
+
+    private fun access(): String = when {
+        Build.VERSION.SDK_INT < 23 || activity.checkSelfPermission(permission) == PackageManager.PERMISSION_GRANTED -> "granted"
+        activity.shouldShowRequestPermissionRationale(permission) -> "denied"
+        prefs.getBoolean(permission, false) -> "blocked"
+        else -> "needed"
+    }
+
+    fun onRequestPermissionsResult(requestCode: Int): Boolean {
+        if (requestCode != REQUEST) return false
+        val callback = pending ?: return false
+        pending = null
+        // Store a denial only after Android actually returns a request result.
+        prefs.edit().putBoolean(permission, access() != "granted").apply()
+        callback.success(access())
+        return true
+    }
+
+    fun close() {
+        channel.setMethodCallHandler(null)
+        pending?.error("detached", "Host activity detached", null)
+        pending = null
+        worker.shutdownNow()
+    }
+
+    private fun handle(call: MethodCall, result: MethodChannel.Result) {
+        when (call.method) {
+            "access" -> result.success(access())
+            "request" -> {
+                val status = access()
+                if (status == "granted" || status == "blocked" || Build.VERSION.SDK_INT < 23) {
+                    result.success(status)
+                } else if (pending != null) {
+                    result.error("busy", "Permission request already active", null)
+                } else {
+                    pending = result
+                    try { activity.requestPermissions(arrayOf(permission), REQUEST) }
+                    catch (e: Exception) { pending = null; result.error("permission", e.message, null) }
+                }
+            }
+            "settings" -> try {
+                activity.startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", activity.packageName, null)))
+                result.success(null)
+            } catch (e: Exception) { result.error("settings", e.message, null) }
+            "volumes", "page", "artwork", "sameFile" -> worker.execute {
+                try {
+                    check(access() == "granted") { "Audio permission unavailable" }
+                    val data: Any? = when (call.method) {
+                        "volumes" -> volumes()
+                        "page" -> page(call)
+                        "artwork" -> artwork(call)
+                        else -> sameFile(call)
+                    }
+                    activity.runOnUiThread { result.success(data) }
+                } catch (e: Exception) {
+                    activity.runOnUiThread { result.error("media_store", e.message, null) }
+                }
+            }
+            else -> result.notImplemented()
+        }
+    }
+
+    private fun names(): Set<String> = if (Build.VERSION.SDK_INT >= 29) MediaStore.getExternalVolumeNames(activity) else setOf("external")
+
+    private fun volumes(): List<Map<String, Any?>> = names().sorted().map { name ->
+        mapOf("name" to name, "version" to when {
+            Build.VERSION.SDK_INT >= 30 -> MediaStore.getVersion(activity, name)
+            Build.VERSION.SDK_INT >= 29 -> MediaStore.getVersion(activity)
+            else -> "legacy"
+        }, "generation" to if (Build.VERSION.SDK_INT >= 30) MediaStore.getGeneration(activity, name) else null)
+    }
+
+    private fun page(call: MethodCall): List<Map<String, Any?>> {
+        val volume = requireNotNull(call.argument<String>("volume"))
+        require(volume in names()) { "Media volume unavailable" }
+        val after = call.argument<Number>("after")?.toLong() ?: -1L
+        val since = call.argument<Number>("since")?.toLong()
+        val through = call.argument<Number>("through")?.toLong()
+        val identities = call.argument<Boolean>("identities") == true
+        val columns = mutableListOf("_id", "_display_name", "mime_type", "is_music")
+        if (!identities) {
+            columns += listOf("_data", "title", "artist", "album", "album_id", "duration", "track", "date_modified", "_size")
+            if (Build.VERSION.SDK_INT >= 29) columns += "relative_path"
+            if (Build.VERSION.SDK_INT >= 30) columns += listOf("generation_modified", "album_artist", "genre")
+        }
+        var selection = "_id > ?"
+        val args = mutableListOf(after.toString())
+        if (Build.VERSION.SDK_INT >= 30 && !identities) {
+            if (since != null) { selection += " AND (generation_modified > ? OR generation_added > ?)"; args += since.toString(); args += since.toString() }
+            if (through != null) { selection += " AND generation_modified <= ?"; args += through.toString() }
+        }
+        val base = MediaStore.Audio.Media.getContentUri(volume)
+        fun query(projection: List<String>) = if (Build.VERSION.SDK_INT >= 26) {
+            resolver.query(base, projection.toTypedArray(), Bundle().apply {
+                putString(ContentResolver.QUERY_ARG_SQL_SELECTION, selection)
+                putStringArray(ContentResolver.QUERY_ARG_SQL_SELECTION_ARGS, args.toTypedArray())
+                putStringArray(ContentResolver.QUERY_ARG_SORT_COLUMNS, arrayOf("_id"))
+                putInt(ContentResolver.QUERY_ARG_SORT_DIRECTION, ContentResolver.QUERY_SORT_DIRECTION_ASCENDING)
+                putInt(ContentResolver.QUERY_ARG_LIMIT, LIMIT)
+            }, null)
+        } else resolver.query(base, projection.toTypedArray(), selection, args.toTypedArray(), "_id ASC")
+        // Some OEM providers do not expose optional tag columns on their views.
+        val cursor = try { query(columns) } catch (e: IllegalArgumentException) {
+            query(columns.filterNot { it == "album_artist" || it == "genre" })
+        } ?: error("MediaStore did not return a cursor")
+        val result = ArrayList<Map<String, Any?>>(LIMIT)
+        cursor.use { c ->
+            fun text(name: String): String? = c.getColumnIndex(name).let { if (it < 0 || c.isNull(it)) null else c.getString(it) }
+            fun number(name: String): Long? = c.getColumnIndex(name).let { if (it < 0 || c.isNull(it)) null else c.getLong(it) }
+            while (result.size < LIMIT && c.moveToNext()) {
+                val key = number("_id") ?: continue
+                val name = text("_display_name")
+                val mime = text("mime_type")
+                val extension = name?.substringAfterLast('.', "")?.lowercase(java.util.Locale.ROOT) ?: ""
+                val included = number("is_music") == 1L || extension in audioExtensions || mime?.startsWith("audio/") == true
+                val uri = ContentUris.withAppendedId(base, key).toString()
+                if (!included || identities) {
+                    result.add(mapOf("key" to key, "uri" to if (included) uri else null))
+                } else {
+                    val track = number("track")?.rem(1000)
+                    val path = text("_data")
+                    result.add(mapOf("key" to key, "uri" to uri, "name" to name, "source" to path,
+                        "folder" to (text("relative_path")?.trimEnd('/') ?: path?.substringBeforeLast('/', "")),
+                        "title" to tag(text("title")), "artist" to tag(text("artist")), "album" to tag(text("album")),
+                        "albumArtist" to tag(text("album_artist")), "genre" to tag(text("genre")),
+                        "albumKey" to number("album_id"), "duration" to number("duration"),
+                        "track" to track?.takeIf { it > 0 }, "modified" to number("date_modified"),
+                        "size" to number("_size"), "generation" to number("generation_modified")))
+                }
+            }
+        }
+        return result
+    }
+
+    private fun tag(text: String?): String? = text?.trim()?.takeIf { it.isNotEmpty() && it != "<unknown>" }
+
+    private fun contentUri(call: MethodCall): Uri {
+        val uri = Uri.parse(requireNotNull(call.argument<String>("uri")))
+        require(uri.scheme == "content" && uri.authority == "media" && uri.pathSegments.size == 4 &&
+            uri.pathSegments[1] == "audio" && uri.pathSegments[2] == "media" && uri.lastPathSegment?.toLongOrNull() != null)
+        return uri
+    }
+
+    private fun artwork(call: MethodCall): String? {
+        val uri = contentUri(call)
+        val dir = File(requireNotNull(call.argument<String>("directory"))).canonicalFile
+        require(dir.path.startsWith(activity.applicationInfo.dataDir + File.separator))
+        if (!dir.isDirectory && !dir.mkdirs()) return null
+        val modified = call.argument<Number>("modified")?.toLong() ?: 0
+        val generation = call.argument<Number>("generation")?.toLong() ?: 0
+        val volume = uri.pathSegments.first().replace(Regex("[^a-zA-Z0-9_-]"), "_")
+        val version = call.argument<String>("version").orEmpty().hashCode().toUInt().toString(16)
+        val target = File(dir, "$volume-${uri.lastPathSegment}-$version-$modified-$generation.img")
+        if (target.isFile) return target.path
+        val reader = MediaMetadataRetriever()
+        return try {
+            reader.setDataSource(activity, uri)
+            val picture = reader.embeddedPicture ?: return null
+            if (picture.isEmpty() || picture.size > 8 * 1024 * 1024) return null
+            val temp = File(dir, target.name + ".tmp")
+            temp.writeBytes(picture)
+            if (temp.renameTo(target)) target.path else null
+        } catch (_: Exception) { null }
+        finally { try { reader.release() } catch (_: Exception) {} }
+    }
+
+    private fun sameFile(call: MethodCall): Boolean {
+        val uri = contentUri(call)
+        val file = File(requireNotNull(call.argument<String>("path")))
+        val size = call.argument<Number>("size")?.toLong() ?: -1L
+        if (!file.isFile || size <= 0 || file.length() != size) return false
+        return try {
+            resolver.openInputStream(uri)?.buffered()?.use { source ->
+                file.inputStream().buffered().use { copy -> equalBytes(source, copy) }
+            } ?: false
+        } catch (_: Exception) { false }
+    }
+
+    private fun equalBytes(a: InputStream, b: InputStream): Boolean {
+        val left = ByteArray(65536)
+        val right = ByteArray(65536)
+        fun read(input: InputStream, bytes: ByteArray): Int {
+            var offset = 0
+            while (offset < bytes.size) {
+                val count = input.read(bytes, offset, bytes.size - offset)
+                if (count <= 0) break
+                offset += count
+            }
+            return offset
+        }
+        while (!Thread.currentThread().isInterrupted) {
+            val size = read(a, left)
+            if (size != read(b, right)) return false
+            for (i in 0 until size) if (left[i] != right[i]) return false
+            if (size < left.size) return true
+        }
+        return false
+    }
+}

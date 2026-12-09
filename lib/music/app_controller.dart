@@ -9,6 +9,7 @@ import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../app/auralis_theme.dart';
+import 'device_discovery.dart';
 import 'library_store.dart';
 import 'playback_handler.dart';
 import 'track.dart';
@@ -69,6 +70,19 @@ class AppController extends ChangeNotifier {
     } on Exception {
       // A history write failure must not interrupt playback.
     }
+  }
+
+  late final discovery = DeviceDiscovery(
+    library,
+    preferences,
+    load,
+    canScan: () => !importing,
+  );
+  bool get glassEffects => preferences.getBool('glass_effects') ?? true;
+
+  Future<void> setGlassEffects(bool enabled) async {
+    await preferences.setBool('glass_effects', enabled);
+    notifyListeners();
   }
 
   final LibraryStore library;
@@ -171,6 +185,7 @@ class AppController extends ChangeNotifier {
       notifyListeners();
     }
     try {
+      await discovery.idle;
       return await library.importPaths(paths);
     } on Object catch (error) {
       importError = error.toString();
@@ -241,11 +256,12 @@ class AppController extends ChangeNotifier {
     album: track.album,
     duration: track.duration,
     artUri: track.artworkPath == null ? null : Uri.file(track.artworkPath!),
-    extras: {'path': track.path},
+    extras: {'path': track.playbackLocation},
   );
 
   Future<void> disposeAsync() async {
     _disposed = true;
+    await discovery.close();
     await _playSubscription.cancel();
     await _queueSubscription.cancel();
     await playback.dispose();
@@ -269,6 +285,7 @@ Future<AppController> initializeApp() async {
   final playback = handler;
   final controller = AppController(library, playback, preferences);
   await playback.initAudioSession();
+  await controller.discovery.prepare();
   await controller.load();
   await controller.restoreQueue();
   return controller;
