@@ -1,3 +1,4 @@
+// ignore: deprecated_member_use
 import 'package:flutter/material.dart';
 import 'package:path/path.dart' as p;
 
@@ -92,8 +93,9 @@ class _LibraryPageState extends State<LibraryPage> {
       });
     if (tab == CollectionTab.added) return added;
     if (tab == CollectionTab.played) return played;
-    if (tab == CollectionTab.recent)
+    if (tab == CollectionTab.recent) {
       return recent.map((id) => byId[id]).whereType<Track>().toList();
+    }
     final songs = [
       ...(tab == CollectionTab.favorites ? app.favorites : app.tracks),
     ];
@@ -187,8 +189,9 @@ class _LibraryPageState extends State<LibraryPage> {
       case CollectionTab.artists:
       case CollectionTab.folders:
         final groups = musicGroups(app.tracks, tab);
-        if (groups.isEmpty)
+        if (groups.isEmpty) {
           return _empty('Your library is waiting', _importIntro, import: true);
+        }
         return CustomScrollView(
           key: PageStorageKey(tab),
           slivers: [
@@ -201,16 +204,18 @@ class _LibraryPageState extends State<LibraryPage> {
       default:
         final songs = _songs();
         if (songs.isEmpty) {
-          if (tab == CollectionTab.favorites)
+          if (tab == CollectionTab.favorites) {
             return _empty(
               'Nothing here yet',
               'Save songs with the heart to find them here.',
             );
-          if (tab == CollectionTab.played || tab == CollectionTab.recent)
+          }
+          if (tab == CollectionTab.played || tab == CollectionTab.recent) {
             return _empty(
               'Nothing here yet',
               'Your listening history will appear here as you play music.',
             );
+          }
           return _empty('Your library is waiting', _importIntro, import: true);
         }
         return CustomScrollView(

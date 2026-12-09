@@ -1,6 +1,7 @@
 import 'dart:io';
 import 'dart:ui';
 
+// ignore: deprecated_member_use
 import 'package:flutter/material.dart';
 
 import '../app/strings.dart';

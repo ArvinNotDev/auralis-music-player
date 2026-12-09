@@ -1,3 +1,4 @@
+// ignore: deprecated_member_use
 import 'package:flutter/material.dart';
 import 'package:path/path.dart' as p;
 
@@ -63,12 +64,13 @@ class _SearchPageState extends State<SearchPage> {
   );
 
   Widget _results(BuildContext context) {
-    if (_query.isEmpty)
+    if (_query.isEmpty) {
       return _empty(
         context,
         'Find something to play',
         'Search by song, artist, album, playlist, or file name.',
       );
+    }
     final app = widget.app;
     bool matches(String item) => _fold(item).contains(_query);
     final songs = app.tracks

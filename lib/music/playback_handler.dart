@@ -132,7 +132,6 @@ class AuralisPlaybackHandler extends BaseAudioHandler
   }
 
   Future<void> reorderQueue(int oldIndex, int newIndex) async {
-    if (newIndex > oldIndex) newIndex--;
     if (oldIndex < 0 ||
         oldIndex >= _tracks.length ||
         newIndex < 0 ||

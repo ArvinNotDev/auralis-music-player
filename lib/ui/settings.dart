@@ -1,4 +1,5 @@
 import 'package:flutter/foundation.dart';
+// ignore: deprecated_member_use
 import 'package:flutter/material.dart';
 
 import '../app/auralis_theme.dart';
@@ -36,11 +37,12 @@ class SettingsPage extends StatelessWidget {
         selected: app.preferPersian == true,
       ),
     ]);
-    if (context.mounted && selection != null)
+    if (context.mounted && selection != null) {
       await attempt(
         context,
         () => app.setLanguage(selection == 0 ? null : selection == 2),
       );
+    }
   }
 
   @override
@@ -94,7 +96,7 @@ class SettingsPage extends StatelessWidget {
               context,
               Icons.library_add_outlined,
               'Import music',
-              context.t('Choose files') + ' · ' + context.t('Choose a folder'),
+              '${context.t('Choose files')} · ${context.t('Choose a folder')}',
               () => openImport(context, app),
             ),
           ]),
@@ -427,12 +429,14 @@ class _LicensesState extends State<_Licenses> {
     child: FutureBuilder<Map<String, List<LicenseEntry>>>(
       future: _entries,
       builder: (context, snapshot) {
-        if (snapshot.hasError)
+        if (snapshot.hasError) {
           return Center(
             child: Text(context.t('Something went wrong. Please try again.')),
           );
-        if (!snapshot.hasData)
+        }
+        if (!snapshot.hasData) {
           return const Center(child: CircularProgressIndicator());
+        }
         final entries = snapshot.data!;
         final packages = entries.keys.toList()..sort();
         return ListView.builder(

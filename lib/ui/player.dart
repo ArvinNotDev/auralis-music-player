@@ -1,6 +1,7 @@
 import 'dart:ui';
 
 import 'package:audio_service/audio_service.dart';
+// ignore: deprecated_member_use
 import 'package:flutter/material.dart';
 import 'package:just_audio/just_audio.dart' show PlayerState, ProcessingState;
 
@@ -166,7 +167,7 @@ class _Player extends StatelessWidget {
                   Expanded(
                     child: LayoutBuilder(
                       builder: (context, bounds) {
-                        if (item == null)
+                        if (item == null) {
                           return ListView(
                             padding: pageInsets,
                             children: [
@@ -183,6 +184,7 @@ class _Player extends StatelessWidget {
                               ),
                             ],
                           );
+                        }
                         final artSize = (bounds.maxHeight - 262)
                             .clamp(130.0, 420.0)
                             .toDouble();
@@ -767,6 +769,7 @@ Future<void> openSpeed(BuildContext context, AppController app) async {
         selected: value == app.playback.player.speed,
       ),
   ]);
-  if (context.mounted && speed != null)
+  if (context.mounted && speed != null) {
     await attempt(context, () => app.playback.setSpeed(speed));
+  }
 }

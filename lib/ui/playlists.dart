@@ -1,3 +1,4 @@
+// ignore: deprecated_member_use
 import 'package:flutter/material.dart';
 
 import '../app/strings.dart';
@@ -196,8 +197,9 @@ class _PlaylistDetails extends StatelessWidget {
     if (!context.mounted || action == null) return;
     if (action == _PlaylistAction.rename) {
       final updated = await playlistName(context, initial: name);
-      if (context.mounted && updated != null)
+      if (context.mounted && updated != null) {
         await attempt(context, () => app.renamePlaylist(id, updated));
+      }
     } else {
       final accepted = await confirm(
         context,

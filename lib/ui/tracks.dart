@@ -1,4 +1,5 @@
 import 'package:audio_service/audio_service.dart';
+// ignore: deprecated_member_use
 import 'package:flutter/material.dart';
 
 import '../app/strings.dart';
@@ -171,8 +172,9 @@ Future<void> trackMenu(
       final current = app.tracks
           .where((song) => song.id == track.id)
           .firstOrNull;
-      if (current != null)
+      if (current != null) {
         await attempt(context, () => app.toggleFavorite(current));
+      }
     case _TrackAction.next:
       if (app.playback.playbackState.value.shuffleMode !=
           AudioServiceShuffleMode.none) {
@@ -189,8 +191,9 @@ Future<void> trackMenu(
           (app.playback.currentTrackIndex ?? -1) + 1,
           app.mediaItem(track),
         );
-        if (context.mounted)
+        if (context.mounted) {
           feedback(context, context.t('Queued to play next'));
+        }
       }, error: playbackError);
     case _TrackAction.queue:
       await attempt(context, () async {
@@ -200,8 +203,9 @@ Future<void> trackMenu(
     case _TrackAction.playlist:
       await choosePlaylist(context, app, track);
     case _TrackAction.remove:
-      if (playlistId != null)
+      if (playlistId != null) {
         await attempt(context, () => app.removeFromPlaylist(playlistId, track));
+      }
   }
 }
 

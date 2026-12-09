@@ -1,4 +1,5 @@
 import 'package:audio_service/audio_service.dart';
+// ignore: deprecated_member_use
 import 'package:flutter/material.dart';
 
 import '../app/strings.dart';
@@ -61,8 +62,9 @@ class _QueueState extends State<_Queue> {
     ]);
     if (!mounted ||
         choice == null ||
-        !identical(items, app.playback.queue.value))
+        !identical(items, app.playback.queue.value)) {
       return;
+    }
     if (choice) {
       await _change(() => app.playback.removeQueueItemAt(index));
     } else {
@@ -80,7 +82,7 @@ class _QueueState extends State<_Queue> {
     initialData: app.playback.queue.value,
     builder: (context, queue) {
       final items = queue.data ?? const <MediaItem>[];
-      if (items.isEmpty)
+      if (items.isEmpty) {
         return ListView(
           shrinkWrap: true,
           padding: const EdgeInsets.fromLTRB(12, 0, 12, 12),
@@ -92,6 +94,7 @@ class _QueueState extends State<_Queue> {
             ),
           ],
         );
+      }
       final seen = <String, int>{};
       final keys = [
         for (final item in items)
@@ -154,11 +157,12 @@ class _QueueState extends State<_Queue> {
                   buildDefaultDragHandles: false,
                   padding: const EdgeInsets.fromLTRB(10, 0, 10, 10),
                   itemCount: items.length,
-                  onReorder: (oldIndex, newIndex) {
-                    if (identical(items, app.playback.queue.value))
+                  onReorderItem: (oldIndex, newIndex) {
+                    if (identical(items, app.playback.queue.value)) {
                       _change(
                         () => app.playback.reorderQueue(oldIndex, newIndex),
                       );
+                    }
                   },
                   proxyDecorator: (child, _, animation) => AnimatedBuilder(
                     animation: animation,
