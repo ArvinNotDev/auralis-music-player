@@ -2,4 +2,6 @@
 
 ## 1.0.0 - Unreleased
 
-- Initialize the Auralis Flutter project for Android and Windows.
+- Restrict the application to Android.
+- Add four persisted themes: Obsidian, Amethyst, Porcelain, and Sunset.
+- Add local music playback, library indexing, playlists, favorites, and queue.

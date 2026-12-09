@@ -2,11 +2,9 @@ import 'dart:io';
 import 'dart:isolate';
 
 import 'package:audio_metadata_reader/audio_metadata_reader.dart';
-import 'package:flutter/foundation.dart';
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 import 'package:sqflite/sqflite.dart';
-import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
 import 'track.dart';
 
@@ -25,10 +23,6 @@ class LibraryStore {
   };
 
   static Future<LibraryStore> open() async {
-    if (!kIsWeb && defaultTargetPlatform == TargetPlatform.windows) {
-      sqfliteFfiInit();
-      databaseFactory = databaseFactoryFfi;
-    }
     final dir = await getApplicationSupportDirectory();
     final db = await openDatabase(
       p.join(dir.path, 'auralis_library.db'),

@@ -14,13 +14,24 @@ Android's media playback service for background playback and system controls.
 - Search track titles, artists, and albums.
 - Create playlists and add tracks to them.
 - Open a Now Playing view with cover art, playback progress, and queue access.
+- Choose from four full application themes: Obsidian, Amethyst, Porcelain, and
+  Sunset. The selected theme is saved and restored on launch.
 
-The application is under active development. Theme choice currently offers
-system, light, and dark modes. Separate album, artist, genre, and folder views,
-folder permission persistence, queue editing from a full player, lyrics,
-equalizer, sleep timer, listening statistics, and Persian localization are not
-implemented yet. Android playback and file access still need device-level
-verification.
+## Themes
+
+- **Obsidian** — charcoal and midnight navy with electric cyan and cool blue.
+- **Amethyst** — deep plum and violet with lavender and lilac.
+- **Porcelain** — warm ivory and cream with muted teal.
+- **Sunset** — aubergine and warm charcoal with coral and amber.
+
+Each preset styles the whole app, including navigation, lists, dialogs, playback
+controls, progress indicators, and the Now Playing view. Theme selection takes
+effect immediately and is stored locally.
+
+The application is under active development. Separate album, artist, and genre
+views, persistent folder permissions, lyrics, equalizer, sleep timer, listening
+statistics, and Persian localization are not implemented yet. Android playback
+and file access still need device-level verification.
 
 ## Build and run
 
@@ -41,6 +52,7 @@ build, so a successful APK build has not yet been verified.
 ## Project layout
 
 - `lib/main.dart` — application UI and navigation.
+- `lib/app/auralis_theme.dart` — centralized palettes and Material theme styling.
 - `lib/music/` — track model, local library database, app controller, and audio
   service handler.
 - `android/` — Android host, media service declaration, and build configuration.

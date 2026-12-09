@@ -2,7 +2,6 @@ import 'dart:async';
 
 import 'package:audio_service/audio_service.dart';
 import 'package:audio_session/audio_session.dart';
-import 'package:flutter/foundation.dart';
 import 'package:just_audio/just_audio.dart';
 
 import 'track.dart';
@@ -180,11 +179,6 @@ class AuralisPlaybackHandler extends BaseAudioHandler
   Future<void> setSpeed(double speed) => _player.setSpeed(speed);
 
   Future<void> initAudioSession() async {
-    if (kIsWeb ||
-        (defaultTargetPlatform != TargetPlatform.android &&
-            defaultTargetPlatform != TargetPlatform.iOS)) {
-      return;
-    }
     final session = await AudioSession.instance;
     await session.configure(AudioSessionConfiguration.music());
     session.interruptionEventStream.listen((event) {

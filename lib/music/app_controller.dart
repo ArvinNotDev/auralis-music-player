@@ -5,9 +5,9 @@ import 'dart:io';
 import 'package:audio_service/audio_service.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/foundation.dart';
-import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../app/auralis_theme.dart';
 import 'library_store.dart';
 import 'playback_handler.dart';
 import 'track.dart';
@@ -35,10 +35,15 @@ class AppController extends ChangeNotifier {
   List<Map<String, Object?>> playlists = const [];
   bool importing = false;
   String? importError;
-  ThemeMode get themeMode =>
-      ThemeMode.values[(preferences.getInt('theme_mode') ??
-              ThemeMode.dark.index)
-          .clamp(0, 2)];
+  ThemePreset get themePreset => readThemePreset(preferences);
+
+  static ThemePreset readThemePreset(SharedPreferences preferences) {
+    final index = (preferences.getInt('theme_preset') ?? 0).clamp(
+      0,
+      ThemePreset.values.length - 1,
+    );
+    return ThemePreset.values[index];
+  }
 
   Future<void> load() async {
     tracks = await library.tracks();
@@ -117,8 +122,8 @@ class AppController extends ChangeNotifier {
     }
   }
 
-  Future<void> setTheme(ThemeMode mode) async {
-    await preferences.setInt('theme_mode', mode.index);
+  Future<void> setTheme(ThemePreset preset) async {
+    await preferences.setInt('theme_preset', preset.index);
     notifyListeners();
   }
 
@@ -186,21 +191,39 @@ class AppController extends ChangeNotifier {
 Future<AppController> initializeApp() async {
   final library = await LibraryStore.open();
   final preferences = await SharedPreferences.getInstance();
-  final handler = defaultTargetPlatform == TargetPlatform.android
-      ? await AudioService.init(
-          builder: AuralisPlaybackHandler.new,
-          config: const AudioServiceConfig(
-            androidNotificationChannelId: 'dev.auralis.music.playback',
-            androidNotificationChannelName: 'Auralis playback',
-            androidNotificationOngoing: false,
-            androidStopForegroundOnPause: false,
-          ),
-        )
-      : AuralisPlaybackHandler();
+  await migrateThemePreference(preferences);
+  final handler = await AudioService.init(
+    builder: AuralisPlaybackHandler.new,
+    config: const AudioServiceConfig(
+      androidNotificationChannelId: 'dev.auralis.music.playback',
+      androidNotificationChannelName: 'Auralis playback',
+      androidNotificationOngoing: false,
+      androidStopForegroundOnPause: false,
+    ),
+  );
   final playback = handler;
   final controller = AppController(library, playback, preferences);
   await playback.initAudioSession();
   await controller.load();
   await controller.restoreQueue();
   return controller;
+}
+
+Future<void> migrateThemePreference(SharedPreferences preferences) async {
+  final stored = preferences.getInt('theme_preset');
+  if (stored == null) {
+    // Existing mode 1 was light; map it to Porcelain. System and dark safely
+    // land on Obsidian, the default dark Auralis theme.
+    final legacyMode = preferences.getInt('theme_mode');
+    final migrated = legacyMode == 1
+        ? ThemePreset.porcelain.index
+        : ThemePreset.obsidian.index;
+    await preferences.setInt('theme_preset', migrated);
+  } else {
+    await preferences.setInt(
+      'theme_preset',
+      stored.clamp(0, ThemePreset.values.length - 1),
+    );
+  }
+  await preferences.remove('theme_mode');
 }
