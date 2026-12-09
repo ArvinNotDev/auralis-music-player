@@ -100,7 +100,7 @@ enum ThemePreset {
       outlineVariant: mutedForeground.withValues(alpha: .2),
     );
     final shape = RoundedRectangleBorder(
-      borderRadius: BorderRadius.circular(16),
+      borderRadius: BorderRadius.circular(21),
     );
 
     return ThemeData(
@@ -167,6 +167,7 @@ enum ThemePreset {
         shape: shape,
       ),
       sliderTheme: SliderThemeData(
+        trackHeight: 4,
         activeTrackColor: accent,
         inactiveTrackColor: mutedForeground.withValues(alpha: .25),
         thumbColor: accent,
@@ -182,10 +183,10 @@ enum ThemePreset {
           .copyWith(
             headlineLarge: TextStyle(
               color: foreground,
-              fontSize: 36,
-              height: 1.12,
+              fontSize: 39,
+              height: 1.13,
               fontWeight: FontWeight.w800,
-              letterSpacing: -.8,
+              letterSpacing: -.65,
             ),
             headlineSmall: TextStyle(
               color: foreground,
@@ -219,9 +220,21 @@ enum ThemePreset {
       inputDecorationTheme: InputDecorationTheme(
         filled: true,
         fillColor: surface,
+        contentPadding: const EdgeInsets.symmetric(
+          horizontal: 17,
+          vertical: 15,
+        ),
         border: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(14),
-          borderSide: BorderSide.none,
+          borderRadius: BorderRadius.circular(21),
+          borderSide: BorderSide(color: scheme.outlineVariant),
+        ),
+        enabledBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(21),
+          borderSide: BorderSide(color: scheme.outlineVariant),
+        ),
+        focusedBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(21),
+          borderSide: BorderSide(color: accent, width: 1.35),
         ),
       ),
       dividerTheme: DividerThemeData(

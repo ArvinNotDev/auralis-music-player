@@ -50,6 +50,33 @@ extension AuralisCopy on BuildContext {
 }
 
 const _fa = <String, String>{
+  'Device discovery': 'یافتن موسیقی دستگاه',
+  'Manual import': 'ورود دستی',
+  'The scan could not finish. Try again.':
+      'جست‌وجو کامل نشد. دوباره تلاش کنید.',
+  'Device library indexed': 'کتابخانهٔ دستگاه ثبت شد',
+  'Ready for the first scan': 'آمادهٔ نخستین جست‌وجو',
+  'Audio access is off. You can still import files below.':
+      'دسترسی به صوت غیرفعال است. همچنان می‌توانید فایل‌ها را دستی وارد کنید.',
+  'Device scanning is not available here. You can still import manually below.': 'جست‌وجوی دستگاه در دسترس نیست. همچنان می‌توانید فایل‌ها را دستی وارد کنید.',
+  'Allow audio access to find music in Android’s media library.':
+      'برای یافتن موسیقی در کتابخانهٔ اندروید، اجازهٔ دسترسی به صوت را بدهید.',
+  'Scanning device library…': 'در حال جست‌وجوی کتابخانهٔ دستگاه…',
+  'Records checked': 'موارد بررسی‌شده',
+  'Indexed': 'ثبت‌شده',
+  'New tracks': 'آهنگ‌های تازه',
+  'Retry scan': 'جست‌وجوی دوباره',
+  'Find music': 'یافتن موسیقی',
+  'Open Android settings': 'باز کردن تنظیمات اندروید',
+  'Allow audio access': 'اجازهٔ دسترسی به صوت',
+  'Glass blur': 'محوشدگی شیشه‌ای',
+  'Turn off backdrop blur for a lighter interface.':
+      'برای سبک‌تر شدن رابط، محوشدگی پس‌زمینه را خاموش کنید.',
+  'No matching tags were found in your music.':
+      'برچسب مرتبطی در موسیقی شما پیدا نشد.',
+  'Unknown folder': 'پوشهٔ ناشناس',
+  'Start listening': 'شروع شنیدن',
+  'Discover device music or choose files and folders to build your library.': 'موسیقی دستگاه را پیدا کنید یا برای ساخت کتابخانه، فایل‌ها و پوشه‌ها را انتخاب کنید.',
   'Auralis': 'آرالیس',
   'Home': 'خانه',
   'Library': 'کتابخانه',

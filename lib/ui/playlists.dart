@@ -31,8 +31,9 @@ class PlaylistOverview extends StatelessWidget {
       if (showHeader)
         PageHeader(
           context.t('Playlists'),
+          eyebrow: context.t('Local library'),
           actions: [
-            IconButton.filledTonal(
+            LiquidIcon.filledTonal(
               tooltip: context.t('New playlist'),
               onPressed: () => _create(context),
               icon: const Icon(Icons.add_rounded),
@@ -50,7 +51,7 @@ class PlaylistOverview extends StatelessWidget {
                     detail: context.t(
                       'Save a set for a mood, a moment, or a long drive.',
                     ),
-                    action: FilledButton.icon(
+                    action: LiquidAction.icon(
                       onPressed: () => _create(context),
                       icon: const Icon(Icons.add_rounded),
                       label: Text(context.t('New playlist')),
@@ -69,7 +70,8 @@ class PlaylistOverview extends StatelessWidget {
                       sliver: SliverToBoxAdapter(
                         child: Align(
                           alignment: AlignmentDirectional.centerStart,
-                          child: FilledButton.tonalIcon(
+                          child: LiquidAction.icon(
+                            secondary: true,
                             onPressed: () => _create(context),
                             icon: const Icon(Icons.add_rounded),
                             label: Text(context.t('New playlist')),
@@ -95,11 +97,12 @@ class PlaylistOverview extends StatelessWidget {
                         final id = playlist['id']! as String;
                         final name = playlist['name']! as String;
                         final songs = app.playlistTracks[id] ?? const [];
-                        return Material(
-                          color: context.colors.surface,
-                          borderRadius: BorderRadius.circular(22),
-                          clipBehavior: Clip.antiAlias,
-                          child: InkWell(
+                        return Glass(
+                          radius: 23,
+                          elevation: false,
+                          blur: false,
+                          child: LiquidPress(
+                            radius: 23,
                             onTap: () => openPlaylist(context, app, id),
                             child: Padding(
                               padding: const EdgeInsets.all(9),

@@ -50,42 +50,22 @@ class HomePage extends StatelessWidget {
           greeting,
           eyebrow: context.t('Auralis'),
           actions: [
-            Glass(
-              radius: 28,
-              elevation: false,
-              child: IconButton(
-                tooltip: context.t('Settings'),
-                onPressed: onSettings,
-                icon: const Icon(Icons.person_outline_rounded),
-              ),
+            LiquidIcon.filledTonal(
+              tooltip: context.t('Settings'),
+              onPressed: onSettings,
+              icon: const Icon(Icons.settings_outlined),
             ),
             const SizedBox(width: 8),
           ],
         ),
         Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 20),
-          child: Text(
-            context.t('Your music, on your terms.'),
-            style: context.muted,
+          padding: const EdgeInsets.fromLTRB(20, 2, 20, 14),
+          child: _lead(
+            context,
+            recent.isNotEmpty ? recent.first : added.firstOrNull,
+            recent.isNotEmpty ? recent : added,
           ),
         ),
-        const SizedBox(height: 13),
-        if (app.tracks.isEmpty)
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 8),
-            child: BlankState(
-              icon: Icons.graphic_eq_rounded,
-              title: context.t('Your library is waiting'),
-              detail: context.t(
-                'Choose audio files or a folder on this device to start your collection.',
-              ),
-              action: FilledButton.icon(
-                onPressed: onImport,
-                icon: const Icon(Icons.add_rounded),
-                label: Text(context.t('Import music')),
-              ),
-            ),
-          ),
         if (recent.isNotEmpty) ...[
           _heading(context, CollectionTab.recent),
           _recentShelf(context, recent),
@@ -173,6 +153,99 @@ class HomePage extends StatelessWidget {
     );
   }
 
+  Widget _lead(BuildContext context, Track? song, List<Track> source) => Glass(
+    radius: 31,
+    blur: false,
+    accented: true,
+    child: Stack(
+      children: [
+        PositionedDirectional(
+          top: -42,
+          end: -32,
+          child: IgnorePointer(
+            child: Icon(
+              Icons.album_outlined,
+              size: 225,
+              color: context.colors.primary.withValues(alpha: .17),
+            ),
+          ),
+        ),
+        Padding(
+          padding: const EdgeInsets.all(19),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                context.t(
+                  song == null ? 'Your music, on your terms.' : 'Local library',
+                ),
+                style: context.type.labelLarge?.copyWith(
+                  color: context.colors.onSurfaceVariant,
+                ),
+              ),
+              const SizedBox(height: 12),
+              Row(
+                children: [
+                  if (song != null) ...[
+                    SizedBox.square(
+                      dimension: 65,
+                      child: Artwork(
+                        path: song.artworkPath,
+                        radius: 17,
+                        decodeSize: 210,
+                      ),
+                    ),
+                    const SizedBox(width: 13),
+                  ],
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          song?.title ?? context.t('Your library is waiting'),
+                          style: context.type.headlineSmall,
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                        const SizedBox(height: 4),
+                        Text(
+                          song == null
+                              ? context.t(
+                                  'Discover device music or choose files and folders to build your library.',
+                                )
+                              : context.artist(song.artist),
+                          style: context.muted,
+                          maxLines: song == null ? null : 1,
+                          overflow: song == null ? null : TextOverflow.ellipsis,
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 14),
+              LiquidAction.icon(
+                onPressed: song == null
+                    ? onImport
+                    : () => attempt(
+                        context,
+                        () => app.play(song, source: source),
+                        error: playbackError,
+                      ),
+                icon: Icon(
+                  song == null ? Icons.radar_rounded : Icons.play_arrow_rounded,
+                ),
+                label: Text(
+                  context.t(song == null ? 'Find music' : 'Start listening'),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ],
+    ),
+  );
+
   Widget _heading(BuildContext context, CollectionTab tab) => Padding(
     padding: const EdgeInsets.symmetric(horizontal: 20),
     child: SectionTitle(
@@ -184,14 +257,12 @@ class HomePage extends StatelessWidget {
     ),
   );
 
-  Widget _shortcut(BuildContext context, CollectionTab item) => Material(
-    color: context.colors.surface,
-    shape: RoundedRectangleBorder(
-      borderRadius: BorderRadius.circular(16),
-      side: BorderSide(color: context.colors.outlineVariant),
-    ),
-    clipBehavior: Clip.antiAlias,
-    child: InkWell(
+  Widget _shortcut(BuildContext context, CollectionTab item) => Glass(
+    blur: false,
+    elevation: false,
+    radius: 19,
+    child: LiquidPress(
+      radius: 19,
       onTap: item == CollectionTab.playlists ? onPlaylists : () => onOpen(item),
       child: Padding(
         padding: const EdgeInsets.all(10),
@@ -242,8 +313,8 @@ class HomePage extends StatelessWidget {
           final song = recent[index];
           return SizedBox(
             width: width,
-            child: InkWell(
-              borderRadius: BorderRadius.circular(16),
+            child: LiquidPress(
+              radius: 16,
               onTap: () => attempt(
                 context,
                 () => app.play(song, source: recent),

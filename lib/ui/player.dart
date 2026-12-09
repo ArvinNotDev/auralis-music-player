@@ -27,7 +27,9 @@ class MiniPlayer extends StatelessWidget {
     builder: (context, snapshot) {
       final item = snapshot.data;
       return AnimatedSize(
-        duration: gentle,
+        duration: MediaQuery.disableAnimationsOf(context)
+            ? Duration.zero
+            : gentle,
         curve: Curves.easeInOutCubic,
         alignment: Alignment.bottomCenter,
         child: item == null
@@ -48,8 +50,8 @@ class MiniPlayer extends StatelessWidget {
                             child: Semantics(
                               button: true,
                               hint: context.t('Open player'),
-                              child: InkWell(
-                                borderRadius: BorderRadius.circular(14),
+                              child: LiquidPress(
+                                radius: 14,
                                 onTap: () => openPlayer(context, app),
                                 child: Padding(
                                   padding: const EdgeInsets.all(4),
@@ -98,7 +100,7 @@ class MiniPlayer extends StatelessWidget {
                             ),
                           ),
                           _PlayButton(app: app),
-                          IconButton(
+                          LiquidIcon(
                             tooltip: context.t('Next'),
                             onPressed: () => attempt(
                               context,
@@ -219,9 +221,14 @@ class _Player extends StatelessWidget {
                                         child: Hero(
                                           tag: _artHero,
                                           child: AnimatedSwitcher(
-                                            duration: const Duration(
-                                              milliseconds: 330,
-                                            ),
+                                            duration:
+                                                MediaQuery.disableAnimationsOf(
+                                                  context,
+                                                )
+                                                ? Duration.zero
+                                                : const Duration(
+                                                    milliseconds: 330,
+                                                  ),
                                             switchInCurve: Curves.easeOutCubic,
                                             child: Artwork(
                                               key: ValueKey(item.id),
@@ -244,19 +251,20 @@ class _Player extends StatelessWidget {
                                   ),
                                   const SizedBox(height: 7),
                                   Glass(
-                                    radius: 26,
+                                    radius: 32,
                                     elevation: false,
                                     child: Padding(
                                       padding: const EdgeInsets.symmetric(
                                         horizontal: 4,
                                         vertical: 7,
                                       ),
-                                      child: Row(
-                                        mainAxisAlignment:
-                                            MainAxisAlignment.spaceEvenly,
+                                      child: Wrap(
+                                        alignment: WrapAlignment.spaceEvenly,
+                                        crossAxisAlignment:
+                                            WrapCrossAlignment.center,
                                         children: [
                                           ModeButton(app: app, shuffle: true),
-                                          IconButton(
+                                          LiquidIcon(
                                             tooltip: context.t('Previous'),
                                             onPressed: () => attempt(
                                               context,
@@ -269,7 +277,7 @@ class _Player extends StatelessWidget {
                                             ),
                                           ),
                                           _PlayButton(app: app, large: true),
-                                          IconButton(
+                                          LiquidIcon(
                                             tooltip: context.t('Next'),
                                             onPressed: () => attempt(
                                               context,
@@ -344,14 +352,10 @@ class _Player extends StatelessWidget {
     padding: const EdgeInsetsDirectional.fromSTEB(16, 7, 12, 3),
     child: Row(
       children: [
-        Glass(
-          radius: 24,
-          elevation: false,
-          child: IconButton(
-            tooltip: context.t('Collapse player'),
-            onPressed: () => Navigator.pop(context),
-            icon: const Icon(Icons.keyboard_arrow_down_rounded),
-          ),
+        LiquidIcon.filledTonal(
+          tooltip: context.t('Collapse player'),
+          onPressed: () => Navigator.pop(context),
+          icon: const Icon(Icons.keyboard_arrow_down_rounded),
         ),
         Expanded(
           child: Column(
@@ -416,7 +420,7 @@ class _Atmosphere extends StatelessWidget {
         fit: StackFit.expand,
         children: [
           ColoredBox(color: artTint),
-          if (path != null)
+          if (path != null && GlassQuality.of(context))
             ClipRect(
               child: ImageFiltered(
                 imageFilter: ImageFilter.blur(
@@ -495,7 +499,7 @@ class _TrackInfo extends StatelessWidget {
               .where((track) => track.id == item.id)
               .firstOrNull;
           if (track == null) return const SizedBox.shrink();
-          return IconButton.filledTonal(
+          return LiquidIcon.filledTonal(
             tooltip: context.t(
               track.favorite ? 'Remove favorite' : 'Add to favorites',
             ),
@@ -563,27 +567,19 @@ class _PlayButton extends StatelessWidget {
         }
       }, error: playbackError);
       final visual = AnimatedSwitcher(
-        duration: const Duration(milliseconds: 175),
+        duration: MediaQuery.disableAnimationsOf(context)
+            ? Duration.zero
+            : const Duration(milliseconds: 175),
         child: icon,
       );
-      return large
-          ? IconButton.filled(
-              tooltip: tooltip,
-              onPressed: control,
-              icon: visual,
-              iconSize: 34,
-              style: IconButton.styleFrom(
-                fixedSize: const Size.square(60),
-                backgroundColor: context.colors.primary,
-                foregroundColor: context.colors.onPrimary,
-              ),
-            )
-          : IconButton(
-              tooltip: tooltip,
-              onPressed: control,
-              icon: visual,
-              iconSize: 28,
-            );
+      return LiquidIcon(
+        tooltip: tooltip,
+        onPressed: control,
+        icon: visual,
+        iconSize: large ? 35 : 28,
+        size: large ? 60 : 48,
+        prominent: large,
+      );
     },
   );
 }

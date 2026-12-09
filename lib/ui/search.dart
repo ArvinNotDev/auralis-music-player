@@ -36,19 +36,20 @@ class _SearchPageState extends State<SearchPage> {
   @override
   Widget build(BuildContext context) => Column(
     children: [
-      PageHeader(context.t('Search')),
+      PageHeader(context.t('Search'), eyebrow: context.t('Local library')),
       Padding(
         padding: const EdgeInsets.fromLTRB(20, 0, 20, 8),
         child: TextField(
           controller: _input,
           onChanged: (text) => setState(() => _query = _fold(text)),
+          onSubmitted: (_) => FocusScope.of(context).unfocus(),
           textInputAction: TextInputAction.search,
           decoration: InputDecoration(
             hintText: context.t('Search your music'),
             prefixIcon: const Icon(Icons.search_rounded),
             suffixIcon: _input.text.isEmpty
                 ? null
-                : IconButton(
+                : LiquidIcon(
                     tooltip: context.t('Clear search'),
                     onPressed: () {
                       _input.clear();
@@ -75,7 +76,9 @@ class _SearchPageState extends State<SearchPage> {
     bool matches(String item) => _fold(item).contains(_query);
     final songs = app.tracks
         .where(
-          (track) => matches(track.title) || matches(p.basename(track.path)),
+          (track) =>
+              matches(track.title) ||
+              matches(track.fileName ?? p.basename(track.path)),
         )
         .toList();
     final artists = musicGroups(app.tracks, CollectionTab.artists)

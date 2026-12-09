@@ -122,19 +122,20 @@ class _LibraryPageState extends State<LibraryPage> {
     children: [
       PageHeader(
         context.t('Library'),
+        eyebrow: context.t('Local library'),
         actions: [
-          IconButton(
+          LiquidIcon(
             tooltip: context.t('Search'),
             onPressed: widget.onSearch,
             icon: const Icon(Icons.search_rounded),
           ),
           if (tab == CollectionTab.songs)
-            IconButton(
+            LiquidIcon(
               tooltip: context.t('Sort songs'),
               onPressed: _selectSort,
               icon: const Icon(Icons.sort_rounded),
             ),
-          IconButton.filledTonal(
+          LiquidIcon.filledTonal(
             tooltip: context.t('Import music'),
             onPressed: widget.onImport,
             icon: const Icon(Icons.add_rounded),
@@ -179,17 +180,17 @@ class _LibraryPageState extends State<LibraryPage> {
         return PlaylistOverview(app: app);
       case CollectionTab.albumArtists:
       case CollectionTab.genres:
-        return _empty(
-          tab.label,
-          tab == CollectionTab.genres
-              ? 'Genre tags are not stored by this library.'
-              : 'Album artist tags are not stored by this library.',
-        );
       case CollectionTab.albums:
       case CollectionTab.artists:
       case CollectionTab.folders:
         final groups = musicGroups(app.tracks, tab);
         if (groups.isEmpty) {
+          if (app.tracks.isNotEmpty) {
+            return _empty(
+              tab.label,
+              'No matching tags were found in your music.',
+            );
+          }
           return _empty('Your library is waiting', _importIntro, import: true);
         }
         return CustomScrollView(
@@ -256,7 +257,7 @@ class _LibraryPageState extends State<LibraryPage> {
         title: context.t(title),
         detail: context.t(detail),
         action: import
-            ? FilledButton.icon(
+            ? LiquidAction.icon(
                 onPressed: widget.onImport,
                 icon: const Icon(Icons.add_rounded),
                 label: Text(context.t('Import music')),
@@ -268,7 +269,7 @@ class _LibraryPageState extends State<LibraryPage> {
 }
 
 const _importIntro =
-    'Choose audio files or a folder on this device to start your collection.';
+    'Discover device music or choose files and folders to build your library.';
 
 typedef MusicGroup = ({String title, String? subtitle, List<Track> tracks});
 
@@ -278,12 +279,20 @@ List<MusicGroup> musicGroups(List<Track> tracks, CollectionTab category) {
   // another record of the same name; group albums by their stored artist tag.
   for (final song in tracks) {
     final key = switch (category) {
-      CollectionTab.albums => (song.album, song.artist),
+      CollectionTab.albums => (song.album, song.albumArtist ?? song.artist),
       CollectionTab.artists => (song.artist, null),
-      CollectionTab.folders => (p.dirname(song.path), null),
+      CollectionTab.albumArtists => (song.albumArtist ?? '', null),
+      CollectionTab.genres => (song.genre ?? '', null),
+      CollectionTab.folders => (
+        song.sourceFolder ??
+            (song.path.startsWith('content:')
+                ? 'Unknown folder'
+                : p.dirname(song.path)),
+        null,
+      ),
       _ => throw ArgumentError.value(category),
     };
-    (groups[key] ??= []).add(song);
+    if (key.$1.isNotEmpty) (groups[key] ??= []).add(song);
   }
   final list = [
     for (final entry in groups.entries)
@@ -309,9 +318,14 @@ String groupTitle(
   MusicGroup group,
 ) => switch (category) {
   CollectionTab.albums => context.album(group.title),
-  CollectionTab.artists => context.artist(group.title),
+  CollectionTab.artists ||
+  CollectionTab.albumArtists => context.artist(group.title),
   CollectionTab.folders =>
-    p.basename(group.title).isEmpty ? group.title : p.basename(group.title),
+    group.title == 'Unknown folder'
+        ? context.t(group.title)
+        : (p.basename(group.title).isEmpty
+              ? group.title
+              : p.basename(group.title)),
   _ => group.title,
 };
 
@@ -322,7 +336,8 @@ String groupDetail(
 ) => switch (category) {
   CollectionTab.albums =>
     '${context.artist(group.subtitle)} · ${tracksCount(context, group.tracks.length)}',
-  CollectionTab.folders => group.title,
+  CollectionTab.folders =>
+    group.title == 'Unknown folder' ? context.t(group.title) : group.title,
   _ => tracksCount(context, group.tracks.length),
 };
 

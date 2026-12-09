@@ -1,6 +1,7 @@
 // ignore: deprecated_member_use
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter_localizations/flutter_localizations.dart';
 
 import 'app/auralis_theme.dart';
 import 'app/strings.dart';
@@ -9,6 +10,7 @@ import 'ui/components.dart';
 import 'ui/home.dart';
 import 'ui/import_music.dart';
 import 'ui/library.dart';
+import 'ui/liquid_dock.dart';
 import 'ui/player.dart';
 import 'ui/playlists.dart';
 import 'ui/search.dart';
@@ -91,6 +93,7 @@ class AuralisApp extends StatelessWidget {
     builder: (context, child) => _MaterialShell(
       preset: controller.themePreset,
       persian: controller.preferPersian,
+      glass: controller.glassEffects,
       home: child!,
     ),
   );
@@ -101,9 +104,11 @@ class _MaterialShell extends StatefulWidget {
     required this.preset,
     required this.home,
     this.persian,
+    this.glass = true,
   });
   final ThemePreset preset;
   final bool? persian;
+  final bool glass;
   final Widget home;
 
   @override
@@ -147,8 +152,20 @@ class _MaterialShellState extends State<_MaterialShell>
     return MaterialApp(
       title: 'Auralis',
       debugShowCheckedModeBanner: false,
+      locale: Locale(persian ? 'fa' : 'en'),
+      supportedLocales: const [Locale('en'), Locale('fa')],
+      // Flutter 3.50 still ships these delegates through flutter_localizations.
+      // ignore: deprecated_member_use
+      localizationsDelegates: GlobalMaterialLocalizations.delegates,
       theme: widget.preset.themeData,
-      themeAnimationDuration: gentle,
+      themeAnimationDuration:
+          WidgetsBinding
+              .instance
+              .platformDispatcher
+              .accessibilityFeatures
+              .disableAnimations
+          ? Duration.zero
+          : gentle,
       themeAnimationCurve: Curves.easeInOutCubic,
       builder: (context, navigator) => AnnotatedRegion<SystemUiOverlayStyle>(
         value: overlay,
@@ -156,7 +173,7 @@ class _MaterialShellState extends State<_MaterialShell>
           persian: persian,
           child: Directionality(
             textDirection: persian ? TextDirection.rtl : TextDirection.ltr,
-            child: navigator!,
+            child: GlassQuality(enabled: widget.glass, child: navigator!),
           ),
         ),
       ),
@@ -185,7 +202,28 @@ class AuralisShell extends StatefulWidget {
   State<AuralisShell> createState() => _AuralisShellState();
 }
 
-class _AuralisShellState extends State<AuralisShell> {
+class _AuralisShellState extends State<AuralisShell>
+    with WidgetsBindingObserver {
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) app.discovery.resume();
+    });
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) app.discovery.resume();
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
+
   _Destination _destination = _Destination.home;
   CollectionTab _collection = CollectionTab.songs;
   AppController get app => widget.controller;
@@ -213,16 +251,19 @@ class _AuralisShellState extends State<AuralisShell> {
         decoration: BoxDecoration(
           gradient: LinearGradient(
             begin: Alignment.topCenter,
-            end: Alignment.bottomCenter,
+            end: Alignment.bottomRight,
             colors: [
-              context.colors.surfaceContainerLowest,
+              Color.alphaBlend(
+                context.colors.secondary.withValues(alpha: .10),
+                context.colors.surfaceContainerLowest,
+              ),
               context.colors.surfaceContainerLowest,
               Color.alphaBlend(
-                context.colors.primary.withValues(alpha: .065),
+                context.colors.primary.withValues(alpha: .16),
                 context.colors.surfaceContainerLowest,
               ),
             ],
-            stops: const [0, .68, 1],
+            stops: const [0, .50, 1],
           ),
         ),
         child: SafeArea(
@@ -293,89 +334,23 @@ class _AuralisShellState extends State<AuralisShell> {
                     children: [
                       MiniPlayer(app: app),
                       const SizedBox(height: 6),
-                      _Dock(destination: _destination, onSelect: _select),
+                      LiquidDock(
+                        index: _destination.index,
+                        items: [
+                          for (final item in _Destination.values)
+                            (
+                              label: context.t(item.label),
+                              icon: item.icon,
+                              activeIcon: item.activeIcon,
+                            ),
+                        ],
+                        onSelect: (index) =>
+                            _select(_Destination.values[index]),
+                      ),
                     ],
                   ),
                 ),
             ],
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-class _Dock extends StatelessWidget {
-  const _Dock({required this.destination, required this.onSelect});
-  final _Destination destination;
-  final ValueChanged<_Destination> onSelect;
-
-  @override
-  Widget build(BuildContext context) => Glass(
-    radius: 28,
-    child: Padding(
-      padding: const EdgeInsets.all(4),
-      child: Row(
-        children: [
-          for (final item in _Destination.values)
-            Expanded(child: _button(context, item)),
-        ],
-      ),
-    ),
-  );
-
-  Widget _button(BuildContext context, _Destination item) {
-    final active = destination == item;
-    final color = active
-        ? context.colors.primary
-        : context.colors.onSurfaceVariant;
-    final label = context.t(item.label);
-    return Semantics(
-      button: true,
-      selected: active,
-      label: label,
-      child: InkWell(
-        onTap: () => onSelect(item),
-        borderRadius: BorderRadius.circular(24),
-        child: AnimatedContainer(
-          duration: gentle,
-          curve: Curves.easeInOutCubic,
-          padding: const EdgeInsets.symmetric(horizontal: 3, vertical: 5),
-          constraints: const BoxConstraints(minHeight: 48),
-          decoration: BoxDecoration(
-            color: context.colors.primary.withValues(alpha: active ? .14 : 0),
-            borderRadius: BorderRadius.circular(24),
-          ),
-          child: ExcludeSemantics(
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                AnimatedScale(
-                  scale: active ? 1.08 : 1,
-                  duration: gentle,
-                  curve: Curves.easeOutCubic,
-                  child: Icon(
-                    active ? item.activeIcon : item.icon,
-                    size: 21,
-                    color: color,
-                  ),
-                ),
-                const SizedBox(height: 3),
-                AnimatedDefaultTextStyle(
-                  duration: gentle,
-                  style: TextStyle(
-                    color: color,
-                    fontWeight: active ? FontWeight.w800 : FontWeight.w600,
-                    fontSize: 11,
-                  ),
-                  child: Text(
-                    label,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                  ),
-                ),
-              ],
-            ),
           ),
         ),
       ),

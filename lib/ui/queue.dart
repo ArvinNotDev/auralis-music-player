@@ -130,7 +130,7 @@ class _QueueState extends State<_Queue> {
                     ),
                     ModeButton(app: app, shuffle: true),
                     ModeButton(app: app, shuffle: false),
-                    IconButton(
+                    LiquidIcon(
                       tooltip: context.t('Clear queue'),
                       onPressed: _mutating ? null : _clear,
                       icon: const Icon(Icons.delete_sweep_outlined),
@@ -209,6 +209,12 @@ class _QueueState extends State<_Queue> {
                           ),
                         ListTile(
                           selected: active,
+                          selectedTileColor: context.colors.primary.withValues(
+                            alpha: .10,
+                          ),
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(15),
+                          ),
                           contentPadding: const EdgeInsetsDirectional.only(
                             start: 7,
                             end: 0,
@@ -251,7 +257,7 @@ class _QueueState extends State<_Queue> {
                                   textDirection: TextDirection.ltr,
                                   style: context.type.bodySmall,
                                 ),
-                              IconButton(
+                              LiquidIcon(
                                 tooltip: context.t('More options'),
                                 onPressed: _mutating
                                     ? null

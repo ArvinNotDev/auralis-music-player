@@ -62,6 +62,16 @@ class SettingsPage extends StatelessWidget {
               context.t(app.themePreset.label),
               () => present<void>(context, _ThemeGallery(app: app)),
             ),
+            SwitchListTile(
+              secondary: const Icon(Icons.blur_on_rounded),
+              title: Text(context.t('Glass blur')),
+              subtitle: Text(
+                context.t('Turn off backdrop blur for a lighter interface.'),
+              ),
+              value: app.glassEffects,
+              onChanged: (enabled) =>
+                  attempt(context, () => app.setGlassEffects(enabled)),
+            ),
             _setting(
               context,
               Icons.language_rounded,
@@ -140,7 +150,10 @@ class SettingsPage extends StatelessWidget {
     ),
   );
 
-  Widget _group(List<Widget> items) => Card(
+  Widget _group(List<Widget> items) => Glass(
+    radius: 23,
+    blur: false,
+    elevation: false,
     child: Column(
       children: [
         for (final (index, item) in items.indexed) ...[

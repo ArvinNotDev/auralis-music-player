@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 
 import '../app/strings.dart';
 import '../music/app_controller.dart';
+import '../music/device_discovery.dart';
 import 'components.dart';
 
 Future<void> openImport(BuildContext context, AppController app) =>
@@ -47,7 +48,7 @@ class _ImportPageState extends State<_ImportPage> {
 
   @override
   Widget build(BuildContext context) => ListenableBuilder(
-    listenable: widget.app,
+    listenable: Listenable.merge([widget.app, widget.app.discovery]),
     builder: (context, _) {
       final busy = _busy || widget.app.importing;
       return DetailPage(
@@ -55,14 +56,9 @@ class _ImportPageState extends State<_ImportPage> {
         child: ListView(
           padding: pageInsets,
           children: [
-            BlankState(
-              icon: Icons.library_add_outlined,
-              title: context.t('Import music'),
-              detail: context.t(
-                'Add your own music. Auralis reads supported audio files available on this device.',
-              ),
-            ),
-            const SizedBox(height: 16),
+            _DeviceScan(app: widget.app),
+            const SizedBox(height: 18),
+            SectionTitle(context.t('Manual import')),
             Card(
               child: Column(
                 children: [
@@ -90,7 +86,9 @@ class _ImportPageState extends State<_ImportPage> {
             ),
             const SizedBox(height: 15),
             AnimatedSwitcher(
-              duration: gentle,
+              duration: MediaQuery.disableAnimationsOf(context)
+                  ? Duration.zero
+                  : gentle,
               child: busy
                   ? Card(
                       key: const ValueKey('progress'),
@@ -154,4 +152,113 @@ class _ImportPageState extends State<_ImportPage> {
       );
     },
   );
+}
+
+class _DeviceScan extends StatelessWidget {
+  const _DeviceScan({required this.app});
+  final AppController app;
+
+  @override
+  Widget build(BuildContext context) {
+    final scan = app.discovery;
+    final detail = switch (scan.access) {
+      AudioAccess.available =>
+        scan.failed
+            ? 'The scan could not finish. Try again.'
+            : scan.completed
+            ? 'Device library indexed'
+            : 'Ready for the first scan',
+      AudioAccess.denied || AudioAccess.blocked =>
+        'Audio access is off. You can still import files below.',
+      AudioAccess.unsupported => 'Device scanning is not available here. You can still import manually below.',
+      _ => 'Allow audio access to find music in Android’s media library.',
+    };
+    return Glass(
+      blur: false,
+      elevation: false,
+      radius: 28,
+      accented: true,
+      child: Padding(
+        padding: const EdgeInsets.all(20),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Icon(Icons.radar_rounded, color: context.colors.primary, size: 31),
+            const SizedBox(height: 12),
+            Text(
+              context.t('Device discovery'),
+              style: context.type.headlineSmall,
+            ),
+            const SizedBox(height: 5),
+            Text(
+              context.t(scan.scanning ? 'Scanning device library…' : detail),
+              style: context.muted,
+            ),
+            if (scan.scanning) ...[
+              const SizedBox(height: 14),
+              LinearProgressIndicator(
+                minHeight: 3,
+                semanticsLabel: context.t('Scanning device library…'),
+              ),
+              const SizedBox(height: 8),
+              Text(
+                '${context.t('Records checked')}: ${context.digits(scan.examined)}',
+                style: context.muted,
+              ),
+            ],
+            const SizedBox(height: 12),
+            Wrap(
+              spacing: 12,
+              runSpacing: 5,
+              children: [
+                Text(
+                  '${context.t('Library')}: ${context.count(app.tracks.length, 'tracks')}',
+                  style: context.type.labelLarge,
+                ),
+                if (scan.access == AudioAccess.available)
+                  Text(
+                    '${context.t('Indexed')}: ${context.digits(scan.indexed)}',
+                    style: context.type.labelLarge,
+                  ),
+                if (scan.added > 0)
+                  Text(
+                    '${context.t('New tracks')}: ${context.digits(scan.added)}',
+                    style: context.type.labelLarge,
+                  ),
+              ],
+            ),
+            if (scan.access != AudioAccess.unsupported) ...[
+              const SizedBox(height: 13),
+              LiquidAction.icon(
+                onPressed: scan.scanning || scan.requesting || app.importing
+                    ? null
+                    : () {
+                        if (scan.access == AudioAccess.blocked) {
+                          scan.openSettings();
+                        } else if (scan.access == AudioAccess.available) {
+                          scan.sync(force: true);
+                        } else {
+                          scan.sync(request: true);
+                        }
+                      },
+                icon: Icon(
+                  scan.access == AudioAccess.blocked
+                      ? Icons.settings_outlined
+                      : Icons.radar_rounded,
+                ),
+                label: Text(
+                  context.t(switch (scan.access) {
+                    AudioAccess.available =>
+                      scan.failed ? 'Retry scan' : 'Find music',
+                    AudioAccess.blocked => 'Open Android settings',
+                    _ => 'Allow audio access',
+                  }),
+                ),
+              ),
+            ],
+          ],
+        ),
+      ),
+    );
+  }
 }

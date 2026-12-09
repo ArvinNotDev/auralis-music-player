@@ -1,11 +1,13 @@
 import 'dart:io';
-import 'dart:ui';
 
 // ignore: deprecated_member_use
 import 'package:flutter/material.dart';
 
 import '../app/strings.dart';
 import '../music/track.dart';
+import 'liquid_glass.dart';
+
+export 'liquid_glass.dart';
 
 const pageInsets = EdgeInsets.fromLTRB(20, 8, 20, 24);
 const gentle = Duration(milliseconds: 240);
@@ -15,61 +17,6 @@ extension AuralisStyle on BuildContext {
   TextTheme get type => Theme.of(this).textTheme;
   TextStyle? get muted =>
       type.bodyMedium?.copyWith(color: colors.onSurfaceVariant);
-}
-
-class Glass extends StatelessWidget {
-  const Glass({
-    required this.child,
-    this.radius = 24,
-    this.elevation = true,
-    super.key,
-  });
-  final Widget child;
-  final double radius;
-  final bool elevation;
-
-  @override
-  Widget build(BuildContext context) {
-    final colors = context.colors;
-    final shape = BorderRadius.circular(radius);
-    return DecoratedBox(
-      decoration: BoxDecoration(
-        borderRadius: shape,
-        boxShadow: elevation
-            ? [
-                BoxShadow(
-                  color: colors.shadow.withValues(alpha: .18),
-                  blurRadius: 18,
-                  offset: const Offset(0, 5),
-                ),
-              ]
-            : null,
-      ),
-      child: ClipRRect(
-        borderRadius: shape,
-        child: BackdropFilter(
-          filter: ImageFilter.blur(sigmaX: 12, sigmaY: 12),
-          child: DecoratedBox(
-            decoration: BoxDecoration(
-              borderRadius: shape,
-              gradient: LinearGradient(
-                begin: Alignment.topLeft,
-                end: Alignment.bottomRight,
-                colors: [
-                  colors.surfaceContainerHigh.withValues(alpha: .94),
-                  colors.surface.withValues(alpha: .86),
-                ],
-              ),
-              border: Border.all(
-                color: colors.onSurface.withValues(alpha: .15),
-              ),
-            ),
-            child: Material(type: MaterialType.transparency, child: child),
-          ),
-        ),
-      ),
-    );
-  }
 }
 
 class Artwork extends StatelessWidget {
@@ -117,13 +64,21 @@ class Artwork extends StatelessWidget {
           ],
         ),
       ),
-      child: Center(
-        child: Icon(
-          icon,
-          size: (bounds.biggest.shortestSide * .47)
-              .clamp(18.0, 94.0)
-              .toDouble(),
-          color: context.colors.primary,
+      child: CustomPaint(
+        foregroundPainter: LensCoating(
+          context.colors.brightness == Brightness.light,
+          radius: radius,
+          accent: context.colors.secondary,
+          sheen: .53,
+        ),
+        child: Center(
+          child: Icon(
+            icon,
+            size: (bounds.biggest.shortestSide * .47)
+                .clamp(18.0, 94.0)
+                .toDouble(),
+            color: context.colors.primary,
+          ),
         ),
       ),
     ),
@@ -244,36 +199,35 @@ class BlankState extends StatelessWidget {
   final String detail;
   final Widget? action;
   @override
-  Widget build(BuildContext context) => Container(
-    width: double.infinity,
-    padding: const EdgeInsets.symmetric(horizontal: 22, vertical: 30),
-    decoration: BoxDecoration(
-      color: context.colors.surface,
-      borderRadius: BorderRadius.circular(24),
-      border: Border.all(color: context.colors.outlineVariant),
-    ),
-    child: Column(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        Container(
-          width: 62,
-          height: 62,
-          decoration: BoxDecoration(
-            color: context.colors.primary.withValues(alpha: .10),
-            borderRadius: BorderRadius.circular(19),
+  Widget build(BuildContext context) => Glass(
+    radius: 27,
+    blur: false,
+    elevation: false,
+    child: Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 22, vertical: 30),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Container(
+            width: 62,
+            height: 62,
+            decoration: BoxDecoration(
+              color: context.colors.primary.withValues(alpha: .10),
+              borderRadius: BorderRadius.circular(19),
+            ),
+            child: Icon(icon, size: 29, color: context.colors.primary),
           ),
-          child: Icon(icon, size: 29, color: context.colors.primary),
-        ),
-        const SizedBox(height: 16),
-        Text(
-          title,
-          textAlign: TextAlign.center,
-          style: context.type.titleLarge,
-        ),
-        const SizedBox(height: 7),
-        Text(detail, textAlign: TextAlign.center, style: context.muted),
-        if (action != null) ...[const SizedBox(height: 16), action!],
-      ],
+          const SizedBox(height: 16),
+          Text(
+            title,
+            textAlign: TextAlign.center,
+            style: context.type.titleLarge,
+          ),
+          const SizedBox(height: 7),
+          Text(detail, textAlign: TextAlign.center, style: context.muted),
+          if (action != null) ...[const SizedBox(height: 16), action!],
+        ],
+      ),
     ),
   );
 }
@@ -285,8 +239,12 @@ Future<T?> present<T>(
 }) => Navigator.of(context).push<T>(
   PageRouteBuilder<T>(
     pageBuilder: (_, _, _) => page,
-    transitionDuration: const Duration(milliseconds: 340),
-    reverseTransitionDuration: gentle,
+    transitionDuration: MediaQuery.disableAnimationsOf(context)
+        ? Duration.zero
+        : const Duration(milliseconds: 340),
+    reverseTransitionDuration: MediaQuery.disableAnimationsOf(context)
+        ? Duration.zero
+        : gentle,
     transitionsBuilder: (context, animation, _, child) {
       final eased = animation.drive(CurveTween(curve: Curves.easeOutCubic));
       return FadeTransition(
@@ -311,6 +269,13 @@ Future<T?> sheet<T>(
   context: context,
   isScrollControlled: true,
   useSafeArea: true,
+  barrierColor: Colors.black.withValues(alpha: .45),
+  sheetAnimationStyle: MediaQuery.disableAnimationsOf(context)
+      ? AnimationStyle.noAnimation
+      : const AnimationStyle(
+          duration: gentle,
+          reverseDuration: Duration(milliseconds: 190),
+        ),
   backgroundColor: Colors.transparent,
   builder: (context) => Padding(
     padding: EdgeInsets.fromLTRB(
@@ -355,7 +320,7 @@ Future<T?> sheet<T>(
                         style: context.type.titleLarge,
                       ),
                     ),
-                    IconButton(
+                    LiquidIcon(
                       tooltip: context.t('Done'),
                       onPressed: () => Navigator.pop(context),
                       icon: const Icon(Icons.close_rounded),
@@ -384,12 +349,15 @@ Future<T?> options<T>(
     padding: const EdgeInsets.fromLTRB(10, 0, 10, 10),
     children: [
       for (final item in options)
-        ListTile(
-          leading: Icon(item.icon),
-          title: Text(item.label),
-          selected: item.selected,
-          trailing: item.selected ? const Icon(Icons.check_rounded) : null,
+        LiquidPress(
+          radius: 16,
           onTap: () => Navigator.pop(context, item.value),
+          child: ListTile(
+            leading: Icon(item.icon),
+            title: Text(item.label),
+            selected: item.selected,
+            trailing: item.selected ? const Icon(Icons.check_rounded) : null,
+          ),
         ),
     ],
   ),
@@ -411,13 +379,10 @@ Future<bool> confirm(
             onPressed: () => Navigator.pop(context),
             child: Text(context.t('Cancel')),
           ),
-          FilledButton(
+          LiquidAction(
+            secondary: true,
             onPressed: () => Navigator.pop(context, true),
-            style: FilledButton.styleFrom(
-              backgroundColor: context.colors.error,
-              foregroundColor: context.colors.onError,
-            ),
-            child: Text(action),
+            label: Text(action, style: TextStyle(color: context.colors.error)),
           ),
         ],
       ),

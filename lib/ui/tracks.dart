@@ -87,7 +87,7 @@ class TrackRow extends StatelessWidget {
                     color: context.colors.onSurfaceVariant,
                   ),
                 ),
-              IconButton(
+              LiquidIcon(
                 tooltip: context.t('More options'),
                 onPressed: () =>
                     trackMenu(context, app, track, playlistId: playlistId),
@@ -317,7 +317,7 @@ Widget playButtons(
   spacing: 10,
   runSpacing: 4,
   children: [
-    FilledButton.icon(
+    LiquidAction.icon(
       onPressed: tracks.isEmpty
           ? null
           : () => attempt(context, () async {
@@ -327,7 +327,8 @@ Widget playButtons(
       icon: const Icon(Icons.play_arrow_rounded),
       label: Text(context.t('Play all')),
     ),
-    FilledButton.tonalIcon(
+    LiquidAction.icon(
+      secondary: true,
       onPressed: tracks.isEmpty
           ? null
           : () => attempt(context, () async {
