@@ -10,6 +10,7 @@ class Track {
     this.favorite = false,
     this.playCount = 0,
     this.artworkPath,
+    this.importOrder = 0,
   });
 
   final String id;
@@ -22,6 +23,7 @@ class Track {
   final bool favorite;
   final int playCount;
   final String? artworkPath;
+  final int importOrder;
 
   Duration get duration => Duration(milliseconds: durationMs);
 
@@ -36,6 +38,7 @@ class Track {
     favorite: (map['favorite'] as int? ?? 0) == 1,
     playCount: map['play_count'] as int? ?? 0,
     artworkPath: map['artwork_path'] as String?,
+    importOrder: map['import_order'] as int? ?? 0,
   );
 
   Map<String, Object?> toMap() => {

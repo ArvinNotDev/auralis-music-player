@@ -100,13 +100,8 @@ class AuralisPlaybackHandler extends BaseAudioHandler
   }
 
   @override
-  Future<void> addQueueItem(MediaItem mediaItem) async {
-    final track = _trackFrom(mediaItem);
-    if (track == null) return;
-    _tracks = [..._tracks, track];
-    await _player.addAudioSource(_source(track));
-    queue.add(_tracks.map(_mediaItem).toList());
-  }
+  Future<void> addQueueItem(MediaItem mediaItem) =>
+      insertQueueItem(_tracks.length, mediaItem);
 
   @override
   Future<void> insertQueueItem(int index, MediaItem mediaItem) async {
@@ -120,15 +115,20 @@ class AuralisPlaybackHandler extends BaseAudioHandler
       await _player.insertAudioSource(safeIndex, _source(track));
     }
     queue.add(_tracks.map(_mediaItem).toList());
+    _setCurrentMediaItem(_player.currentIndex);
   }
 
   @override
   Future<void> removeQueueItemAt(int index) async {
     if (index < 0 || index >= _tracks.length) return;
+    if (_tracks.length == 1) {
+      await clearQueue();
+      return;
+    }
     _tracks = [..._tracks]..removeAt(index);
     if (_player.audioSource != null) await _player.removeAudioSourceAt(index);
     queue.add(_tracks.map(_mediaItem).toList());
-    if (_tracks.isEmpty) mediaItem.add(null);
+    _setCurrentMediaItem(_player.currentIndex);
   }
 
   Future<void> reorderQueue(int oldIndex, int newIndex) async {
@@ -145,11 +145,14 @@ class AuralisPlaybackHandler extends BaseAudioHandler
     _tracks = reordered;
     await _player.moveAudioSource(oldIndex, newIndex);
     queue.add(_tracks.map(_mediaItem).toList());
+    _setCurrentMediaItem(_player.currentIndex);
   }
 
   Future<void> clearQueue() async {
+    await _player.pause();
     await _player.stop();
     _tracks = const [];
+    await _player.clearAudioSources();
     queue.add(const []);
     mediaItem.add(null);
   }
@@ -249,6 +252,9 @@ class AuralisPlaybackHandler extends BaseAudioHandler
       artist: item.artist ?? 'Unknown artist',
       album: item.album ?? 'Unknown album',
       durationMs: item.duration?.inMilliseconds ?? 0,
+      artworkPath: item.artUri?.scheme == 'file'
+          ? item.artUri!.toFilePath()
+          : null,
     );
   }
 

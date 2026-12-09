@@ -1,0 +1,312 @@
+import 'package:flutter/material.dart';
+
+import '../app/strings.dart';
+import '../music/app_controller.dart';
+import '../music/track.dart';
+import 'components.dart';
+import 'library.dart';
+import 'tracks.dart';
+
+class HomePage extends StatelessWidget {
+  const HomePage({
+    required this.app,
+    required this.onOpen,
+    required this.onImport,
+    required this.onPlaylists,
+    required this.onSettings,
+    super.key,
+  });
+  final AppController app;
+  final ValueChanged<CollectionTab> onOpen;
+  final VoidCallback onImport;
+  final VoidCallback onPlaylists;
+  final VoidCallback onSettings;
+
+  @override
+  Widget build(BuildContext context) {
+    final hour = DateTime.now().hour;
+    final greeting = context.t(
+      hour < 12
+          ? 'Good morning'
+          : hour < 18
+          ? 'Good afternoon'
+          : 'Good evening',
+    );
+    final byId = {for (final track in app.tracks) track.id: track};
+    final recent = app.recentIds
+        .map((id) => byId[id])
+        .whereType<Track>()
+        .toList();
+    final added = [...app.tracks]
+      ..sort((a, b) => b.importOrder.compareTo(a.importOrder));
+    final most = app.tracks.where((track) => track.playCount > 0).toList()
+      ..sort((a, b) => b.playCount.compareTo(a.playCount));
+    return ListView(
+      key: const PageStorageKey('home-scroll'),
+      padding: const EdgeInsets.only(bottom: 24),
+      children: [
+        PageHeader(
+          greeting,
+          eyebrow: context.t('Auralis'),
+          actions: [
+            Glass(
+              radius: 28,
+              elevation: false,
+              child: IconButton(
+                tooltip: context.t('Settings'),
+                onPressed: onSettings,
+                icon: const Icon(Icons.person_outline_rounded),
+              ),
+            ),
+            const SizedBox(width: 8),
+          ],
+        ),
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 20),
+          child: Text(
+            context.t('Your music, on your terms.'),
+            style: context.muted,
+          ),
+        ),
+        const SizedBox(height: 13),
+        if (app.tracks.isEmpty)
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 8),
+            child: BlankState(
+              icon: Icons.graphic_eq_rounded,
+              title: context.t('Your library is waiting'),
+              detail: context.t(
+                'Choose audio files or a folder on this device to start your collection.',
+              ),
+              action: FilledButton.icon(
+                onPressed: onImport,
+                icon: const Icon(Icons.add_rounded),
+                label: Text(context.t('Import music')),
+              ),
+            ),
+          ),
+        if (recent.isNotEmpty) ...[
+          _heading(context, CollectionTab.recent),
+          _recentShelf(context, recent),
+        ],
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 20),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              SectionTitle(context.t('Quick access')),
+              LayoutBuilder(
+                builder: (context, bounds) {
+                  final columns =
+                      MediaQuery.textScalerOf(context).scale(14) > 21 ? 1 : 2;
+                  const gap = 8.0;
+                  final width =
+                      (bounds.maxWidth - gap * (columns - 1)) / columns;
+                  return Wrap(
+                    spacing: gap,
+                    runSpacing: gap,
+                    children: [
+                      for (final item in [
+                        CollectionTab.favorites,
+                        CollectionTab.added,
+                        CollectionTab.played,
+                        CollectionTab.playlists,
+                        CollectionTab.albums,
+                      ])
+                        SizedBox(width: width, child: _shortcut(context, item)),
+                    ],
+                  );
+                },
+              ),
+            ],
+          ),
+        ),
+        if (added.isNotEmpty) ...[
+          const SizedBox(height: 8),
+          _heading(context, CollectionTab.added),
+          for (final song in added.take(4))
+            Padding(
+              padding: const EdgeInsets.fromLTRB(20, 0, 20, 3),
+              child: TrackRow(app: app, track: song, source: added),
+            ),
+        ],
+        if (most.isNotEmpty) ...[
+          const SizedBox(height: 8),
+          _heading(context, CollectionTab.played),
+          for (final (index, track) in most.take(3).indexed)
+            Card(
+              margin: const EdgeInsets.fromLTRB(20, 0, 20, 4),
+              child: ListTile(
+                leading: Text(
+                  context.digits(index + 1),
+                  style: context.type.titleLarge?.copyWith(
+                    color: context.colors.primary,
+                  ),
+                ),
+                title: Text(
+                  track.title,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                ),
+                subtitle: Text(
+                  context.artist(track.artist),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: context.muted,
+                ),
+                trailing: Text(
+                  context.count(
+                    track.playCount,
+                    track.playCount == 1 ? 'play' : 'plays',
+                  ),
+                ),
+                onTap: () => attempt(
+                  context,
+                  () => app.play(track, source: most),
+                  error: playbackError,
+                ),
+              ),
+            ),
+        ],
+      ],
+    );
+  }
+
+  Widget _heading(BuildContext context, CollectionTab tab) => Padding(
+    padding: const EdgeInsets.symmetric(horizontal: 20),
+    child: SectionTitle(
+      context.t(tab.label),
+      action: TextButton(
+        onPressed: () => onOpen(tab),
+        child: Text(context.t('See all')),
+      ),
+    ),
+  );
+
+  Widget _shortcut(BuildContext context, CollectionTab item) => Material(
+    color: context.colors.surface,
+    shape: RoundedRectangleBorder(
+      borderRadius: BorderRadius.circular(16),
+      side: BorderSide(color: context.colors.outlineVariant),
+    ),
+    clipBehavior: Clip.antiAlias,
+    child: InkWell(
+      onTap: item == CollectionTab.playlists ? onPlaylists : () => onOpen(item),
+      child: Padding(
+        padding: const EdgeInsets.all(10),
+        child: Row(
+          children: [
+            Container(
+              width: 33,
+              height: 33,
+              decoration: BoxDecoration(
+                color: context.colors.primary.withValues(alpha: .11),
+                borderRadius: BorderRadius.circular(10),
+              ),
+              child: Icon(item.icon, size: 18, color: context.colors.primary),
+            ),
+            const SizedBox(width: 7),
+            Expanded(
+              child: Text(
+                context.t(item.label),
+                style: context.type.labelLarge,
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+              ),
+            ),
+          ],
+        ),
+      ),
+    ),
+  );
+
+  Widget _recentShelf(BuildContext context, List<Track> recent) {
+    final width = (MediaQuery.sizeOf(context).width * .39)
+        .clamp(112.0, 175.0)
+        .toDouble();
+    return SizedBox(
+      height:
+          width +
+          64 *
+              MediaQuery.textScalerOf(context)
+                  .scale(1)
+                  .clamp(1.0, 2.0)
+                  .toDouble(),
+      child: ListView.separated(
+        padding: const EdgeInsets.symmetric(horizontal: 20),
+        scrollDirection: Axis.horizontal,
+        itemCount: recent.take(12).length,
+        separatorBuilder: (_, _) => const SizedBox(width: 12),
+        itemBuilder: (context, index) {
+          final song = recent[index];
+          return SizedBox(
+            width: width,
+            child: InkWell(
+              borderRadius: BorderRadius.circular(16),
+              onTap: () => attempt(
+                context,
+                () => app.play(song, source: recent),
+                error: playbackError,
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  AspectRatio(
+                    aspectRatio: 1,
+                    child: Stack(
+                      fit: StackFit.expand,
+                      children: [
+                        Artwork(
+                          path: song.artworkPath,
+                          radius: 18,
+                          decodeSize: 420,
+                        ),
+                        PositionedDirectional(
+                          bottom: 8,
+                          end: 8,
+                          child: DecoratedBox(
+                            decoration: BoxDecoration(
+                              shape: BoxShape.circle,
+                              color: context.colors.surface.withValues(
+                                alpha: .92,
+                              ),
+                            ),
+                            child: Padding(
+                              padding: const EdgeInsets.all(6),
+                              child: Icon(
+                                Icons.play_arrow_rounded,
+                                size: 20,
+                                color: context.colors.primary,
+                              ),
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(height: 7),
+                  Flexible(
+                    child: Text(
+                      song.title,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: context.type.titleMedium,
+                    ),
+                  ),
+                  Flexible(
+                    child: Text(
+                      context.artist(song.artist),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: context.muted,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          );
+        },
+      ),
+    );
+  }
+}

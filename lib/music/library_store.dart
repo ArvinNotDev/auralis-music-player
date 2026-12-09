@@ -54,7 +54,11 @@ class LibraryStore {
   }
 
   Future<List<Track>> tracks() async {
-    final rows = await _db.query('tracks', orderBy: 'title COLLATE NOCASE');
+    final rows = await _db.query(
+      'tracks',
+      columns: ['*', 'rowid AS import_order'],
+      orderBy: 'title COLLATE NOCASE',
+    );
     return rows.map(Track.fromMap).toList();
   }
 
@@ -189,6 +193,17 @@ class LibraryStore {
       'track_id': track.id,
       'position': count,
     }, conflictAlgorithm: ConflictAlgorithm.ignore);
+  }
+
+  Future<Map<String, List<Track>>> playlistPreviews() async {
+    final rows = await _db.rawQuery('''SELECT playlist_tracks.playlist_id,
+      tracks.* FROM playlist_tracks JOIN tracks ON tracks.id = playlist_tracks.track_id
+      ORDER BY playlist_tracks.playlist_id, playlist_tracks.position''');
+    final result = <String, List<Track>>{};
+    for (final row in rows) {
+      (result[row['playlist_id']! as String] ??= []).add(Track.fromMap(row));
+    }
+    return result;
   }
 
   Future<List<Track>> playlistTracks(String playlistId) async {

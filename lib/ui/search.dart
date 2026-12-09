@@ -1,0 +1,159 @@
+import 'package:flutter/material.dart';
+import 'package:path/path.dart' as p;
+
+import '../app/strings.dart';
+import '../music/app_controller.dart';
+import 'components.dart';
+import 'library.dart';
+import 'playlists.dart';
+import 'tracks.dart';
+
+class SearchPage extends StatefulWidget {
+  const SearchPage({required this.app, super.key});
+  final AppController app;
+  @override
+  State<SearchPage> createState() => _SearchPageState();
+}
+
+class _SearchPageState extends State<SearchPage> {
+  final _input = TextEditingController();
+  String _query = '';
+
+  static String _fold(String text) => text
+      .toLowerCase()
+      .replaceAll('ي', 'ی')
+      .replaceAll('ك', 'ک')
+      .replaceAll('\u200c', '')
+      .trim();
+
+  @override
+  void dispose() {
+    _input.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => Column(
+    children: [
+      PageHeader(context.t('Search')),
+      Padding(
+        padding: const EdgeInsets.fromLTRB(20, 0, 20, 8),
+        child: TextField(
+          controller: _input,
+          onChanged: (text) => setState(() => _query = _fold(text)),
+          textInputAction: TextInputAction.search,
+          decoration: InputDecoration(
+            hintText: context.t('Search your music'),
+            prefixIcon: const Icon(Icons.search_rounded),
+            suffixIcon: _input.text.isEmpty
+                ? null
+                : IconButton(
+                    tooltip: context.t('Clear search'),
+                    onPressed: () {
+                      _input.clear();
+                      setState(() => _query = '');
+                    },
+                    icon: const Icon(Icons.close_rounded),
+                  ),
+          ),
+        ),
+      ),
+      Expanded(child: _results(context)),
+    ],
+  );
+
+  Widget _results(BuildContext context) {
+    if (_query.isEmpty)
+      return _empty(
+        context,
+        'Find something to play',
+        'Search by song, artist, album, playlist, or file name.',
+      );
+    final app = widget.app;
+    bool matches(String item) => _fold(item).contains(_query);
+    final songs = app.tracks
+        .where(
+          (track) => matches(track.title) || matches(p.basename(track.path)),
+        )
+        .toList();
+    final artists = musicGroups(app.tracks, CollectionTab.artists)
+        .where(
+          (group) => matches(groupTitle(context, CollectionTab.artists, group)),
+        )
+        .toList();
+    final albums = musicGroups(app.tracks, CollectionTab.albums)
+        .where(
+          (group) => matches(groupTitle(context, CollectionTab.albums, group)),
+        )
+        .toList();
+    final playlists = app.playlists
+        .where((row) => matches(row['name']! as String))
+        .toList();
+    if (songs.isEmpty &&
+        artists.isEmpty &&
+        albums.isEmpty &&
+        playlists.isEmpty) {
+      return _empty(
+        context,
+        'No results',
+        'Try a different spelling or search for another title.',
+      );
+    }
+    return CustomScrollView(
+      keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+      slivers: [
+        if (songs.isNotEmpty) ...[
+          _heading(context, 'Songs'),
+          SliverPadding(
+            padding: pageInsets.copyWith(bottom: 0),
+            sliver: songSliver(app, songs, showAlbum: true),
+          ),
+        ],
+        for (final (tab, groups) in [
+          (CollectionTab.artists, artists),
+          (CollectionTab.albums, albums),
+        ])
+          if (groups.isNotEmpty) ...[
+            _heading(context, tab.label),
+            SliverPadding(
+              padding: pageInsets.copyWith(bottom: 0),
+              sliver: SliverList.builder(
+                itemCount: groups.length,
+                itemBuilder: (context, index) =>
+                    groupTile(context, app, tab, groups[index]),
+              ),
+            ),
+          ],
+        if (playlists.isNotEmpty) ...[
+          _heading(context, 'Playlists'),
+          SliverPadding(
+            padding: pageInsets.copyWith(bottom: 0),
+            sliver: SliverList.builder(
+              itemCount: playlists.length,
+              itemBuilder: (context, index) =>
+                  playlistTile(context, app, playlists[index]),
+            ),
+          ),
+        ],
+        const SliverToBoxAdapter(child: SizedBox(height: 20)),
+      ],
+    );
+  }
+
+  Widget _heading(BuildContext context, String label) => SliverPadding(
+    padding: const EdgeInsets.symmetric(horizontal: 20),
+    sliver: SliverToBoxAdapter(child: SectionTitle(context.t(label))),
+  );
+
+  Widget _empty(BuildContext context, String title, String detail) => ListView(
+    keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+    padding: pageInsets,
+    children: [
+      BlankState(
+        icon: Icons.manage_search_rounded,
+        title: context.t(title),
+        detail: context.t(detail),
+      ),
+    ],
+  );
+}

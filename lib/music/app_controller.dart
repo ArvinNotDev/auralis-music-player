@@ -1,5 +1,6 @@
 // ignore_for_file: deprecated_member_use
 
+import 'dart:async';
 import 'dart:io';
 
 import 'package:audio_service/audio_service.dart';
@@ -15,7 +16,7 @@ import 'track.dart';
 class AppController extends ChangeNotifier {
   AppController(this.library, this.playback, this.preferences) {
     var initialQueueEvent = true;
-    playback.queue.listen((items) {
+    _queueSubscription = playback.queue.listen((items) {
       if (initialQueueEvent) {
         initialQueueEvent = false;
         return;
@@ -25,6 +26,49 @@ class AppController extends ChangeNotifier {
         items.map((item) => item.id).toList(),
       );
     });
+    _playSubscription = playback.playbackState.listen(_observePlayback);
+  }
+
+  late final StreamSubscription<List<MediaItem>> _queueSubscription;
+  late final StreamSubscription<PlaybackState> _playSubscription;
+  String? _lastSessionTrack;
+  bool _disposed = false;
+
+  List<String> get recentIds =>
+      preferences.getStringList('recent_track_ids') ?? const [];
+
+  void _observePlayback(PlaybackState state) {
+    if (!state.playing || state.processingState != AudioProcessingState.ready) {
+      if (state.processingState == AudioProcessingState.completed ||
+          state.processingState == AudioProcessingState.idle) {
+        _lastSessionTrack = null;
+      }
+      return;
+    }
+    final index = state.queueIndex;
+    final queue = playback.currentQueue;
+    if (index == null || index < 0 || index >= queue.length) return;
+    final track = queue[index];
+    if (track.id == _lastSessionTrack) return;
+    _lastSessionTrack = track.id;
+    unawaited(_recordPlay(track));
+  }
+
+  Future<void> _recordPlay(Track track) async {
+    try {
+      await preferences.setStringList('recent_track_ids', [
+        track.id,
+        ...recentIds.where((id) => id != track.id).take(39),
+      ]);
+      await library.recordPlay(track);
+      final refreshed = await library.tracks();
+      if (!_disposed) {
+        tracks = refreshed;
+        notifyListeners();
+      }
+    } on Exception {
+      // A history write failure must not interrupt playback.
+    }
   }
 
   final LibraryStore library;
@@ -33,8 +77,20 @@ class AppController extends ChangeNotifier {
   List<Track> tracks = const [];
   List<Track> favorites = const [];
   List<Map<String, Object?>> playlists = const [];
+  Map<String, List<Track>> playlistTracks = const {};
   bool importing = false;
   String? importError;
+  bool? get preferPersian => preferences.getBool('language_fa');
+
+  Future<void> setLanguage(bool? persian) async {
+    if (persian == null) {
+      await preferences.remove('language_fa');
+    } else {
+      await preferences.setBool('language_fa', persian);
+    }
+    notifyListeners();
+  }
+
   ThemePreset get themePreset => readThemePreset(preferences);
 
   static ThemePreset readThemePreset(SharedPreferences preferences) {
@@ -49,6 +105,7 @@ class AppController extends ChangeNotifier {
     tracks = await library.tracks();
     favorites = await library.favorites();
     playlists = await library.playlists();
+    playlistTracks = await library.playlistPreviews();
     notifyListeners();
   }
 
@@ -60,7 +117,7 @@ class AppController extends ChangeNotifier {
     await playback.restoreQueue(restored);
   }
 
-  Future<void> importFiles() async {
+  Future<int?> importFiles() async {
     final result = await FilePicker.pickFiles(
       type: FileType.custom,
       allowedExtensions: const [
@@ -75,15 +132,15 @@ class AppController extends ChangeNotifier {
       ],
       allowMultiple: true,
     );
-    if (result == null) return;
-    await _importPaths(
+    if (result == null) return null;
+    return _importPaths(
       result.files.map((file) => file.path).whereType<String>(),
     );
   }
 
-  Future<void> importFolder() async {
+  Future<int?> importFolder() async {
     final folder = await FilePicker.getDirectoryPath();
-    if (folder == null) return;
+    if (folder == null) return null;
     importing = true;
     importError = null;
     notifyListeners();
@@ -94,16 +151,17 @@ class AppController extends ChangeNotifier {
       ).list(recursive: true, followLinks: false)) {
         if (entity is File) paths.add(entity.path);
       }
-      await _importPaths(paths, alreadyLoading: true);
+      return await _importPaths(paths, alreadyLoading: true);
     } on Object catch (error) {
-      importError = 'Could not scan this folder: $error';
+      importError = error.toString();
+      return null;
     } finally {
       importing = false;
       await load();
     }
   }
 
-  Future<void> _importPaths(
+  Future<int?> _importPaths(
     Iterable<String> paths, {
     bool alreadyLoading = false,
   }) async {
@@ -113,12 +171,15 @@ class AppController extends ChangeNotifier {
       notifyListeners();
     }
     try {
-      await library.importPaths(paths);
+      return await library.importPaths(paths);
     } on Object catch (error) {
-      importError = 'Music could not be imported: $error';
+      importError = error.toString();
+      return null;
     } finally {
-      if (!alreadyLoading) importing = false;
-      await load();
+      if (!alreadyLoading) {
+        importing = false;
+        await load();
+      }
     }
   }
 
@@ -132,13 +193,12 @@ class AppController extends ChangeNotifier {
     await load();
   }
 
-  Future<void> createPlaylist(String name) async {
-    if (name.trim().isEmpty) return;
-    await library.createPlaylist(
-      DateTime.now().microsecondsSinceEpoch.toString(),
-      name,
-    );
+  Future<String?> createPlaylist(String name) async {
+    if (name.trim().isEmpty) return null;
+    final id = DateTime.now().microsecondsSinceEpoch.toString();
+    await library.createPlaylist(id, name);
     await load();
+    return id;
   }
 
   Future<void> renamePlaylist(String playlistId, String name) async {
@@ -154,22 +214,24 @@ class AppController extends ChangeNotifier {
 
   Future<void> addToPlaylist(String playlistId, Track track) async {
     await library.addToPlaylist(playlistId, track);
+    playlistTracks = await library.playlistPreviews();
+    notifyListeners();
   }
 
   Future<void> removeFromPlaylist(String playlistId, Track track) async {
     await library.removeFromPlaylist(playlistId, track.id);
+    playlistTracks = await library.playlistPreviews();
+    notifyListeners();
   }
 
   Future<void> play(Track track, {List<Track>? source}) async {
-    final list = source ?? tracks;
-    await playback.playTrack(track, list);
-    await library.recordPlay(track);
+    _lastSessionTrack = null;
+    await playback.playTrack(track, source ?? tracks);
   }
 
   Future<void> playAll(List<Track> list) async {
+    _lastSessionTrack = null;
     await playback.playTracks(list);
-    final current = list.firstOrNull;
-    if (current != null) await library.recordPlay(current);
   }
 
   MediaItem mediaItem(Track track) => MediaItem(
@@ -183,6 +245,9 @@ class AppController extends ChangeNotifier {
   );
 
   Future<void> disposeAsync() async {
+    _disposed = true;
+    await _playSubscription.cancel();
+    await _queueSubscription.cancel();
     await playback.dispose();
     await library.dispose();
   }

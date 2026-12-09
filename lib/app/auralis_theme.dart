@@ -7,7 +7,7 @@ import 'package:flutter/material.dart';
 enum ThemePreset {
   obsidian(
     'Obsidian',
-    'Midnight charcoal with a clear electric-cyan accent.',
+    'Midnight charcoal with an electric cyan accent.',
     Color(0xFF08D8E8),
     Color(0xFF07111B),
     Color(0xFF111D29),
@@ -18,7 +18,7 @@ enum ThemePreset {
   ),
   amethyst(
     'Amethyst',
-    'Deep plum surfaces, lavender details, and a soft lilac glow.',
+    'Deep plum with soft lavender highlights.',
     Color(0xFFC6A4FF),
     Color(0xFF160F20),
     Color(0xFF21162D),
@@ -29,8 +29,8 @@ enum ThemePreset {
   ),
   porcelain(
     'Porcelain',
-    'Warm ivory, quiet cream, and muted teal for a calm editorial feel.',
-    Color(0xFF267D78),
+    'Warm ivory and muted teal.',
+    Color(0xFF215F5A),
     Color(0xFFF5F1E8),
     Color(0xFFFFFCF5),
     Color(0xFFEAE5D9),
@@ -40,7 +40,7 @@ enum ThemePreset {
   ),
   sunset(
     'Sunset',
-    'Aubergine and warm charcoal lit by coral and amber.',
+    'Warm aubergine with coral and amber.',
     Color(0xFFFF9B72),
     Color(0xFF1A1119),
     Color(0xFF281922),
@@ -74,7 +74,9 @@ enum ThemePreset {
 
   bool get isLight => this == ThemePreset.porcelain;
 
-  ThemeData get themeData {
+  ThemeData get themeData => _themes.putIfAbsent(this, _buildTheme);
+
+  ThemeData _buildTheme() {
     final brightness = isLight ? Brightness.light : Brightness.dark;
     final seed = ColorScheme.fromSeed(
       seedColor: accent,
@@ -85,7 +87,7 @@ enum ThemePreset {
       primary: accent,
       onPrimary: isLight ? Colors.white : background,
       secondary: secondaryAccent,
-      onSecondary: isLight ? Colors.white : background,
+      onSecondary: background,
       surface: surface,
       onSurface: foreground,
       surfaceContainerLowest: background,
@@ -176,7 +178,35 @@ enum ThemePreset {
       ),
       iconTheme: IconThemeData(color: foreground),
       textTheme: ThemeData(brightness: brightness).textTheme
-          .apply(bodyColor: foreground, displayColor: foreground),
+          .apply(bodyColor: foreground, displayColor: foreground)
+          .copyWith(
+            headlineLarge: TextStyle(
+              color: foreground,
+              fontSize: 36,
+              height: 1.12,
+              fontWeight: FontWeight.w800,
+              letterSpacing: -.8,
+            ),
+            headlineSmall: TextStyle(
+              color: foreground,
+              fontSize: 25,
+              height: 1.18,
+              fontWeight: FontWeight.w800,
+              letterSpacing: -.35,
+            ),
+            titleLarge: TextStyle(
+              color: foreground,
+              fontSize: 20,
+              height: 1.2,
+              fontWeight: FontWeight.w700,
+            ),
+            titleMedium: TextStyle(
+              color: foreground,
+              fontSize: 16,
+              height: 1.25,
+              fontWeight: FontWeight.w600,
+            ),
+          ),
       filledButtonTheme: FilledButtonThemeData(
         style: FilledButton.styleFrom(
           backgroundColor: accent,
@@ -201,3 +231,5 @@ enum ThemePreset {
     );
   }
 }
+
+final _themes = <ThemePreset, ThemeData>{};

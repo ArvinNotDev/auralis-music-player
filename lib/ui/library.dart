@@ -1,0 +1,509 @@
+import 'package:flutter/material.dart';
+import 'package:path/path.dart' as p;
+
+import '../app/strings.dart';
+import '../music/app_controller.dart';
+import '../music/track.dart';
+import 'components.dart';
+import 'playlists.dart';
+import 'tracks.dart';
+
+enum CollectionTab {
+  songs('Songs', Icons.music_note_rounded),
+  albums('Albums', Icons.album_rounded),
+  artists('Artists', Icons.person_outline_rounded),
+  albumArtists('Album artists', Icons.people_outline_rounded),
+  genres('Genres', Icons.category_outlined),
+  folders('Folders', Icons.folder_outlined),
+  playlists('Playlists', Icons.queue_music_rounded),
+  favorites('Favorites', Icons.favorite_border_rounded),
+  added('Recently added', Icons.history_rounded),
+  played('Most played', Icons.bar_chart_rounded),
+  recent('Recently played', Icons.history_rounded);
+
+  const CollectionTab(this.label, this.icon);
+  final String label;
+  final IconData icon;
+}
+
+enum _Sort {
+  title('Title', Icons.sort_by_alpha_rounded),
+  artist('Artist', Icons.person_outline_rounded),
+  album('Album', Icons.album_outlined),
+  date('Recently added', Icons.add_circle_outline_rounded),
+  duration('Duration', Icons.timer_outlined),
+  recent('Recently played', Icons.history_rounded);
+
+  const _Sort(this.label, this.icon);
+  final String label;
+  final IconData icon;
+}
+
+class LibraryPage extends StatefulWidget {
+  const LibraryPage({
+    required this.app,
+    required this.tab,
+    required this.onTab,
+    required this.onImport,
+    required this.onSearch,
+    super.key,
+  });
+  final AppController app;
+  final CollectionTab tab;
+  final ValueChanged<CollectionTab> onTab;
+  final VoidCallback onImport;
+  final VoidCallback onSearch;
+
+  @override
+  State<LibraryPage> createState() => _LibraryPageState();
+}
+
+class _LibraryPageState extends State<LibraryPage> {
+  _Sort _sort = _Sort.title;
+  AppController get app => widget.app;
+  CollectionTab get tab => widget.tab;
+
+  Future<void> _selectSort() async {
+    final choice = await options(context, context.t('Sort songs'), [
+      for (final sort in _Sort.values)
+        if (sort != _Sort.recent || app.recentIds.isNotEmpty)
+          (
+            value: sort,
+            label: context.t(sort.label),
+            icon: sort.icon,
+            selected: _sort == sort,
+          ),
+    ]);
+    if (mounted && choice != null) setState(() => _sort = choice);
+  }
+
+  List<Track> _songs() {
+    final recent = app.recentIds;
+    final rank = {for (var i = 0; i < recent.length; i++) recent[i]: i};
+    final byId = {for (final track in app.tracks) track.id: track};
+    int byTitle(Track a, Track b) =>
+        a.title.toLowerCase().compareTo(b.title.toLowerCase());
+    final added = [...app.tracks]
+      ..sort((a, b) => b.importOrder.compareTo(a.importOrder));
+    final played = app.tracks.where((song) => song.playCount > 0).toList()
+      ..sort((a, b) {
+        final count = b.playCount.compareTo(a.playCount);
+        return count == 0 ? byTitle(a, b) : count;
+      });
+    if (tab == CollectionTab.added) return added;
+    if (tab == CollectionTab.played) return played;
+    if (tab == CollectionTab.recent)
+      return recent.map((id) => byId[id]).whereType<Track>().toList();
+    final songs = [
+      ...(tab == CollectionTab.favorites ? app.favorites : app.tracks),
+    ];
+    if (tab == CollectionTab.favorites) return songs;
+    return songs..sort((a, b) {
+      final result = switch (_sort) {
+        _Sort.title => byTitle(a, b),
+        _Sort.artist => a.artist.toLowerCase().compareTo(
+          b.artist.toLowerCase(),
+        ),
+        _Sort.album => a.album.toLowerCase().compareTo(b.album.toLowerCase()),
+        _Sort.date => b.importOrder.compareTo(a.importOrder),
+        _Sort.duration => a.durationMs.compareTo(b.durationMs),
+        _Sort.recent => (rank[a.id] ?? rank.length).compareTo(
+          rank[b.id] ?? rank.length,
+        ),
+      };
+      return result == 0 ? byTitle(a, b) : result;
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) => Column(
+    children: [
+      PageHeader(
+        context.t('Library'),
+        actions: [
+          IconButton(
+            tooltip: context.t('Search'),
+            onPressed: widget.onSearch,
+            icon: const Icon(Icons.search_rounded),
+          ),
+          if (tab == CollectionTab.songs)
+            IconButton(
+              tooltip: context.t('Sort songs'),
+              onPressed: _selectSort,
+              icon: const Icon(Icons.sort_rounded),
+            ),
+          IconButton.filledTonal(
+            tooltip: context.t('Import music'),
+            onPressed: widget.onImport,
+            icon: const Icon(Icons.add_rounded),
+          ),
+        ],
+      ),
+      SingleChildScrollView(
+        scrollDirection: Axis.horizontal,
+        padding: const EdgeInsets.symmetric(horizontal: 20),
+        child: Row(
+          children: [
+            for (final item in CollectionTab.values.take(7))
+              Padding(
+                padding: const EdgeInsetsDirectional.only(end: 7),
+                child: ChoiceChip(
+                  label: Text(context.t(item.label)),
+                  selected: tab == item,
+                  onSelected: (_) => widget.onTab(item),
+                  showCheckmark: false,
+                  selectedColor: context.colors.primary.withValues(alpha: .14),
+                  side: BorderSide(
+                    color: tab == item
+                        ? context.colors.primary.withValues(alpha: .50)
+                        : context.colors.outlineVariant,
+                  ),
+                  shape: const StadiumBorder(),
+                ),
+              ),
+          ],
+        ),
+      ),
+      const SizedBox(height: 6),
+      Expanded(
+        child: KeyedSubtree(key: ValueKey(tab), child: _content()),
+      ),
+    ],
+  );
+
+  Widget _content() {
+    switch (tab) {
+      case CollectionTab.playlists:
+        return PlaylistOverview(app: app);
+      case CollectionTab.albumArtists:
+      case CollectionTab.genres:
+        return _empty(
+          tab.label,
+          tab == CollectionTab.genres
+              ? 'Genre tags are not stored by this library.'
+              : 'Album artist tags are not stored by this library.',
+        );
+      case CollectionTab.albums:
+      case CollectionTab.artists:
+      case CollectionTab.folders:
+        final groups = musicGroups(app.tracks, tab);
+        if (groups.isEmpty)
+          return _empty('Your library is waiting', _importIntro, import: true);
+        return CustomScrollView(
+          key: PageStorageKey(tab),
+          slivers: [
+            SliverPadding(
+              padding: pageInsets,
+              sliver: groupSliver(context, app, tab, groups),
+            ),
+          ],
+        );
+      default:
+        final songs = _songs();
+        if (songs.isEmpty) {
+          if (tab == CollectionTab.favorites)
+            return _empty(
+              'Nothing here yet',
+              'Save songs with the heart to find them here.',
+            );
+          if (tab == CollectionTab.played || tab == CollectionTab.recent)
+            return _empty(
+              'Nothing here yet',
+              'Your listening history will appear here as you play music.',
+            );
+          return _empty('Your library is waiting', _importIntro, import: true);
+        }
+        return CustomScrollView(
+          key: PageStorageKey(tab),
+          slivers: [
+            SliverPadding(
+              padding: pageInsets.copyWith(bottom: 6),
+              sliver: SliverToBoxAdapter(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    if (tab != CollectionTab.songs)
+                      SectionTitle(context.t(tab.label)),
+                    Text(
+                      tracksCount(context, songs.length),
+                      style: context.muted,
+                    ),
+                    const SizedBox(height: 7),
+                    playButtons(context, app, songs),
+                  ],
+                ),
+              ),
+            ),
+            SliverPadding(
+              padding: pageInsets,
+              sliver: songSliver(app, songs, showAlbum: true),
+            ),
+          ],
+        );
+    }
+  }
+
+  Widget _empty(String title, String detail, {bool import = false}) => ListView(
+    padding: pageInsets,
+    children: [
+      BlankState(
+        icon: tab.icon,
+        title: context.t(title),
+        detail: context.t(detail),
+        action: import
+            ? FilledButton.icon(
+                onPressed: widget.onImport,
+                icon: const Icon(Icons.add_rounded),
+                label: Text(context.t('Import music')),
+              )
+            : null,
+      ),
+    ],
+  );
+}
+
+const _importIntro =
+    'Choose audio files or a folder on this device to start your collection.';
+
+typedef MusicGroup = ({String title, String? subtitle, List<Track> tracks});
+
+List<MusicGroup> musicGroups(List<Track> tracks, CollectionTab category) {
+  final groups = <(String, String?), List<Track>>{};
+  // A compilation with no stored album artist cannot be reliably merged with
+  // another record of the same name; group albums by their stored artist tag.
+  for (final song in tracks) {
+    final key = switch (category) {
+      CollectionTab.albums => (song.album, song.artist),
+      CollectionTab.artists => (song.artist, null),
+      CollectionTab.folders => (p.dirname(song.path), null),
+      _ => throw ArgumentError.value(category),
+    };
+    (groups[key] ??= []).add(song);
+  }
+  final list = [
+    for (final entry in groups.entries)
+      (title: entry.key.$1, subtitle: entry.key.$2, tracks: entry.value),
+  ];
+  for (final group in list) {
+    if (category == CollectionTab.albums) {
+      group.tracks.sort((a, b) {
+        final number = (a.trackNumber ?? 9999).compareTo(b.trackNumber ?? 9999);
+        return number == 0
+            ? a.title.toLowerCase().compareTo(b.title.toLowerCase())
+            : number;
+      });
+    }
+  }
+  return list
+    ..sort((a, b) => a.title.toLowerCase().compareTo(b.title.toLowerCase()));
+}
+
+String groupTitle(
+  BuildContext context,
+  CollectionTab category,
+  MusicGroup group,
+) => switch (category) {
+  CollectionTab.albums => context.album(group.title),
+  CollectionTab.artists => context.artist(group.title),
+  CollectionTab.folders =>
+    p.basename(group.title).isEmpty ? group.title : p.basename(group.title),
+  _ => group.title,
+};
+
+String groupDetail(
+  BuildContext context,
+  CollectionTab category,
+  MusicGroup group,
+) => switch (category) {
+  CollectionTab.albums =>
+    '${context.artist(group.subtitle)} · ${tracksCount(context, group.tracks.length)}',
+  CollectionTab.folders => group.title,
+  _ => tracksCount(context, group.tracks.length),
+};
+
+Widget groupSliver(
+  BuildContext context,
+  AppController app,
+  CollectionTab category,
+  List<MusicGroup> groups,
+) {
+  if (category == CollectionTab.folders) {
+    return SliverList.builder(
+      itemCount: groups.length,
+      itemBuilder: (context, index) =>
+          groupTile(context, app, category, groups[index]),
+    );
+  }
+  return SliverGrid.builder(
+    gridDelegate: SliverGridDelegateWithMaxCrossAxisExtent(
+      maxCrossAxisExtent: 255,
+      mainAxisSpacing: 14,
+      crossAxisSpacing: 12,
+      mainAxisExtent: ((MediaQuery.sizeOf(context).width - 52) / 2 + 70)
+          .clamp(174.0, 270.0)
+          .toDouble(),
+    ),
+    itemCount: groups.length,
+    itemBuilder: (context, index) {
+      final group = groups[index];
+      return Material(
+        color: context.colors.surface,
+        borderRadius: BorderRadius.circular(20),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: () => openGroup(context, app, category, group),
+          child: Padding(
+            padding: const EdgeInsets.all(9),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Expanded(
+                  child: Center(
+                    child: AspectRatio(
+                      aspectRatio: 1,
+                      child: Artwork(
+                        path: coverOf(group.tracks),
+                        radius: category == CollectionTab.artists ? 180 : 15,
+                        decodeSize: 480,
+                        icon: category.icon,
+                      ),
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 8),
+                Text(
+                  groupTitle(context, category, group),
+                  style: context.type.titleMedium,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                ),
+                Text(
+                  groupDetail(context, category, group),
+                  style: context.muted,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                ),
+              ],
+            ),
+          ),
+        ),
+      );
+    },
+  );
+}
+
+Widget groupTile(
+  BuildContext context,
+  AppController app,
+  CollectionTab category,
+  MusicGroup group,
+) => Card(
+  margin: const EdgeInsets.only(bottom: 4),
+  child: ListTile(
+    leading: SizedBox.square(
+      dimension: 44,
+      child: Artwork(
+        path: category == CollectionTab.folders ? null : coverOf(group.tracks),
+        radius: category == CollectionTab.artists ? 24 : 12,
+        icon: category.icon,
+      ),
+    ),
+    title: Text(
+      groupTitle(context, category, group),
+      maxLines: 1,
+      overflow: TextOverflow.ellipsis,
+    ),
+    subtitle: Text(
+      groupDetail(context, category, group),
+      style: context.muted,
+      maxLines: 1,
+      overflow: TextOverflow.ellipsis,
+      textDirection: category == CollectionTab.folders
+          ? TextDirection.ltr
+          : null,
+    ),
+    trailing: Icon(
+      context.persian
+          ? Icons.chevron_left_rounded
+          : Icons.chevron_right_rounded,
+    ),
+    onTap: () => openGroup(context, app, category, group),
+  ),
+);
+
+void openGroup(
+  BuildContext context,
+  AppController app,
+  CollectionTab category,
+  MusicGroup group,
+) {
+  present<void>(
+    context,
+    ListenableBuilder(
+      listenable: app,
+      builder: (context, _) {
+        final current = {for (final track in app.tracks) track.id: track};
+        final songs = group.tracks
+            .map((track) => current[track.id])
+            .whereType<Track>()
+            .toList();
+        return DetailPage(
+          title: context.t(category.label),
+          child: CustomScrollView(
+            slivers: [
+              SliverPadding(
+                padding: pageInsets.copyWith(bottom: 4),
+                sliver: SliverToBoxAdapter(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Center(
+                        child: ConstrainedBox(
+                          constraints: const BoxConstraints(maxWidth: 226),
+                          child: AspectRatio(
+                            aspectRatio: 1,
+                            child: Artwork(
+                              path: coverOf(songs),
+                              radius: category == CollectionTab.artists
+                                  ? 140
+                                  : 22,
+                              decodeSize: 680,
+                              icon: category.icon,
+                            ),
+                          ),
+                        ),
+                      ),
+                      const SizedBox(height: 16),
+                      Text(
+                        groupTitle(context, category, group),
+                        style: context.type.headlineSmall,
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                      Text(
+                        groupDetail(context, category, group),
+                        style: context.muted,
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                      const SizedBox(height: 12),
+                      playButtons(context, app, songs),
+                    ],
+                  ),
+                ),
+              ),
+              SliverPadding(
+                padding: pageInsets,
+                sliver: songSliver(
+                  app,
+                  songs,
+                  showAlbum: category != CollectionTab.albums,
+                ),
+              ),
+            ],
+          ),
+        );
+      },
+    ),
+  );
+}

@@ -1,0 +1,472 @@
+import 'package:flutter/foundation.dart';
+import 'package:flutter/material.dart';
+
+import '../app/auralis_theme.dart';
+import '../app/strings.dart';
+import '../music/app_controller.dart';
+import 'components.dart';
+import 'import_music.dart';
+import 'player.dart';
+
+Future<void> openSettings(BuildContext context, AppController app) =>
+    present<void>(context, SettingsPage(app: app));
+
+class SettingsPage extends StatelessWidget {
+  const SettingsPage({required this.app, super.key});
+  final AppController app;
+
+  Future<void> _language(BuildContext context) async {
+    final selection = await options(context, context.t('Language'), [
+      (
+        value: 0,
+        label: context.t('Device language'),
+        icon: Icons.smartphone_rounded,
+        selected: app.preferPersian == null,
+      ),
+      (
+        value: 1,
+        label: 'English',
+        icon: Icons.language_rounded,
+        selected: app.preferPersian == false,
+      ),
+      (
+        value: 2,
+        label: 'فارسی',
+        icon: Icons.language_rounded,
+        selected: app.preferPersian == true,
+      ),
+    ]);
+    if (context.mounted && selection != null)
+      await attempt(
+        context,
+        () => app.setLanguage(selection == 0 ? null : selection == 2),
+      );
+  }
+
+  @override
+  Widget build(BuildContext context) => ListenableBuilder(
+    listenable: app,
+    builder: (context, _) => DetailPage(
+      title: context.t('Settings'),
+      child: ListView(
+        padding: pageInsets,
+        children: [
+          SectionTitle(context.t('Appearance')),
+          _group([
+            _setting(
+              context,
+              Icons.palette_outlined,
+              'Theme',
+              context.t(app.themePreset.label),
+              () => present<void>(context, _ThemeGallery(app: app)),
+            ),
+            _setting(
+              context,
+              Icons.language_rounded,
+              'Language',
+              context.t(switch (app.preferPersian) {
+                null => 'Device language',
+                true => 'Persian',
+                false => 'English',
+              }),
+              () => _language(context),
+            ),
+          ]),
+          const SizedBox(height: 10),
+          SectionTitle(context.t('Playback')),
+          _group([
+            StreamBuilder<double>(
+              stream: app.playback.player.speedStream,
+              initialData: app.playback.player.speed,
+              builder: (context, speed) => _setting(
+                context,
+                Icons.speed_rounded,
+                'Playback speed',
+                speedLabel(context, speed.data ?? 1),
+                () => openSpeed(context, app),
+              ),
+            ),
+          ]),
+          const SizedBox(height: 10),
+          SectionTitle(context.t('Library')),
+          _group([
+            _setting(
+              context,
+              Icons.library_add_outlined,
+              'Import music',
+              context.t('Choose files') + ' · ' + context.t('Choose a folder'),
+              () => openImport(context, app),
+            ),
+          ]),
+          const SizedBox(height: 10),
+          SectionTitle(context.t('Audio')),
+          _group([
+            _setting(
+              context,
+              Icons.equalizer_rounded,
+              'Audio effects',
+              context.t(
+                'Equalizer and audio effects are not available in this build.',
+              ),
+            ),
+            _setting(
+              context,
+              Icons.lyrics_outlined,
+              'Lyrics',
+              context.t('Lyrics are not read or stored by this build.'),
+            ),
+          ]),
+          const SizedBox(height: 10),
+          SectionTitle(context.t('About Auralis')),
+          _group([
+            _setting(
+              context,
+              Icons.graphic_eq_rounded,
+              'Auralis',
+              context.t('An offline player for your local music collection.'),
+            ),
+            _setting(
+              context,
+              Icons.article_outlined,
+              'Open-source licenses',
+              null,
+              () => present<void>(context, const _Licenses()),
+            ),
+          ]),
+        ],
+      ),
+    ),
+  );
+
+  Widget _group(List<Widget> items) => Card(
+    child: Column(
+      children: [
+        for (final (index, item) in items.indexed) ...[
+          if (index != 0) const Divider(indent: 18, endIndent: 18),
+          item,
+        ],
+      ],
+    ),
+  );
+
+  Widget _setting(
+    BuildContext context,
+    IconData icon,
+    String title,
+    String? detail, [
+    VoidCallback? action,
+  ]) => ListTile(
+    leading: Icon(
+      icon,
+      color: action == null
+          ? context.colors.onSurfaceVariant
+          : context.colors.primary,
+    ),
+    title: Text(context.t(title)),
+    subtitle: detail == null ? null : Text(detail, style: context.muted),
+    trailing: action == null
+        ? null
+        : Icon(
+            context.persian
+                ? Icons.chevron_left_rounded
+                : Icons.chevron_right_rounded,
+          ),
+    onTap: action,
+  );
+}
+
+class _ThemeGallery extends StatelessWidget {
+  const _ThemeGallery({required this.app});
+  final AppController app;
+
+  @override
+  Widget build(BuildContext context) => ListenableBuilder(
+    listenable: app,
+    builder: (context, _) => DetailPage(
+      title: context.t('Theme'),
+      child: ListView(
+        padding: pageInsets,
+        children: [
+          Padding(
+            padding: const EdgeInsets.only(top: 8, bottom: 15),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  context.t('Make it yours'),
+                  style: context.type.headlineLarge,
+                ),
+                const SizedBox(height: 6),
+                Text(
+                  context.t('Choose a color world for your music.'),
+                  style: context.muted,
+                ),
+              ],
+            ),
+          ),
+          for (final preset in ThemePreset.values)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 11),
+              child: _Preview(
+                preset: preset,
+                selected: preset == app.themePreset,
+                onSelect: () => attempt(context, () => app.setTheme(preset)),
+              ),
+            ),
+        ],
+      ),
+    ),
+  );
+}
+
+class _Preview extends StatelessWidget {
+  const _Preview({
+    required this.preset,
+    required this.selected,
+    required this.onSelect,
+  });
+  final ThemePreset preset;
+  final bool selected;
+  final VoidCallback onSelect;
+
+  @override
+  Widget build(BuildContext context) => Semantics(
+    button: true,
+    selected: selected,
+    child: Material(
+      color: preset.background,
+      borderRadius: BorderRadius.circular(22),
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: onSelect,
+        child: AnimatedContainer(
+          duration: gentle,
+          padding: const EdgeInsets.all(13),
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(22),
+            gradient: LinearGradient(
+              begin: Alignment.topLeft,
+              end: Alignment.bottomRight,
+              colors: [preset.surface, preset.background],
+            ),
+            border: Border.all(
+              color: selected
+                  ? preset.accent
+                  : preset.mutedForeground.withValues(alpha: .27),
+              width: selected ? 2 : 1,
+            ),
+          ),
+          child: Row(
+            children: [
+              SizedBox(width: 87, child: _MiniPreview(preset: preset)),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      context.t(preset.label),
+                      style: context.type.titleLarge?.copyWith(
+                        color: preset.foreground,
+                      ),
+                    ),
+                    const SizedBox(height: 4),
+                    Text(
+                      context.t(preset.description),
+                      style: context.type.bodySmall?.copyWith(
+                        color: preset.mutedForeground,
+                      ),
+                    ),
+                    const SizedBox(height: 8),
+                    Row(
+                      children: [
+                        for (final color in [
+                          preset.accent,
+                          preset.secondaryAccent,
+                          preset.raisedSurface,
+                        ])
+                          Padding(
+                            padding: const EdgeInsetsDirectional.only(end: 5),
+                            child: Container(
+                              width: 12,
+                              height: 12,
+                              decoration: BoxDecoration(
+                                color: color,
+                                shape: BoxShape.circle,
+                                border: Border.all(
+                                  color: preset.mutedForeground.withValues(
+                                    alpha: .4,
+                                  ),
+                                ),
+                              ),
+                            ),
+                          ),
+                      ],
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(width: 5),
+              AnimatedSwitcher(
+                duration: gentle,
+                child: Icon(
+                  selected
+                      ? Icons.check_circle_rounded
+                      : Icons.radio_button_unchecked_rounded,
+                  key: ValueKey(selected),
+                  size: 21,
+                  color: selected ? preset.accent : preset.mutedForeground,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    ),
+  );
+}
+
+class _MiniPreview extends StatelessWidget {
+  const _MiniPreview({required this.preset});
+  final ThemePreset preset;
+  @override
+  Widget build(BuildContext context) => ExcludeSemantics(
+    child: Container(
+      padding: const EdgeInsets.all(7),
+      decoration: BoxDecoration(
+        color: preset.background,
+        borderRadius: BorderRadius.circular(13),
+        border: Border.all(
+          color: preset.mutedForeground.withValues(alpha: .22),
+        ),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Text(
+            context.t('Auralis'),
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: TextStyle(
+              color: preset.foreground,
+              fontSize: 10,
+              fontWeight: FontWeight.w800,
+            ),
+          ),
+          const SizedBox(height: 5),
+          Container(
+            height: 38,
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(7),
+              gradient: LinearGradient(
+                colors: [
+                  preset.raisedSurface,
+                  preset.accent.withValues(alpha: .35),
+                ],
+              ),
+            ),
+            child: Icon(Icons.album_rounded, size: 23, color: preset.accent),
+          ),
+          const SizedBox(height: 5),
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 3),
+            decoration: BoxDecoration(
+              color: preset.raisedSurface,
+              borderRadius: BorderRadius.circular(6),
+            ),
+            child: Row(
+              children: [
+                Expanded(
+                  child: Align(
+                    alignment: AlignmentDirectional.centerStart,
+                    child: Container(
+                      width: 25,
+                      height: 3,
+                      decoration: BoxDecoration(
+                        color: preset.foreground.withValues(alpha: .67),
+                        borderRadius: BorderRadius.circular(4),
+                      ),
+                    ),
+                  ),
+                ),
+                Icon(
+                  Icons.play_circle_fill_rounded,
+                  size: 14,
+                  color: preset.accent,
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    ),
+  );
+}
+
+class _Licenses extends StatefulWidget {
+  const _Licenses();
+  @override
+  State<_Licenses> createState() => _LicensesState();
+}
+
+class _LicensesState extends State<_Licenses> {
+  late final Future<Map<String, List<LicenseEntry>>> _entries = _read();
+  Future<Map<String, List<LicenseEntry>>> _read() async {
+    final result = <String, List<LicenseEntry>>{};
+    await for (final entry in LicenseRegistry.licenses) {
+      for (final package in entry.packages) {
+        (result[package] ??= []).add(entry);
+      }
+    }
+    return result;
+  }
+
+  @override
+  Widget build(BuildContext context) => DetailPage(
+    title: context.t('Open-source licenses'),
+    child: FutureBuilder<Map<String, List<LicenseEntry>>>(
+      future: _entries,
+      builder: (context, snapshot) {
+        if (snapshot.hasError)
+          return Center(
+            child: Text(context.t('Something went wrong. Please try again.')),
+          );
+        if (!snapshot.hasData)
+          return const Center(child: CircularProgressIndicator());
+        final entries = snapshot.data!;
+        final packages = entries.keys.toList()..sort();
+        return ListView.builder(
+          padding: pageInsets,
+          itemCount: packages.length,
+          itemBuilder: (context, index) {
+            final package = packages[index];
+            return ListTile(
+              title: Text(package),
+              onTap: () => present<void>(
+                context,
+                DetailPage(
+                  title: package,
+                  child: ListView(
+                    padding: pageInsets,
+                    children: [
+                      for (final entry in entries[package]!)
+                        Padding(
+                          padding: const EdgeInsets.only(bottom: 18),
+                          child: SelectableText(
+                            entry.paragraphs
+                                .map((paragraph) => paragraph.text)
+                                .join('\n\n'),
+                            textDirection: TextDirection.ltr,
+                          ),
+                        ),
+                    ],
+                  ),
+                ),
+              ),
+            );
+          },
+        );
+      },
+    ),
+  );
+}

@@ -1,0 +1,772 @@
+import 'dart:ui';
+
+import 'package:audio_service/audio_service.dart';
+import 'package:flutter/material.dart';
+import 'package:just_audio/just_audio.dart' show PlayerState, ProcessingState;
+
+import '../app/strings.dart';
+import '../music/app_controller.dart';
+import 'components.dart';
+import 'queue.dart';
+import 'tracks.dart';
+
+const _artHero = 'auralis-current-artwork';
+
+Future<void> openPlayer(BuildContext context, AppController app) =>
+    present<void>(context, _Player(app: app), player: true);
+
+class MiniPlayer extends StatelessWidget {
+  const MiniPlayer({required this.app, super.key});
+  final AppController app;
+
+  @override
+  Widget build(BuildContext context) => StreamBuilder<MediaItem?>(
+    stream: app.playback.mediaItem,
+    initialData: app.playback.mediaItem.value,
+    builder: (context, snapshot) {
+      final item = snapshot.data;
+      return AnimatedSize(
+        duration: gentle,
+        curve: Curves.easeInOutCubic,
+        alignment: Alignment.bottomCenter,
+        child: item == null
+            ? const SizedBox(width: double.infinity)
+            : Glass(
+                radius: 21,
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Padding(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 5,
+                        vertical: 4,
+                      ),
+                      child: Row(
+                        children: [
+                          Expanded(
+                            child: Semantics(
+                              button: true,
+                              hint: context.t('Open player'),
+                              child: InkWell(
+                                borderRadius: BorderRadius.circular(14),
+                                onTap: () => openPlayer(context, app),
+                                child: Padding(
+                                  padding: const EdgeInsets.all(4),
+                                  child: Row(
+                                    children: [
+                                      SizedBox.square(
+                                        dimension: 43,
+                                        child: Hero(
+                                          tag: _artHero,
+                                          child: Artwork(
+                                            path: artworkPath(item.artUri),
+                                            decodeSize: 160,
+                                          ),
+                                        ),
+                                      ),
+                                      const SizedBox(width: 10),
+                                      Expanded(
+                                        child: Column(
+                                          crossAxisAlignment:
+                                              CrossAxisAlignment.start,
+                                          children: [
+                                            Text(
+                                              item.title,
+                                              maxLines: 1,
+                                              overflow: TextOverflow.ellipsis,
+                                              style: context.type.titleMedium,
+                                            ),
+                                            Text(
+                                              context.artist(item.artist),
+                                              maxLines: 1,
+                                              overflow: TextOverflow.ellipsis,
+                                              style: context.type.bodySmall
+                                                  ?.copyWith(
+                                                    color: context
+                                                        .colors
+                                                        .onSurfaceVariant,
+                                                  ),
+                                            ),
+                                          ],
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                              ),
+                            ),
+                          ),
+                          _PlayButton(app: app),
+                          IconButton(
+                            tooltip: context.t('Next'),
+                            onPressed: () => attempt(
+                              context,
+                              app.playback.skipToNext,
+                              error: playbackError,
+                            ),
+                            icon: const Icon(Icons.skip_next_rounded),
+                          ),
+                        ],
+                      ),
+                    ),
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(12, 0, 12, 4),
+                      child: StreamBuilder<Duration>(
+                        stream: app.playback.player.positionStream,
+                        initialData: app.playback.player.position,
+                        builder: (context, position) {
+                          final duration =
+                              (app.playback.player.duration ??
+                                      item.duration ??
+                                      Duration.zero)
+                                  .inMilliseconds;
+                          final value = duration <= 0
+                              ? 0.0
+                              : ((position.data?.inMilliseconds ?? 0) /
+                                        duration)
+                                    .clamp(0.0, 1.0)
+                                    .toDouble();
+                          return LinearProgressIndicator(
+                            value: value,
+                            minHeight: 2,
+                            borderRadius: BorderRadius.circular(2),
+                            semanticsLabel: context.t('Playback progress'),
+                          );
+                        },
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+      );
+    },
+  );
+}
+
+class _Player extends StatelessWidget {
+  const _Player({required this.app});
+  final AppController app;
+
+  @override
+  Widget build(BuildContext context) => Scaffold(
+    body: StreamBuilder<MediaItem?>(
+      stream: app.playback.mediaItem,
+      initialData: app.playback.mediaItem.value,
+      builder: (context, snapshot) {
+        final item = snapshot.data;
+        final path = artworkPath(item?.artUri);
+        return Stack(
+          fit: StackFit.expand,
+          children: [
+            _Atmosphere(path: path),
+            SafeArea(
+              child: Column(
+                children: [
+                  _header(context, item),
+                  Expanded(
+                    child: LayoutBuilder(
+                      builder: (context, bounds) {
+                        if (item == null)
+                          return ListView(
+                            padding: pageInsets,
+                            children: [
+                              BlankState(
+                                icon: Icons.headphones_rounded,
+                                title: context.t('Nothing playing'),
+                                detail: context.t(
+                                  'Pick a song from your library to start listening.',
+                                ),
+                                action: FilledButton(
+                                  onPressed: () => Navigator.pop(context),
+                                  child: Text(context.t('Back')),
+                                ),
+                              ),
+                            ],
+                          );
+                        final artSize = (bounds.maxHeight - 262)
+                            .clamp(130.0, 420.0)
+                            .toDouble();
+                        final side = (bounds.maxWidth - 44)
+                            .clamp(100.0, artSize)
+                            .toDouble();
+                        return SingleChildScrollView(
+                          padding: const EdgeInsets.fromLTRB(22, 10, 22, 16),
+                          child: Center(
+                            child: ConstrainedBox(
+                              constraints: const BoxConstraints(maxWidth: 440),
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.stretch,
+                                children: [
+                                  Center(
+                                    child: SizedBox.square(
+                                      dimension: side,
+                                      child: DecoratedBox(
+                                        decoration: BoxDecoration(
+                                          borderRadius: BorderRadius.circular(
+                                            24,
+                                          ),
+                                          boxShadow: [
+                                            BoxShadow(
+                                              color: context.colors.shadow
+                                                  .withValues(alpha: .26),
+                                              blurRadius: 26,
+                                              offset: const Offset(0, 12),
+                                            ),
+                                          ],
+                                        ),
+                                        child: Hero(
+                                          tag: _artHero,
+                                          child: AnimatedSwitcher(
+                                            duration: const Duration(
+                                              milliseconds: 330,
+                                            ),
+                                            switchInCurve: Curves.easeOutCubic,
+                                            child: Artwork(
+                                              key: ValueKey(item.id),
+                                              path: path,
+                                              decodeSize: 1050,
+                                              radius: 24,
+                                            ),
+                                          ),
+                                        ),
+                                      ),
+                                    ),
+                                  ),
+                                  const SizedBox(height: 17),
+                                  _TrackInfo(app: app, item: item),
+                                  _PlaybackWarning(app: app),
+                                  _Timeline(
+                                    key: ValueKey(item.id),
+                                    app: app,
+                                    fallback: item.duration ?? Duration.zero,
+                                  ),
+                                  const SizedBox(height: 7),
+                                  Glass(
+                                    radius: 26,
+                                    elevation: false,
+                                    child: Padding(
+                                      padding: const EdgeInsets.symmetric(
+                                        horizontal: 4,
+                                        vertical: 7,
+                                      ),
+                                      child: Row(
+                                        mainAxisAlignment:
+                                            MainAxisAlignment.spaceEvenly,
+                                        children: [
+                                          ModeButton(app: app, shuffle: true),
+                                          IconButton(
+                                            tooltip: context.t('Previous'),
+                                            onPressed: () => attempt(
+                                              context,
+                                              app.playback.skipToPrevious,
+                                              error: playbackError,
+                                            ),
+                                            iconSize: 32,
+                                            icon: const Icon(
+                                              Icons.skip_previous_rounded,
+                                            ),
+                                          ),
+                                          _PlayButton(app: app, large: true),
+                                          IconButton(
+                                            tooltip: context.t('Next'),
+                                            onPressed: () => attempt(
+                                              context,
+                                              app.playback.skipToNext,
+                                              error: playbackError,
+                                            ),
+                                            iconSize: 32,
+                                            icon: const Icon(
+                                              Icons.skip_next_rounded,
+                                            ),
+                                          ),
+                                          ModeButton(app: app, shuffle: false),
+                                        ],
+                                      ),
+                                    ),
+                                  ),
+                                  const SizedBox(height: 7),
+                                  Wrap(
+                                    alignment: WrapAlignment.center,
+                                    spacing: 12,
+                                    children: [
+                                      TextButton.icon(
+                                        onPressed: () =>
+                                            openQueue(context, app),
+                                        icon: const Icon(
+                                          Icons.queue_music_rounded,
+                                          size: 19,
+                                        ),
+                                        label: Text(context.t('Queue')),
+                                      ),
+                                      StreamBuilder<double>(
+                                        stream: app.playback.player.speedStream,
+                                        initialData: app.playback.player.speed,
+                                        builder: (context, speed) =>
+                                            TextButton.icon(
+                                              onPressed: () =>
+                                                  openSpeed(context, app),
+                                              icon: const Icon(
+                                                Icons.speed_rounded,
+                                                size: 19,
+                                              ),
+                                              label: Text(
+                                                speedLabel(
+                                                  context,
+                                                  speed.data ?? 1,
+                                                ),
+                                                textDirection:
+                                                    TextDirection.ltr,
+                                              ),
+                                            ),
+                                      ),
+                                    ],
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ),
+                        );
+                      },
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        );
+      },
+    ),
+  );
+
+  Widget _header(BuildContext context, MediaItem? item) => Padding(
+    padding: const EdgeInsetsDirectional.fromSTEB(16, 7, 12, 3),
+    child: Row(
+      children: [
+        Glass(
+          radius: 24,
+          elevation: false,
+          child: IconButton(
+            tooltip: context.t('Collapse player'),
+            onPressed: () => Navigator.pop(context),
+            icon: const Icon(Icons.keyboard_arrow_down_rounded),
+          ),
+        ),
+        Expanded(
+          child: Column(
+            children: [
+              Text(
+                context.t('Now playing'),
+                style: context.type.labelLarge?.copyWith(
+                  color: context.colors.primary,
+                  fontWeight: FontWeight.w800,
+                ),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+              ),
+              const SizedBox(height: 2),
+              Text(
+                context.t('Local library'),
+                style: context.muted,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+              ),
+            ],
+          ),
+        ),
+        IconButton(
+          tooltip: context.t('Queue'),
+          onPressed: () => openQueue(context, app),
+          icon: const Icon(Icons.queue_music_rounded),
+        ),
+        if (item != null)
+          IconButton(
+            tooltip: context.t('More options'),
+            onPressed: () {
+              final track =
+                  app.tracks
+                      .where((track) => track.id == item.id)
+                      .firstOrNull ??
+                  app.playback.currentQueue
+                      .where((track) => track.id == item.id)
+                      .firstOrNull;
+              if (track != null) trackMenu(context, app, track);
+            },
+            icon: const Icon(Icons.more_horiz_rounded),
+          ),
+      ],
+    ),
+  );
+}
+
+class _Atmosphere extends StatelessWidget {
+  const _Atmosphere({this.path});
+  final String? path;
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.colors;
+    final base = colors.surfaceContainerLowest;
+    final artTint = Color.alphaBlend(
+      colors.secondary.withValues(alpha: .19),
+      base,
+    );
+    return RepaintBoundary(
+      child: Stack(
+        fit: StackFit.expand,
+        children: [
+          ColoredBox(color: artTint),
+          if (path != null)
+            ClipRect(
+              child: ImageFiltered(
+                imageFilter: ImageFilter.blur(
+                  sigmaX: 34,
+                  sigmaY: 34,
+                  tileMode: TileMode.clamp,
+                ),
+                child: Artwork(path: path, decodeSize: 100, radius: 0),
+              ),
+            ),
+          DecoratedBox(
+            decoration: BoxDecoration(
+              gradient: LinearGradient(
+                begin: Alignment.topCenter,
+                end: Alignment.bottomCenter,
+                colors: [
+                  artTint.withValues(alpha: .90),
+                  base.withValues(alpha: .93),
+                  base,
+                ],
+                stops: const [0, .57, 1],
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _TrackInfo extends StatelessWidget {
+  const _TrackInfo({required this.app, required this.item});
+  final AppController app;
+  final MediaItem item;
+
+  @override
+  Widget build(BuildContext context) => Row(
+    children: [
+      Expanded(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              item.title,
+              style: context.type.headlineSmall,
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
+            ),
+            const SizedBox(height: 3),
+            Text(
+              context.artist(item.artist),
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: context.type.titleMedium?.copyWith(
+                color: context.colors.onSurfaceVariant,
+              ),
+            ),
+            if (item.album != null &&
+                item.album!.isNotEmpty &&
+                item.album != 'Unknown album')
+              Text(
+                item.album!,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: context.type.bodySmall?.copyWith(
+                  color: context.colors.onSurfaceVariant,
+                ),
+              ),
+          ],
+        ),
+      ),
+      ListenableBuilder(
+        listenable: app,
+        builder: (context, _) {
+          final track = app.tracks
+              .where((track) => track.id == item.id)
+              .firstOrNull;
+          if (track == null) return const SizedBox.shrink();
+          return IconButton.filledTonal(
+            tooltip: context.t(
+              track.favorite ? 'Remove favorite' : 'Add to favorites',
+            ),
+            isSelected: track.favorite,
+            onPressed: () => attempt(context, () => app.toggleFavorite(track)),
+            selectedIcon: Icon(
+              Icons.favorite_rounded,
+              color: context.colors.primary,
+            ),
+            icon: const Icon(Icons.favorite_border_rounded),
+          );
+        },
+      ),
+    ],
+  );
+}
+
+class _PlayButton extends StatelessWidget {
+  const _PlayButton({required this.app, this.large = false});
+  final AppController app;
+  final bool large;
+
+  @override
+  Widget build(BuildContext context) => StreamBuilder<PlayerState>(
+    stream: app.playback.player.playerStateStream,
+    initialData: app.playback.player.playerState,
+    builder: (context, snapshot) {
+      final state = snapshot.data;
+      final completed = state?.processingState == ProcessingState.completed;
+      final playing = state?.playing == true && !completed;
+      final busy =
+          state?.processingState == ProcessingState.buffering ||
+          state?.processingState == ProcessingState.loading;
+      final icon = busy && playing
+          ? SizedBox.square(
+              dimension: large ? 26 : 19,
+              child: CircularProgressIndicator(
+                strokeWidth: 2,
+                color: large
+                    ? context.colors.onPrimary
+                    : context.colors.primary,
+              ),
+            )
+          : Icon(
+              playing
+                  ? Icons.pause_rounded
+                  : completed
+                  ? Icons.replay_rounded
+                  : Icons.play_arrow_rounded,
+              key: ValueKey((playing, completed)),
+            );
+      final tooltip = context.t(
+        playing
+            ? 'Pause'
+            : completed
+            ? 'Replay'
+            : 'Play',
+      );
+      Future<void> control() => attempt(context, () async {
+        if (playing) {
+          await app.playback.pause();
+        } else {
+          if (completed) await app.playback.seek(Duration.zero);
+          await app.playback.play();
+        }
+      }, error: playbackError);
+      final visual = AnimatedSwitcher(
+        duration: const Duration(milliseconds: 175),
+        child: icon,
+      );
+      return large
+          ? IconButton.filled(
+              tooltip: tooltip,
+              onPressed: control,
+              icon: visual,
+              iconSize: 34,
+              style: IconButton.styleFrom(
+                fixedSize: const Size.square(60),
+                backgroundColor: context.colors.primary,
+                foregroundColor: context.colors.onPrimary,
+              ),
+            )
+          : IconButton(
+              tooltip: tooltip,
+              onPressed: control,
+              icon: visual,
+              iconSize: 28,
+            );
+    },
+  );
+}
+
+class _Timeline extends StatefulWidget {
+  const _Timeline({required this.app, required this.fallback, super.key});
+  final AppController app;
+  final Duration fallback;
+  @override
+  State<_Timeline> createState() => _TimelineState();
+}
+
+class _TimelineState extends State<_Timeline> {
+  double? _scrub;
+  @override
+  Widget build(BuildContext context) {
+    final player = widget.app.playback.player;
+    return StreamBuilder<Duration?>(
+      stream: player.durationStream,
+      initialData: player.duration,
+      builder: (context, durationSnapshot) => StreamBuilder<Duration>(
+        stream: player.positionStream,
+        initialData: player.position,
+        builder: (context, positionSnapshot) {
+          final duration = durationSnapshot.data ?? widget.fallback;
+          final max = duration.inMilliseconds.clamp(1, 1 << 53).toDouble();
+          final value =
+              (_scrub ??
+                      (positionSnapshot.data ?? Duration.zero).inMilliseconds
+                          .toDouble())
+                  .clamp(0.0, max)
+                  .toDouble();
+          return Directionality(
+            textDirection: TextDirection.ltr,
+            child: Column(
+              children: [
+                SliderTheme(
+                  data: SliderTheme.of(context).copyWith(
+                    trackHeight: 3,
+                    thumbShape: const RoundSliderThumbShape(
+                      enabledThumbRadius: 6,
+                    ),
+                  ),
+                  child: Slider(
+                    padding: const EdgeInsets.symmetric(vertical: 16),
+                    value: value,
+                    max: max,
+                    semanticFormatterCallback: (value) =>
+                        context.time(Duration(milliseconds: value.round())),
+                    onChanged: duration <= Duration.zero
+                        ? null
+                        : (value) => setState(() => _scrub = value),
+                    onChangeEnd: (value) {
+                      setState(() => _scrub = null);
+                      attempt(
+                        context,
+                        () => widget.app.playback.seek(
+                          Duration(milliseconds: value.round()),
+                        ),
+                        error: playbackError,
+                      );
+                    },
+                  ),
+                ),
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    Text(
+                      context.time(Duration(milliseconds: value.round())),
+                      style: context.muted,
+                    ),
+                    Text(context.time(duration), style: context.muted),
+                  ],
+                ),
+              ],
+            ),
+          );
+        },
+      ),
+    );
+  }
+}
+
+class _PlaybackWarning extends StatelessWidget {
+  const _PlaybackWarning({required this.app});
+  final AppController app;
+  @override
+  Widget build(BuildContext context) => StreamBuilder<bool>(
+    stream: app.playback.playbackState
+        .map((state) => state.processingState == AudioProcessingState.error)
+        .distinct(),
+    initialData:
+        app.playback.playbackState.value.processingState ==
+        AudioProcessingState.error,
+    builder: (context, snapshot) => snapshot.data != true
+        ? const SizedBox.shrink()
+        : Padding(
+            padding: const EdgeInsets.only(top: 9),
+            child: Text(
+              context.t(playbackError),
+              style: context.type.bodyMedium?.copyWith(
+                color: context.colors.error,
+              ),
+            ),
+          ),
+  );
+}
+
+class ModeButton extends StatelessWidget {
+  const ModeButton({required this.app, required this.shuffle, super.key});
+  final AppController app;
+  final bool shuffle;
+
+  @override
+  Widget build(BuildContext context) {
+    (AudioServiceShuffleMode, AudioServiceRepeatMode) modes(
+      PlaybackState state,
+    ) => (state.shuffleMode, state.repeatMode);
+    return StreamBuilder<(AudioServiceShuffleMode, AudioServiceRepeatMode)>(
+      stream: app.playback.playbackState.map(modes).distinct(),
+      initialData: modes(app.playback.playbackState.value),
+      builder: (context, snapshot) {
+        final current = snapshot.data!;
+        final enabled = shuffle
+            ? current.$1 != AudioServiceShuffleMode.none
+            : current.$2 != AudioServiceRepeatMode.none;
+        final repeat = current.$2;
+        final label = shuffle
+            ? (enabled ? 'Shuffle on' : 'Shuffle')
+            : switch (repeat) {
+                AudioServiceRepeatMode.none => 'Repeat off',
+                AudioServiceRepeatMode.one => 'Repeat one',
+                _ => 'Repeat all',
+              };
+        final icon = shuffle
+            ? Icons.shuffle_rounded
+            : repeat == AudioServiceRepeatMode.one
+            ? Icons.repeat_one_rounded
+            : Icons.repeat_rounded;
+        return AnimatedContainer(
+          duration: gentle,
+          decoration: BoxDecoration(
+            color: context.colors.primary.withValues(alpha: enabled ? .15 : 0),
+            shape: BoxShape.circle,
+          ),
+          child: IconButton(
+            tooltip: context.t(label),
+            color: enabled
+                ? context.colors.primary
+                : context.colors.onSurfaceVariant,
+            icon: Icon(icon, size: 21),
+            onPressed: () => attempt(
+              context,
+              () => shuffle
+                  ? app.playback.setShuffleMode(
+                      enabled
+                          ? AudioServiceShuffleMode.none
+                          : AudioServiceShuffleMode.all,
+                    )
+                  : app.playback.setRepeatMode(switch (repeat) {
+                      AudioServiceRepeatMode.none => AudioServiceRepeatMode.all,
+                      AudioServiceRepeatMode.all => AudioServiceRepeatMode.one,
+                      _ => AudioServiceRepeatMode.none,
+                    }),
+            ),
+          ),
+        );
+      },
+    );
+  }
+}
+
+String speedLabel(BuildContext context, double speed) =>
+    '${context.digits(speed.toString().replaceFirst(RegExp(r'\.0$'), ''))}×';
+
+Future<void> openSpeed(BuildContext context, AppController app) async {
+  final speed = await options(context, context.t('Playback speed'), [
+    for (final value in [.5, .75, 1.0, 1.25, 1.5, 1.75, 2.0])
+      (
+        value: value,
+        label: speedLabel(context, value),
+        icon: Icons.speed_rounded,
+        selected: value == app.playback.player.speed,
+      ),
+  ]);
+  if (context.mounted && speed != null)
+    await attempt(context, () => app.playback.setSpeed(speed));
+}

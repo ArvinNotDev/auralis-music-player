@@ -1,0 +1,223 @@
+import 'package:flutter/widgets.dart';
+
+/// The archive does not include generated localizations or a pubspec. Keep UI
+/// copy here and leave file tags, playlist names, and other user text untouched.
+class AuralisLanguage extends InheritedWidget {
+  const AuralisLanguage({
+    required this.persian,
+    required super.child,
+    super.key,
+  });
+  final bool persian;
+
+  static bool of(BuildContext context) =>
+      context.dependOnInheritedWidgetOfExactType<AuralisLanguage>()?.persian ??
+      false;
+
+  @override
+  bool updateShouldNotify(AuralisLanguage oldWidget) =>
+      persian != oldWidget.persian;
+}
+
+extension AuralisCopy on BuildContext {
+  bool get persian => AuralisLanguage.of(this);
+  String t(String key) => persian ? (_fa[key] ?? key) : key;
+  String digits(Object value) {
+    final text = '$value';
+    return persian
+        ? text.replaceAllMapped(RegExp('[0-9]'), (match) {
+            return '۰۱۲۳۴۵۶۷۸۹'[int.parse(match[0]!)];
+          })
+        : text;
+  }
+
+  String count(int n, String unit) => '${digits(n)} ${t(unit)}';
+
+  String time(Duration value) {
+    final minutes = value.inMinutes.remainder(60).toString();
+    final seconds = value.inSeconds.remainder(60).toString().padLeft(2, '0');
+    return digits(
+      value.inHours == 0
+          ? '$minutes:$seconds'
+          : '${value.inHours}:${minutes.padLeft(2, '0')}:$seconds',
+    );
+  }
+
+  String artist(String? value) =>
+      value == null || value == 'Unknown artist' ? t('Unknown artist') : value;
+  String album(String? value) =>
+      value == null || value == 'Unknown album' ? t('Unknown album') : value;
+}
+
+const _fa = <String, String>{
+  'Auralis': 'آرالیس',
+  'Home': 'خانه',
+  'Library': 'کتابخانه',
+  'Search': 'جست‌وجو',
+  'Playlists': 'فهرست‌ها',
+  'Settings': 'تنظیمات',
+  'Good morning': 'صبح بخیر',
+  'Good afternoon': 'روز بخیر',
+  'Good evening': 'عصر بخیر',
+  'Your music, on your terms.': 'موسیقی شما، به انتخاب شما.',
+  'Recently played': 'پخش‌های اخیر',
+  'Recently added': 'تازه‌افزوده‌ها',
+  'Quick access': 'دسترسی سریع',
+  'Favorites': 'علاقه‌مندی‌ها',
+  'Most played': 'بیشترین پخش',
+  'See all': 'مشاهده همه',
+  'Your library is waiting': 'کتابخانهٔ شما منتظر است',
+  'Choose audio files or a folder on this device to start your collection.': 'برای ساخت مجموعه، فایل‌های صوتی یا پوشه‌ای را از این دستگاه انتخاب کنید.',
+  'Songs': 'آهنگ‌ها',
+  'Albums': 'آلبوم‌ها',
+  'Artists': 'هنرمندان',
+  'Album artists': 'هنرمندان آلبوم',
+  'Genres': 'سبک‌ها',
+  'Folders': 'پوشه‌ها',
+  'tracks': 'آهنگ',
+  'track': 'آهنگ',
+  'play': 'پخش',
+  'plays': 'پخش',
+  'Unknown artist': 'هنرمند ناشناس',
+  'Unknown album': 'آلبوم ناشناس',
+  'Nothing here yet': 'هنوز چیزی اینجا نیست',
+  'Save songs with the heart to find them here.':
+      'روی قلب بزنید تا آهنگ اینجا ذخیره شود.',
+  'Your listening history will appear here as you play music.':
+      'با پخش موسیقی، سابقهٔ شنیدن شما اینجا نمایش داده می‌شود.',
+  'Album artist tags are not stored by this library.':
+      'برچسب هنرمند آلبوم در این کتابخانه ذخیره نمی‌شود.',
+  'Genre tags are not stored by this library.':
+      'برچسب سبک در این کتابخانه ذخیره نمی‌شود.',
+  'Sort songs': 'مرتب‌سازی آهنگ‌ها',
+  'Title': 'نام آهنگ',
+  'Artist': 'هنرمند',
+  'Album': 'آلبوم',
+  'Duration': 'مدت',
+  'Play all': 'پخش همه',
+  'Play': 'پخش',
+  'Pause': 'مکث',
+  'Replay': 'پخش دوباره',
+  'Next': 'بعدی',
+  'Previous': 'قبلی',
+  'Shuffle': 'پخش تصادفی',
+  'Shuffle on': 'پخش تصادفی روشن است',
+  'Repeat off': 'تکرار خاموش است',
+  'Repeat all': 'تکرار همه',
+  'Repeat one': 'تکرار یک آهنگ',
+  'Search your music': 'جست‌وجو در موسیقی شما',
+  'Find something to play': 'آهنگی برای پخش پیدا کنید',
+  'Search by song, artist, album, playlist, or file name.':
+      'با نام آهنگ، هنرمند، آلبوم، فهرست یا فایل جست‌وجو کنید.',
+  'No results': 'نتیجه‌ای پیدا نشد',
+  'Try a different spelling or search for another title.':
+      'املای دیگری را امتحان کنید یا عنوان دیگری را جست‌وجو کنید.',
+  'Clear search': 'پاک‌کردن جست‌وجو',
+  'Now playing': 'در حال پخش',
+  'Open player': 'باز کردن پخش‌کننده',
+  'Local library': 'کتابخانهٔ محلی',
+  'Collapse player': 'بستن نمای پخش',
+  'More options': 'گزینه‌های بیشتر',
+  'Nothing playing': 'آهنگی در حال پخش نیست',
+  'Pick a song from your library to start listening.':
+      'برای شروع، آهنگی از کتابخانه انتخاب کنید.',
+  'Playback progress': 'موقعیت پخش',
+  'Playback speed': 'سرعت پخش',
+  'Unable to play this track. Check that the audio file is still accessible.':
+      'پخش ممکن نیست. بررسی کنید فایل صوتی همچنان در دسترس باشد.',
+  'Add to favorites': 'افزودن به علاقه‌مندی‌ها',
+  'Remove favorite': 'حذف از علاقه‌مندی‌ها',
+  'Queue': 'صف پخش',
+  'Up next': 'در ادامه',
+  'Previously played': 'آهنگ‌های قبلی',
+  'Queue is empty': 'صف پخش خالی است',
+  'Use a song’s menu to add it to the queue.':
+      'از منوی آهنگ آن را به صف اضافه کنید.',
+  'Queue is shown in source order while shuffle is on.':
+      'در حالت تصادفی، صف به ترتیب اصلی نمایش داده می‌شود.',
+  'Clear queue': 'پاک‌کردن صف',
+  'Clear the queue?': 'صف پخش پاک شود؟',
+  'Playback will stop and all tracks will be removed from the queue.':
+      'پخش متوقف می‌شود و همهٔ آهنگ‌ها از صف حذف می‌شوند.',
+  'Remove from queue': 'حذف از صف',
+  'Reorder': 'تغییر ترتیب',
+  'Play next': 'پخش در نوبت بعدی',
+  'Add to queue': 'افزودن به صف',
+  'Added to queue': 'به صف اضافه شد',
+  'Queued to play next': 'به نوبت پخش بعدی اضافه شد',
+  'Turn off shuffle to place a track directly after this one.':
+      'برای قرار دادن آهنگ در نوبت بعدی، پخش تصادفی را خاموش کنید.',
+  'New playlist': 'فهرست جدید',
+  'No playlists yet': 'هنوز فهرستی ندارید',
+  'Save a set for a mood, a moment, or a long drive.': 'برای حال‌وهوایی خاص، لحظه‌ای به‌یادماندنی یا یک سفر طولانی فهرستی بسازید.',
+  'Playlist name': 'نام فهرست',
+  'Rename playlist': 'تغییر نام فهرست',
+  'Delete playlist?': 'فهرست حذف شود؟',
+  'Your music files will stay on this device.':
+      'فایل‌های موسیقی روی دستگاه باقی می‌مانند.',
+  'Add to playlist': 'افزودن به فهرست',
+  'Added to playlist': 'به فهرست اضافه شد',
+  'Add tracks': 'افزودن آهنگ‌ها',
+  'This playlist is empty': 'این فهرست خالی است',
+  'Add songs from your library to make it yours.':
+      'آهنگ‌هایی از کتابخانه به این فهرست اضافه کنید.',
+  'All library tracks are already in this playlist.':
+      'همهٔ آهنگ‌های کتابخانه در این فهرست هستند.',
+  'Remove from playlist': 'حذف از فهرست',
+  'Create': 'ایجاد',
+  'Save': 'ذخیره',
+  'Delete': 'حذف',
+  'Cancel': 'لغو',
+  'Done': 'انجام شد',
+  'Clear': 'پاک‌کردن',
+  'Back': 'بازگشت',
+  'Retry': 'تلاش دوباره',
+  'Import music': 'وارد کردن موسیقی',
+  'Add your own music. Auralis reads supported audio files available on this device.': 'موسیقی خودتان را اضافه کنید. آرالیس فایل‌های صوتی پشتیبانی‌شده روی دستگاه را می‌خواند.',
+  'Choose files': 'انتخاب فایل‌ها',
+  'Choose one or more audio files.': 'یک یا چند فایل صوتی انتخاب کنید.',
+  'Choose a folder': 'انتخاب پوشه',
+  'Include audio files in its subfolders.':
+      'فایل‌های صوتی زیرپوشه‌ها هم بررسی می‌شوند.',
+  'Importing music…': 'در حال وارد کردن موسیقی…',
+  'Import complete': 'وارد کردن تکمیل شد',
+  'No new tracks were added. Files may already be in your library or may be unsupported.': 'آهنگ تازه‌ای اضافه نشد. ممکن است فایل‌ها قبلاً وارد شده یا پشتیبانی نشوند.',
+  'Music could not be imported. Check file or folder access and try again.': 'وارد کردن موسیقی ممکن نبود. دسترسی به فایل یا پوشه را بررسی کنید و دوباره تلاش کنید.',
+  'Something went wrong. Please try again.':
+      'خطایی رخ داد. لطفاً دوباره تلاش کنید.',
+  'Opening your library…': 'در حال باز کردن کتابخانه…',
+  'Could not open your library': 'کتابخانه باز نشد',
+  'Restart Auralis and check that device storage is available.':
+      'آرالیس را دوباره باز کنید و از در دسترس بودن حافظهٔ دستگاه مطمئن شوید.',
+  'Appearance': 'ظاهر',
+  'Theme': 'پوسته',
+  'Make it yours': 'به سلیقهٔ شما',
+  'Choose a color world for your music.':
+      'رنگ‌وهوای موسیقی خود را انتخاب کنید.',
+  'Obsidian': 'ابسیدین',
+  'Midnight charcoal with an electric cyan accent.':
+      'زغالیِ نیمه‌شب با آبی فیروزه‌ای روشن.',
+  'Amethyst': 'آمتیست',
+  'Deep plum with soft lavender highlights.':
+      'بنفش آلویی با درخشش ملایم اسطوخودوسی.',
+  'Porcelain': 'چینی',
+  'Warm ivory and muted teal.': 'عاجی گرم و سبزآبی ملایم.',
+  'Sunset': 'غروب',
+  'Warm aubergine with coral and amber.': 'بادمجانی گرم با مرجانی و کهربایی.',
+  'Language': 'زبان',
+  'Device language': 'زبان دستگاه',
+  'English': 'انگلیسی',
+  'Persian': 'فارسی',
+  'Playback': 'پخش',
+  'Audio': 'صدا',
+  'Audio effects': 'جلوه‌های صوتی',
+  'Equalizer and audio effects are not available in this build.':
+      'اکولایزر و جلوه‌های صوتی در این نسخه در دسترس نیستند.',
+  'Lyrics': 'متن ترانه',
+  'Lyrics are not read or stored by this build.':
+      'این نسخه متن ترانه را نمی‌خواند یا ذخیره نمی‌کند.',
+  'About Auralis': 'دربارهٔ آرالیس',
+  'An offline player for your local music collection.':
+      'پخش‌کنندهٔ آفلاین برای مجموعهٔ موسیقی شما.',
+  'Open-source licenses': 'مجوزهای متن‌باز',
+};
