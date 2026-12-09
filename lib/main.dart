@@ -195,6 +195,12 @@ class _AuralisShellState extends State<AuralisShell> {
     padding: const EdgeInsets.fromLTRB(24, 18, 24, 10),
     child: Row(
       children: [
+        if (_page == _Page.playlists && _selectedPlaylist != null)
+          IconButton(
+            tooltip: 'Back to playlists',
+            onPressed: () => setState(() => _selectedPlaylist = null),
+            icon: const Icon(Icons.arrow_back_rounded),
+          ),
         if (MediaQuery.sizeOf(context).width < 760)
           const Icon(Icons.graphic_eq_rounded),
         if (MediaQuery.sizeOf(context).width < 760) const SizedBox(width: 10),
@@ -255,8 +261,11 @@ class _AuralisShellState extends State<AuralisShell> {
     if (_page == _Page.playlists && _selectedPlaylist != null) {
       return FutureBuilder<List<Track>>(
         future: app.library.playlistTracks(_selectedPlaylist!),
-        builder: (context, snapshot) =>
-            _trackList(snapshot.data ?? const [], canAdd: false),
+        builder: (context, snapshot) => _trackList(
+          snapshot.data ?? const [],
+          canAdd: false,
+          playlistId: _selectedPlaylist,
+        ),
       );
     }
     final source = _page == _Page.favorites ? app.favorites : app.tracks;
@@ -408,6 +417,7 @@ class _AuralisShellState extends State<AuralisShell> {
     List<Track> tracks, {
     bool canAdd = true,
     bool embedded = false,
+    String? playlistId,
   }) {
     if (tracks.isEmpty) {
       return Center(
@@ -442,7 +452,13 @@ class _AuralisShellState extends State<AuralisShell> {
                 physics: const NeverScrollableScrollPhysics(),
                 itemCount: tracks.length,
                 itemBuilder: (context, index) {
-                  return _trackTile(context, tracks[index], tracks, canAdd);
+                  return _trackTile(
+                    context,
+                    tracks[index],
+                    tracks,
+                    canAdd,
+                    playlistId: playlistId,
+                  );
                 },
               )
             : Expanded(
@@ -450,7 +466,13 @@ class _AuralisShellState extends State<AuralisShell> {
                   itemCount: tracks.length,
                   itemBuilder: (context, index) {
                     final track = tracks[index];
-                    return _trackTile(context, track, tracks, canAdd);
+                    return _trackTile(
+                      context,
+                      track,
+                      tracks,
+                      canAdd,
+                      playlistId: playlistId,
+                    );
                   },
                 ),
               )),
@@ -462,8 +484,9 @@ class _AuralisShellState extends State<AuralisShell> {
     BuildContext context,
     Track track,
     List<Track> tracks,
-    bool canAdd,
-  ) => ListTile(
+    bool canAdd, {
+    String? playlistId,
+  }) => ListTile(
     leading: _Artwork(path: track.artworkPath),
     title: Text(track.title, maxLines: 1, overflow: TextOverflow.ellipsis),
     subtitle: Text(
@@ -495,6 +518,11 @@ class _AuralisShellState extends State<AuralisShell> {
             if (action == 'playlist') {
               _choosePlaylist(track);
             }
+            if (action == 'remove' && playlistId != null) {
+              app.removeFromPlaylist(playlistId, track).then((_) {
+                if (mounted) setState(() {});
+              });
+            }
           },
           itemBuilder: (_) => [
             const PopupMenuItem(value: 'next', child: Text('Play next')),
@@ -503,6 +531,11 @@ class _AuralisShellState extends State<AuralisShell> {
               const PopupMenuItem(
                 value: 'playlist',
                 child: Text('Add to playlist'),
+              ),
+            if (playlistId != null)
+              const PopupMenuItem(
+                value: 'remove',
+                child: Text('Remove from playlist'),
               ),
           ],
         ),
@@ -555,6 +588,17 @@ class _AuralisShellState extends State<AuralisShell> {
                       onTap: () => setState(() {
                         _selectedPlaylist = playlist['id']! as String;
                       }),
+                      trailing: PopupMenuButton<String>(
+                        onSelected: (action) {
+                          final id = playlist['id']! as String;
+                          if (action == 'rename') _renamePlaylist(playlist);
+                          if (action == 'delete') _deletePlaylist(id);
+                        },
+                        itemBuilder: (_) => const [
+                          PopupMenuItem(value: 'rename', child: Text('Rename')),
+                          PopupMenuItem(value: 'delete', child: Text('Delete')),
+                        ],
+                      ),
                     ),
                 ],
               ),
@@ -584,6 +628,62 @@ class _AuralisShellState extends State<AuralisShell> {
               Navigator.pop(context);
             },
             child: const Text('Create'),
+          ),
+        ],
+      ),
+    );
+  }
+
+  void _renamePlaylist(Map<String, Object?> playlist) {
+    final input = TextEditingController(text: playlist['name']! as String);
+    showDialog<void>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Rename playlist'),
+        content: TextField(
+          controller: input,
+          autofocus: true,
+          decoration: const InputDecoration(hintText: 'Playlist name'),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            onPressed: () {
+              app.renamePlaylist(playlist['id']! as String, input.text);
+              Navigator.pop(context);
+            },
+            child: const Text('Save'),
+          ),
+        ],
+      ),
+    );
+  }
+
+  void _deletePlaylist(String playlistId) {
+    showDialog<void>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Delete playlist?'),
+        content: const Text(
+          'The playlist will be removed. Your music files stay untouched.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            onPressed: () {
+              app.deletePlaylist(playlistId);
+              if (_selectedPlaylist == playlistId) {
+                setState(() => _selectedPlaylist = null);
+              }
+              Navigator.pop(context);
+            },
+            child: const Text('Delete'),
           ),
         ],
       ),

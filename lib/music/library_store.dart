@@ -171,6 +171,16 @@ class LibraryStore {
         'created_at': DateTime.now().millisecondsSinceEpoch,
       });
 
+  Future<void> renamePlaylist(String playlistId, String name) => _db.update(
+    'playlists',
+    {'name': name.trim()},
+    where: 'id = ?',
+    whereArgs: [playlistId],
+  );
+
+  Future<void> deletePlaylist(String playlistId) =>
+      _db.delete('playlists', where: 'id = ?', whereArgs: [playlistId]);
+
   Future<void> addToPlaylist(String playlistId, Track track) async {
     final count =
         Sqflite.firstIntValue(
@@ -195,6 +205,31 @@ class LibraryStore {
       [playlistId],
     );
     return rows.map(Track.fromMap).toList();
+  }
+
+  Future<void> removeFromPlaylist(String playlistId, String trackId) async {
+    await _db.transaction((txn) async {
+      await txn.delete(
+        'playlist_tracks',
+        where: 'playlist_id = ? AND track_id = ?',
+        whereArgs: [playlistId, trackId],
+      );
+      final remaining = await txn.query(
+        'playlist_tracks',
+        columns: ['track_id'],
+        where: 'playlist_id = ?',
+        whereArgs: [playlistId],
+        orderBy: 'position',
+      );
+      for (var index = 0; index < remaining.length; index++) {
+        await txn.update(
+          'playlist_tracks',
+          {'position': index},
+          where: 'playlist_id = ? AND track_id = ?',
+          whereArgs: [playlistId, remaining[index]['track_id']],
+        );
+      }
+    });
   }
 
   Future<void> dispose() => _db.close();

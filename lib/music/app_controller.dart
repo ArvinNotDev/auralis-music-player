@@ -136,8 +136,23 @@ class AppController extends ChangeNotifier {
     await load();
   }
 
+  Future<void> renamePlaylist(String playlistId, String name) async {
+    if (name.trim().isEmpty) return;
+    await library.renamePlaylist(playlistId, name);
+    await load();
+  }
+
+  Future<void> deletePlaylist(String playlistId) async {
+    await library.deletePlaylist(playlistId);
+    await load();
+  }
+
   Future<void> addToPlaylist(String playlistId, Track track) async {
     await library.addToPlaylist(playlistId, track);
+  }
+
+  Future<void> removeFromPlaylist(String playlistId, Track track) async {
+    await library.removeFromPlaylist(playlistId, track.id);
   }
 
   Future<void> play(Track track, {List<Track>? source}) async {
