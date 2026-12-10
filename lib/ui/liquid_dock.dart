@@ -1,6 +1,6 @@
-import 'dart:math' as math;
-
+// ignore: deprecated_member_use
 import 'package:flutter/material.dart';
+import 'package:flutter/physics.dart';
 
 import 'liquid_glass.dart';
 
@@ -22,36 +22,41 @@ class LiquidDock extends StatefulWidget {
 
 class _LiquidDockState extends State<LiquidDock>
     with SingleTickerProviderStateMixin {
-  late final _motion = AnimationController(
-    vsync: this,
-    duration: const Duration(milliseconds: 430),
-    value: 1,
+  static const _spring = SpringDescription(
+    mass: 1,
+    stiffness: 340,
+    damping: 31,
   );
-  late double _origin = widget.index.toDouble();
-  double _direction = 1;
+  late final _motion = AnimationController.unbounded(
+    vsync: this,
+    value: widget.index.toDouble(),
+  );
 
-  double get _position {
-    if (_motion.isCompleted) return widget.index.toDouble();
-    final progress = _motion.value;
-    final travel = Curves.easeOutCubic.transform(
-      (progress / .76).clamp(0.0, 1.0),
-    );
-    final settle = ((progress - .70) / .30).clamp(0.0, 1.0);
-    final sway = math.sin(settle * math.pi * 2) * .11 * (1 - settle);
-    return _origin + (widget.index - _origin) * travel + sway * _direction;
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (MediaQuery.disableAnimationsOf(context)) {
+      _motion.value = widget.index.toDouble();
+    }
   }
 
   @override
   void didUpdateWidget(LiquidDock oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (oldWidget.index == widget.index) return;
-    _origin = _motion.isCompleted ? oldWidget.index.toDouble() : _position;
     final target = widget.index.toDouble();
-    _direction = target >= _origin ? 1 : -1;
     if (MediaQuery.disableAnimationsOf(context)) {
-      _motion.value = 1;
+      _motion.value = target;
     } else {
-      _motion.forward(from: 0);
+      _motion.animateWith(
+        SpringSimulation(
+          _spring,
+          _motion.value,
+          target,
+          _motion.velocity,
+          snapToEnd: true,
+        ),
+      );
     }
   }
 
@@ -84,49 +89,49 @@ class _LiquidDockState extends State<LiquidDock>
                     child: AnimatedBuilder(
                       animation: _motion,
                       builder: (context, _) {
-                        final t = reduced ? 1.0 : _motion.value;
-                        final pull = t < .17
-                            ? Curves.easeOut.transform(t / .17)
-                            : 1 -
-                                  Curves.easeOutCubic.transform(
-                                    ((t - .17) / .83).clamp(0.0, 1.0),
-                                  );
-                        final extension = slot * .40 * pull;
-                        final width = slot * .91 + extension;
-                        final trailingShift = _direction < 0 ? extension : 0.0;
-                        final x = reduced ? widget.index.toDouble() : _position;
-                        final left = ((x + .045) * slot - trailingShift).clamp(
-                          0.0,
-                          bounds.maxWidth - width,
-                        );
-                        final head = Radius.circular(height / 2);
-                        final tail = Radius.circular(height / 2 - pull * 10);
+                        final position = reduced
+                            ? widget.index.toDouble()
+                            : _motion.value;
+                        final speed = reduced
+                            ? 0.0
+                            : (_motion.velocity.abs() / 24).clamp(0.0, 1.0);
+                        final width = slot * (.86 + .05 * speed);
+                        final inset = 2 + 1.5 * speed;
+                        final radius = height / 2;
+                        final light = colors.brightness == Brightness.light;
+                        final start = ((position + .5) * slot - width / 2)
+                            .clamp(0.0, bounds.maxWidth - width);
                         return Stack(
                           children: [
                             PositionedDirectional(
-                              start: left,
+                              start: start,
                               width: width,
-                              top: 2,
-                              bottom: 2,
-                              child: DecoratedBox(
-                                decoration: BoxDecoration(
-                                  gradient: LinearGradient(
-                                    begin: Alignment.topCenter,
-                                    end: Alignment.bottomCenter,
-                                    colors: [
-                                      colors.primary.withValues(alpha: .23),
-                                      colors.primary.withValues(alpha: .11),
-                                    ],
-                                  ),
-                                  borderRadius: _direction > 0
-                                      ? BorderRadiusDirectional.horizontal(
-                                          start: tail,
-                                          end: head,
-                                        )
-                                      : BorderRadiusDirectional.horizontal(
-                                          start: head,
-                                          end: tail,
+                              top: inset,
+                              bottom: inset,
+                              child: CustomPaint(
+                                foregroundPainter: LensCoating(
+                                  light,
+                                  radius: radius,
+                                ),
+                                child: DecoratedBox(
+                                  decoration: BoxDecoration(
+                                    gradient: LinearGradient(
+                                      begin: Alignment.topCenter,
+                                      end: Alignment.bottomCenter,
+                                      colors: [
+                                        Color.alphaBlend(
+                                          Colors.white.withValues(
+                                            alpha: light ? .40 : .12,
+                                          ),
+                                          colors.primary.withValues(alpha: .20),
                                         ),
+                                        colors.primary.withValues(alpha: .10),
+                                        colors.primary.withValues(alpha: .22),
+                                      ],
+                                      stops: const [0, .62, 1],
+                                    ),
+                                    borderRadius: BorderRadius.circular(radius),
+                                  ),
                                 ),
                               ),
                             ),
