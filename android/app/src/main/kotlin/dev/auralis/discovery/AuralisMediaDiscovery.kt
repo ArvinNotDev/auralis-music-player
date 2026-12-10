@@ -194,7 +194,16 @@ class AuralisMediaDiscovery(private val activity: Activity, messenger: BinaryMes
         val volume = uri.pathSegments.first().replace(Regex("[^a-zA-Z0-9_-]"), "_")
         val version = call.argument<String>("version").orEmpty().hashCode().toUInt().toString(16)
         val target = File(dir, "$volume-${uri.lastPathSegment}-$version-$modified-$generation-cover.img")
-        if (target.isFile && target.length() > 0) return target.path
+        if (target.isFile && target.length() > 0) {
+            val cached = decodeCover(target.readBytes())
+            if (cached != null) {
+                cached.recycle()
+                return target.path
+            }
+            // A truncated cache entry from an interrupted write must not
+            // permanently shadow the embedded image on the next scan.
+            target.delete()
+        }
         val reader = MediaMetadataRetriever()
         val embedded = try {
             reader.setDataSource(activity, uri)

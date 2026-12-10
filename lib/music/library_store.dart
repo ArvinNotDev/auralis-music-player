@@ -274,8 +274,16 @@ class LibraryStore {
         whereArgs: [uri],
         limit: 1,
       )).firstOrNull;
+      final existingArtwork = existing?['artwork_path'] as String?;
+      final existingArtworkUsable = existingArtwork != null &&
+          await File(existingArtwork).exists();
+      // A failed artwork lookup must remain retryable. Older versions marked
+      // every MediaStore row as checked, including rows where extraction
+      // returned null, which permanently hid artwork added or made readable
+      // later (and prevented recovery of those existing library entries).
       if (existing?['media_signature'] == signature &&
-          existing?['artwork_checked'] == 1) {
+          existing?['artwork_checked'] == 1 &&
+          existingArtworkUsable) {
         continue;
       }
       // An ID may be reused after MediaStore rebuilds. Never move user data
@@ -341,6 +349,9 @@ class LibraryStore {
         }
       }
       final matched = match;
+      final retainedArtwork = art ?? matched?['artwork_path'] as String?;
+      final hasArtwork = retainedArtwork != null &&
+          await File(retainedArtwork).exists();
       final inserted = await _db.transaction((txn) async {
         if (reused) {
           final previous = existing;
@@ -366,7 +377,7 @@ class LibraryStore {
           'folder': folder,
           'media_size': row['size'],
           'available': 1,
-          'artwork_checked': 1,
+          'artwork_checked': hasArtwork ? 1 : 0,
           'title': title,
           'artist': row['artist'] ?? matched?['artist'] ?? artist,
           'album': row['album'] ?? matched?['album'] ?? album,
