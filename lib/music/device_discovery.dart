@@ -122,6 +122,7 @@ class DeviceDiscovery extends ChangeNotifier {
       final before = await _volumes();
       final detached = await store.hideDetachedVolumes(before.keys);
       var delta = detached > 0;
+      final artworkPending = await store.pendingArtworkCount() > 0;
       final todo = <String, Map<String, Object?>>{};
       for (final entry in before.entries) {
         final old = await store.scanState(entry.key);
@@ -135,6 +136,7 @@ class DeviceDiscovery extends ChangeNotifier {
         final checked = old?['checked'] as int? ?? 0;
         if (!force &&
             !failed &&
+            !artworkPending &&
             attached &&
             sameVersion &&
             (generation != null
@@ -146,6 +148,7 @@ class DeviceDiscovery extends ChangeNotifier {
           ...info,
           'since':
               !force &&
+                  !artworkPending &&
                   attached &&
                   sameVersion &&
                   generation != null &&

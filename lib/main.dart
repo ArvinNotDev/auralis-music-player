@@ -276,105 +276,124 @@ class _AuralisShellState extends State<AuralisShell>
           );
       },
       child: Scaffold(
-        body: DecoratedBox(
-          decoration: BoxDecoration(
-            gradient: LinearGradient(
-              begin: Alignment.topCenter,
-              end: Alignment.bottomRight,
-              colors: [
-                Color.alphaBlend(
-                  context.colors.secondary.withValues(alpha: .10),
-                  context.colors.surfaceContainerLowest,
-                ),
-                context.colors.surfaceContainerLowest,
-                Color.alphaBlend(
-                  context.colors.primary.withValues(alpha: .16),
-                  context.colors.surfaceContainerLowest,
-                ),
-              ],
-              stops: const [0, .50, 1],
-            ),
-          ),
-          child: SafeArea(
-            child: Stack(
-              fit: StackFit.expand,
-              children: [
-                Stack(
-                  fit: StackFit.expand,
-                  children:
-                      [
-                            HomePage(
-                              app: app,
-                              onOpen: _openCollection,
-                              onImport: () => openImport(context, app),
-                              onPlaylists: () =>
-                                  _select(_Destination.playlists),
-                              onSettings: () => openSettings(context, app),
-                            ),
-                            LibraryPage(
-                              app: app,
-                              tab: _collection,
-                              onTab: (tab) => setState(() => _collection = tab),
-                              onImport: () => openImport(context, app),
-                              onSearch: () => _select(_Destination.search),
-                            ),
-                            SearchPage(app: app),
-                            PlaylistOverview(app: app, showHeader: true),
-                          ].indexed
-                          .map((entry) {
-                            final index = entry.$1;
-                            return Offstage(
-                              offstage: index != _destination.index,
-                              child: TickerMode(
-                                enabled: index == _destination.index,
-                                child: ExcludeFocus(
-                                  excluding: index != _destination.index,
-                                  child: entry.$2,
-                                ),
-                              ),
-                            );
-                          })
-                          .toList(growable: false),
-                ),
-                PositionedDirectional(
-                  top: 0,
-                  start: 0,
-                  end: 0,
-                  child: ListenableBuilder(
-                    listenable: app,
-                    builder: (context, _) => app.importing
-                        ? const LinearProgressIndicator(minHeight: 2)
-                        : const SizedBox.shrink(),
-                  ),
-                ),
-                if (!keyboard)
-                  PositionedDirectional(
-                    start: 12,
-                    end: 12,
-                    bottom: 8,
-                    child: Column(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        MiniPlayer(app: app),
-                        const SizedBox(height: 9),
-                        LiquidDock(
-                          index: _destination.index,
-                          items: [
-                            for (final item in destinations)
-                              (
-                                label: context.t(item.label),
-                                icon: item.icon,
-                                activeIcon: item.activeIcon,
-                              ),
-                          ],
-                          onSelect: (index) => _select(destinations[index]),
-                        ),
+        body: Stack(
+          fit: StackFit.expand,
+          children: [
+            ColoredBox(color: context.colors.surfaceContainerLowest),
+            Positioned.fill(
+              child: IgnorePointer(
+                child: DecoratedBox(
+                  decoration: BoxDecoration(
+                    gradient: RadialGradient(
+                      center: const Alignment(-1.05, -1.0),
+                      radius: 1.35,
+                      colors: [
+                        context.colors.secondary.withValues(alpha: .24),
+                        Colors.transparent,
                       ],
                     ),
                   ),
-              ],
+                ),
+              ),
             ),
-          ),
+            Positioned.fill(
+              child: IgnorePointer(
+                child: DecoratedBox(
+                  decoration: BoxDecoration(
+                    gradient: RadialGradient(
+                      center: const Alignment(1.0, 1.05),
+                      radius: 1.45,
+                      colors: [
+                        context.colors.primary.withValues(alpha: .22),
+                        Colors.transparent,
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+            ),
+            SafeArea(
+              child: Stack(
+                fit: StackFit.expand,
+                children: [
+                  Stack(
+                    fit: StackFit.expand,
+                    children:
+                        [
+                              HomePage(
+                                app: app,
+                                onOpen: _openCollection,
+                                onImport: () => openImport(context, app),
+                                onPlaylists: () =>
+                                    _select(_Destination.playlists),
+                                onSettings: () => openSettings(context, app),
+                              ),
+                              LibraryPage(
+                                app: app,
+                                tab: _collection,
+                                onTab: (tab) =>
+                                    setState(() => _collection = tab),
+                                onImport: () => openImport(context, app),
+                                onSearch: () => _select(_Destination.search),
+                              ),
+                              SearchPage(app: app),
+                              PlaylistOverview(app: app, showHeader: true),
+                            ].indexed
+                            .map((entry) {
+                              final index = entry.$1;
+                              return Offstage(
+                                offstage: index != _destination.index,
+                                child: TickerMode(
+                                  enabled: index == _destination.index,
+                                  child: ExcludeFocus(
+                                    excluding: index != _destination.index,
+                                    child: entry.$2,
+                                  ),
+                                ),
+                              );
+                            })
+                            .toList(growable: false),
+                  ),
+                  PositionedDirectional(
+                    top: 0,
+                    start: 0,
+                    end: 0,
+                    child: ListenableBuilder(
+                      listenable: app,
+                      builder: (context, _) => app.importing
+                          ? const LinearProgressIndicator(minHeight: 2)
+                          : const SizedBox.shrink(),
+                    ),
+                  ),
+                  if (!keyboard)
+                    PositionedDirectional(
+                      start: 12,
+                      end: 12,
+                      bottom: 8,
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          MiniPlayer(app: app),
+                          const SizedBox(height: 9),
+                          LiquidDock(
+                            index: _destination.index,
+                            items: [
+                              for (final item in destinations)
+                                (
+                                  label: context.t(item.label),
+                                  icon: item.icon,
+                                  activeIcon: item.activeIcon,
+                                ),
+                            ],
+                            onSelect: (index) => _select(destinations[index]),
+                          ),
+                        ],
+                      ),
+                    ),
+                ],
+              ),
+            ),
+          ],
         ),
       ),
     );
