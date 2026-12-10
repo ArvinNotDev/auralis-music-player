@@ -16,6 +16,7 @@ class Track {
     this.fileName,
     this.albumArtist,
     this.genre,
+    this.available = true,
   });
 
   final String id;
@@ -30,6 +31,8 @@ class Track {
   final String? artworkPath;
   final int importOrder;
   final String? mediaUri, sourceFolder, fileName, albumArtist, genre;
+  final bool available;
+  bool get isBackupPlaceholder => path.startsWith('backup:');
   String get playbackLocation => mediaUri ?? path;
 
   Uri? get artworkUri {
@@ -66,6 +69,9 @@ class Track {
         fileName: map['file_name'] as String?,
         albumArtist: map['album_artist'] as String?,
         genre: map['genre'] as String?,
+        available:
+            (map['available'] as int? ?? 1) == 1 &&
+            !(map['path'] as String).startsWith('backup:'),
       );
 
   Map<String, Object?> toMap() => {
@@ -79,5 +85,6 @@ class Track {
     'favorite': favorite ? 1 : 0,
     'play_count': playCount,
     'artwork_path': artworkPath,
+    'available': available ? 1 : 0,
   };
 }

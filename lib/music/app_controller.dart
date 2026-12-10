@@ -168,6 +168,7 @@ class AppController extends ChangeNotifier {
   }
 
   Future<void> load() async {
+    await library.reconcileBackupTracks();
     tracks = await library.tracks();
     favorites = await library.favorites();
     playlists = await library.playlists();

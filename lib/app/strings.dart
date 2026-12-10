@@ -117,6 +117,45 @@ const _fa = <String, String>{
   'Genre tags are not stored by this library.':
       'برچسب سبک در این کتابخانه ذخیره نمی‌شود.',
   'Sort songs': 'مرتب‌سازی آهنگ‌ها',
+  'File not on this device': 'این فایل روی این دستگاه نیست',
+  'Backup & restore': 'پشتیبان‌گیری و بازیابی',
+  'Playlists, favorites, play counts and lyrics':
+      'فهرست‌ها، علاقه‌مندی‌ها، آمار پخش و متن آهنگ‌ها',
+  'Online and synced LRC lyrics': 'متن آهنگ آنلاین و همگام با LRC',
+  'Start playback to find or edit lyrics.':
+      'برای پیدا کردن یا ویرایش متن، ابتدا آهنگی پخش کنید.',
+  'Lyrics': 'متن آهنگ',
+  'Edit lyrics': 'ویرایش متن آهنگ',
+  'Plain lyrics': 'متن ساده',
+  'Paste or write the lyrics here': 'متن آهنگ را اینجا وارد کنید',
+  'Synced LRC': 'متن همگام LRC',
+  'Find lyrics online': 'پیداکردن متن آهنگ در اینترنت',
+  'Lyrics from LRCLIB': 'متن آهنگ از LRCLIB',
+  'Saved on this device': 'ذخیره‌شده روی این دستگاه',
+  'No lyrics found online yet': 'هنوز متنی در اینترنت پیدا نشد',
+  'Lyrics are looked up by song title and artist':
+      'جست‌وجو با نام آهنگ و هنرمند انجام می‌شود',
+  'Lyrics not found': 'متنی برای این آهنگ پیدا نشد',
+  'Lyrics could not be loaded. Check your connection.':
+      'بارگیری متن آهنگ ممکن نشد؛ اتصال اینترنت را بررسی کنید.',
+  'Add lyrics yourself, or search again when you are online.':
+      'متن را دستی اضافه کنید یا هنگام اتصال دوباره جست‌وجو کنید.',
+  'Add lyrics': 'افزودن متن آهنگ',
+  'Open lyrics': 'بازکردن متن آهنگ',
+  'Export library backup': 'خروجی پشتیبان کتابخانه',
+  'Backup exported': 'پشتیبان ذخیره شد',
+  'Backup could not be exported': 'ذخیرهٔ پشتیبان انجام نشد',
+  'Restore this backup?': 'این پشتیبان بازیابی شود؟',
+  'Restored playlists replace playlists with the same ID. Music files are not copied; missing songs will reconnect when they are found in your library.': 'فهرست‌هایی با شناسهٔ یکسان جایگزین می‌شوند. فایل‌های موسیقی کپی نمی‌شوند؛ آهنگ‌های پیدا نشده پس از یافتن در کتابخانه پیوند می‌خورند.',
+  'Choose an Auralis backup': 'انتخاب پشتیبان آرالیس',
+  'Backup restored': 'پشتیبان بازیابی شد',
+  'Backup could not be restored': 'بازیابی پشتیبان انجام نشد',
+  'Take your library with you': 'کتابخانه‌ات را همراه داشته باش',
+  'Backups include playlists, favorites, listening counts and saved lyrics. Your audio files stay on the device.': 'پشتیبان شامل فهرست‌ها، علاقه‌مندی‌ها، آمار شنیدن و متن آهنگ‌هاست. فایل‌های صوتی روی دستگاه می‌مانند.',
+  'Export backup': 'گرفتن پشتیبان',
+  'Save a portable Auralis JSON file': 'ذخیرهٔ فایل پشتیبان قابل‌انتقال آرالیس',
+  'Restore backup': 'بازیابی پشتیبان',
+  'Import an Auralis backup file': 'واردکردن فایل پشتیبان آرالیس',
   'Press back again to exit': 'برای بستن برنامه، دوباره بازگشت را بزنید',
   'Title': 'نام آهنگ',
   'Artist': 'هنرمند',
@@ -241,9 +280,6 @@ const _fa = <String, String>{
   'Audio effects': 'جلوه‌های صوتی',
   'Equalizer and audio effects are not available in this build.':
       'اکولایزر و جلوه‌های صوتی در این نسخه در دسترس نیستند.',
-  'Lyrics': 'متن ترانه',
-  'Lyrics are not read or stored by this build.':
-      'این نسخه متن ترانه را نمی‌خواند یا ذخیره نمی‌کند.',
   'About Auralis': 'دربارهٔ آرالیس',
   'An offline player for your local music collection.':
       'پخش‌کنندهٔ آفلاین برای مجموعهٔ موسیقی شما.',

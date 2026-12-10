@@ -1,10 +1,13 @@
 import 'package:flutter/foundation.dart';
 // ignore: deprecated_member_use
 import 'package:flutter/material.dart';
+import 'package:file_picker/file_picker.dart';
+import 'package:audio_service/audio_service.dart';
 
 import '../app/auralis_theme.dart';
 import '../app/strings.dart';
 import '../music/app_controller.dart';
+import 'lyrics.dart';
 import 'components.dart';
 import 'import_music.dart';
 import 'player.dart';
@@ -109,6 +112,13 @@ class SettingsPage extends StatelessWidget {
               '${context.t('Choose files')} · ${context.t('Choose a folder')}',
               () => openImport(context, app),
             ),
+            _setting(
+              context,
+              Icons.backup_outlined,
+              'Backup & restore',
+              context.t('Playlists, favorites, play counts and lyrics'),
+              () => present<void>(context, _BackupRestorePage(app: app)),
+            ),
           ]),
           const SizedBox(height: 10),
           SectionTitle(context.t('Audio')),
@@ -121,11 +131,22 @@ class SettingsPage extends StatelessWidget {
                 'Equalizer and audio effects are not available in this build.',
               ),
             ),
-            _setting(
-              context,
-              Icons.lyrics_outlined,
-              'Lyrics',
-              context.t('Lyrics are not read or stored by this build.'),
+            StreamBuilder<MediaItem?>(
+              stream: app.playback.mediaItem,
+              initialData: app.playback.mediaItem.value,
+              builder: (context, snapshot) => _setting(
+                context,
+                Icons.lyrics_outlined,
+                'Lyrics',
+                context.t(
+                  snapshot.data == null
+                      ? 'Start playback to find or edit lyrics.'
+                      : 'Online and synced LRC lyrics',
+                ),
+                snapshot.data == null
+                    ? null
+                    : () => openLyrics(context, app, snapshot.data!),
+              ),
             ),
           ]),
           const SizedBox(height: 10),
@@ -187,6 +208,130 @@ class SettingsPage extends StatelessWidget {
                 : Icons.chevron_right_rounded,
           ),
     onTap: action,
+  );
+}
+
+class _BackupRestorePage extends StatefulWidget {
+  const _BackupRestorePage({required this.app});
+  final AppController app;
+
+  @override
+  State<_BackupRestorePage> createState() => _BackupRestorePageState();
+}
+
+class _BackupRestorePageState extends State<_BackupRestorePage> {
+  bool _busy = false;
+
+  Future<void> _export() async {
+    if (_busy) return;
+    setState(() => _busy = true);
+    try {
+      final bytes = await widget.app.library.exportBackup();
+      if (!mounted) return;
+      final path = await FilePicker.saveFile(
+        dialogTitle: context.t('Export library backup'),
+        fileName: 'auralis-backup.json',
+        type: FileType.custom,
+        allowedExtensions: const ['json'],
+        bytes: bytes,
+      );
+      if (mounted && path != null) {
+        feedback(context, context.t('Backup exported'));
+      }
+    } on Exception {
+      if (mounted) {
+        feedback(context, context.t('Backup could not be exported'));
+      }
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  Future<void> _restore() async {
+    if (_busy) return;
+    final confirmed = await confirm(
+      context,
+      context.t('Restore this backup?'),
+      context.t(
+        'Restored playlists replace playlists with the same ID. Music files are not copied; missing songs will reconnect when they are found in your library.',
+      ),
+      context.t('Restore'),
+    );
+    if (!mounted || !confirmed) return;
+    setState(() => _busy = true);
+    try {
+      final selection = await FilePicker.pickFiles(
+        dialogTitle: context.t('Choose an Auralis backup'),
+        type: FileType.custom,
+        allowedExtensions: const ['json'],
+        allowMultiple: false,
+        withData: true,
+      );
+      final bytes = selection?.files.single.bytes;
+      if (bytes == null) return;
+      if (!mounted) return;
+      final count = await widget.app.library.importBackup(bytes);
+      await widget.app.load();
+      if (mounted) {
+        feedback(
+          context,
+          '${context.t('Backup restored')} · ${context.digits(count)}',
+        );
+      }
+    } on Exception {
+      if (mounted) {
+        feedback(context, context.t('Backup could not be restored'));
+      }
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) => DetailPage(
+    title: context.t('Backup & restore'),
+    child: ListView(
+      padding: pageInsets,
+      children: [
+        BlankState(
+          icon: Icons.backup_rounded,
+          title: context.t('Take your library with you'),
+          detail: context.t(
+            'Backups include playlists, favorites, listening counts and saved lyrics. Your audio files stay on the device.',
+          ),
+        ),
+        const SizedBox(height: 14),
+        Glass(
+          blur: false,
+          elevation: false,
+          child: Column(
+            children: [
+              ListTile(
+                leading: const Icon(Icons.file_upload_outlined),
+                title: Text(context.t('Export backup')),
+                subtitle: Text(context.t('Save a portable Auralis JSON file')),
+                trailing: const Icon(Icons.chevron_right_rounded),
+                enabled: !_busy,
+                onTap: _busy ? null : _export,
+              ),
+              const Divider(indent: 18, endIndent: 18),
+              ListTile(
+                leading: const Icon(Icons.file_download_outlined),
+                title: Text(context.t('Restore backup')),
+                subtitle: Text(context.t('Import an Auralis backup file')),
+                trailing: const Icon(Icons.chevron_right_rounded),
+                enabled: !_busy,
+                onTap: _busy ? null : _restore,
+              ),
+            ],
+          ),
+        ),
+        if (_busy) ...[
+          const SizedBox(height: 18),
+          const Center(child: CircularProgressIndicator()),
+        ],
+      ],
+    ),
   );
 }
 

@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:io';
 import 'dart:isolate';
 
@@ -7,6 +8,7 @@ import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 import 'package:sqflite/sqflite.dart';
 
+import 'lyrics.dart';
 import 'track.dart';
 
 const mediaChannel = MethodChannel('dev.auralis.music/discovery');
@@ -17,8 +19,8 @@ class LibraryStore {
   bool mediaAccess = false;
   final _albumArt = <(String, int), String?>{};
   String get _visible => mediaAccess
-      ? "(available = 1 OR (path NOT LIKE 'content:%' AND path NOT LIKE 'retired:%' AND (source_path IS NULL OR source_path != path)))"
-      : "path NOT LIKE 'content:%' AND path NOT LIKE 'retired:%'";
+      ? "(available = 1 OR (path NOT LIKE 'content:%' AND path NOT LIKE 'retired:%' AND (source_path IS NULL OR source_path != path))) AND path NOT LIKE 'backup:%'"
+      : "path NOT LIKE 'content:%' AND path NOT LIKE 'retired:%' AND path NOT LIKE 'backup:%'";
   static const _extensions = {
     '.mp3',
     '.flac',
@@ -34,14 +36,15 @@ class LibraryStore {
     final dir = await getApplicationSupportDirectory();
     final db = await openDatabase(
       p.join(dir.path, 'auralis_library.db'),
-      version: 3,
+      version: 5,
       onConfigure: (db) async => db.execute('PRAGMA foreign_keys = ON'),
       onCreate: (db, version) async {
         await db.execute('''CREATE TABLE tracks(
           id TEXT PRIMARY KEY, path TEXT NOT NULL UNIQUE, title TEXT NOT NULL,
           artist TEXT NOT NULL, album TEXT NOT NULL, duration_ms INTEGER NOT NULL,
           track_number INTEGER, favorite INTEGER NOT NULL DEFAULT 0,
-          play_count INTEGER NOT NULL DEFAULT 0, artwork_path TEXT)''');
+          play_count INTEGER NOT NULL DEFAULT 0, artwork_path TEXT,
+          artwork_checked INTEGER NOT NULL DEFAULT 0)''');
         await db.execute(
           '''CREATE TABLE playlists(
           id TEXT PRIMARY KEY, name TEXT NOT NULL, created_at INTEGER NOT NULL)''',
@@ -52,16 +55,30 @@ class LibraryStore {
           FOREIGN KEY(playlist_id) REFERENCES playlists(id) ON DELETE CASCADE,
           FOREIGN KEY(track_id) REFERENCES tracks(id) ON DELETE CASCADE)''');
         await _installMediaIndex(db);
+        await _createLyricsTable(db);
       },
       onUpgrade: (db, oldVersion, newVersion) async {
         if (oldVersion < 2) {
           await db.execute('ALTER TABLE tracks ADD COLUMN artwork_path TEXT');
         }
         if (oldVersion < 3) await _installMediaIndex(db);
+        if (oldVersion < 4) await _createLyricsTable(db);
+        if (oldVersion < 5) {
+          await db.execute(
+            'ALTER TABLE tracks ADD COLUMN artwork_checked INTEGER NOT NULL DEFAULT 0',
+          );
+        }
       },
     );
     return LibraryStore._(db);
   }
+
+  static Future<void> _createLyricsTable(DatabaseExecutor db) =>
+      db.execute('''CREATE TABLE lyrics(
+      track_id TEXT PRIMARY KEY, plain_lyrics TEXT NOT NULL DEFAULT '',
+      synced_lyrics TEXT NOT NULL DEFAULT '', source TEXT NOT NULL,
+      updated_at INTEGER NOT NULL,
+      FOREIGN KEY(track_id) REFERENCES tracks(id) ON DELETE CASCADE)''');
 
   static Future<void> _installMediaIndex(Database db) async {
     for (final column in [
@@ -120,6 +137,14 @@ class LibraryStore {
       Sqflite.firstIntValue(
         await _db.rawQuery(
           'SELECT COUNT(*) FROM tracks WHERE media_uri IS NOT NULL AND available = 1',
+        ),
+      ) ??
+      0;
+
+  Future<int> pendingArtworkCount() async =>
+      Sqflite.firstIntValue(
+        await _db.rawQuery(
+          'SELECT COUNT(*) FROM tracks WHERE media_uri IS NOT NULL AND available = 1 AND artwork_checked = 0',
         ),
       ) ??
       0;
@@ -249,7 +274,10 @@ class LibraryStore {
         whereArgs: [uri],
         limit: 1,
       )).firstOrNull;
-      if (existing?['media_signature'] == signature) continue;
+      if (existing?['media_signature'] == signature &&
+          existing?['artwork_checked'] == 1) {
+        continue;
+      }
       // An ID may be reused after MediaStore rebuilds. Never move user data
       // to a different known source path solely because the URI is the same.
       final reused =
@@ -293,8 +321,9 @@ class LibraryStore {
       final key = albumKey == null || album == 'Unknown album'
           ? null
           : (volume, albumKey);
-      if (key != null) art = _albumArt[key];
-      if (art == null) {
+      if (key != null && _albumArt.containsKey(key)) {
+        art = _albumArt[key];
+      } else {
         try {
           art = await mediaChannel.invokeMethod<String>('artwork', {
             'uri': uri,
@@ -306,7 +335,7 @@ class LibraryStore {
         } on PlatformException {
           /* Artwork is optional. */
         }
-        if (key != null && art != null) {
+        if (key != null) {
           if (_albumArt.length >= 256) _albumArt.remove(_albumArt.keys.first);
           _albumArt[key] = art;
         }
@@ -337,6 +366,7 @@ class LibraryStore {
           'folder': folder,
           'media_size': row['size'],
           'available': 1,
+          'artwork_checked': 1,
           'title': title,
           'artist': row['artist'] ?? matched?['artist'] ?? artist,
           'album': row['album'] ?? matched?['album'] ?? album,
@@ -518,6 +548,311 @@ class LibraryStore {
   Future<List<Map<String, Object?>>> playlists() =>
       _db.query('playlists', orderBy: 'name COLLATE NOCASE');
 
+  Future<LyricsRecord?> lyrics(String trackId) async {
+    final rows = await _db.query(
+      'lyrics',
+      where: 'track_id = ?',
+      whereArgs: [trackId],
+      limit: 1,
+    );
+    return rows.isEmpty ? null : LyricsRecord.fromMap(rows.first);
+  }
+
+  Future<void> saveLyrics(LyricsRecord value) => _db.insert('lyrics', {
+    'track_id': value.trackId,
+    'plain_lyrics': value.plain,
+    'synced_lyrics': value.synced,
+    'source': value.source,
+    'updated_at': value.updatedAt,
+  }, conflictAlgorithm: ConflictAlgorithm.replace);
+
+  Future<void> deleteLyrics(String trackId) =>
+      _db.delete('lyrics', where: 'track_id = ?', whereArgs: [trackId]);
+
+  Future<Uint8List> exportBackup() async {
+    final tracks = await _db.query(
+      'tracks',
+      columns: [
+        'id',
+        'title',
+        'artist',
+        'album',
+        'duration_ms',
+        'track_number',
+        'favorite',
+        'play_count',
+        'file_name',
+        'album_artist',
+        'genre',
+        'available',
+      ],
+      orderBy: 'rowid',
+    );
+    final playlists = await _db.query('playlists', orderBy: 'created_at');
+    final memberships = await _db.query(
+      'playlist_tracks',
+      orderBy: 'playlist_id, position',
+    );
+    final lyrics = await _db.query('lyrics', where: "source != 'not_found'");
+    final tracksById = {for (final row in tracks) row['id']! as String: row};
+    final membersByPlaylist = <String, List<String>>{};
+    for (final row in memberships) {
+      final playlistId = row['playlist_id']! as String;
+      final trackId = row['track_id']! as String;
+      if (tracksById.containsKey(trackId)) {
+        (membersByPlaylist[playlistId] ??= []).add(trackId);
+      }
+    }
+    final document = <String, Object?>{
+      'format': 'auralis-library-backup',
+      'version': 1,
+      'createdAt': DateTime.now().toUtc().toIso8601String(),
+      'tracks': tracks,
+      'playlists': [
+        for (final playlist in playlists)
+          {
+            ...playlist,
+            'tracks': membersByPlaylist[playlist['id']! as String] ?? const [],
+          },
+      ],
+      'lyrics': lyrics,
+    };
+    return Uint8List.fromList(utf8.encode(jsonEncode(document)));
+  }
+
+  Future<int> importBackup(Uint8List bytes) async {
+    if (bytes.lengthInBytes > 64 * 1024 * 1024) {
+      throw const FormatException('The backup file is too large.');
+    }
+    final decoded = jsonDecode(utf8.decode(bytes));
+    if (decoded is! Map<String, dynamic> ||
+        decoded['format'] != 'auralis-library-backup' ||
+        decoded['version'] != 1 ||
+        decoded['tracks'] is! List ||
+        decoded['playlists'] is! List) {
+      throw const FormatException('This is not a supported Auralis backup.');
+    }
+
+    return _db.transaction<int>((txn) async {
+      final localTracks = await txn.query(
+        'tracks',
+        where: "available = 1 AND path NOT LIKE 'backup:%'",
+        orderBy: 'rowid',
+      );
+      final usedLocalIds = <String>{};
+      final trackIds = <String, String>{};
+      for (final item in decoded['tracks']! as List) {
+        if (item is! Map) continue;
+        final backup = Map<String, Object?>.from(item);
+        final oldId = backup['id']?.toString();
+        if (oldId == null || oldId.isEmpty) continue;
+        final local = _findBackupMatch(backup, localTracks, usedLocalIds);
+        if (local != null) {
+          final localId = local['id']! as String;
+          usedLocalIds.add(localId);
+          trackIds[oldId] = localId;
+          final localCount = local['play_count'] as int? ?? 0;
+          final backupCount = backup['play_count'] as int? ?? 0;
+          await txn.update(
+            'tracks',
+            {
+              'favorite': (local['favorite'] == 1 || backup['favorite'] == 1)
+                  ? 1
+                  : 0,
+              'play_count': localCount > backupCount ? localCount : backupCount,
+            },
+            where: 'id = ?',
+            whereArgs: [localId],
+          );
+          continue;
+        }
+
+        final missingId = 'backup:${base64Url.encode(utf8.encode(oldId))}';
+        final row = {
+          'id': missingId,
+          'path': missingId,
+          'title': _backupText(backup, 'title', 'Unknown title'),
+          'artist': _backupText(backup, 'artist', 'Unknown artist'),
+          'album': _backupText(backup, 'album', 'Unknown album'),
+          'duration_ms': backup['duration_ms'] as int? ?? 0,
+          'track_number': backup['track_number'] as int?,
+          'favorite': (backup['favorite'] as int? ?? 0) == 1 ? 1 : 0,
+          'play_count': backup['play_count'] as int? ?? 0,
+          'file_name': backup['file_name'] as String?,
+          'album_artist': backup['album_artist'] as String?,
+          'genre': backup['genre'] as String?,
+          'available': 0,
+          'artwork_checked': 1,
+        };
+        await txn.insert(
+          'tracks',
+          row,
+          conflictAlgorithm: ConflictAlgorithm.replace,
+        );
+        trackIds[oldId] = missingId;
+      }
+
+      final importedPlaylists = <String>{};
+      for (final item in decoded['playlists']! as List) {
+        if (item is! Map) continue;
+        final playlist = Map<String, Object?>.from(item);
+        final id = playlist['id']?.toString();
+        final name = playlist['name']?.toString().trim();
+        if (id == null || id.isEmpty || name == null || name.isEmpty) continue;
+        importedPlaylists.add(id);
+        await txn.insert('playlists', {
+          'id': id,
+          'name': name,
+          'created_at': playlist['created_at'] as int? ?? 0,
+        }, conflictAlgorithm: ConflictAlgorithm.replace);
+        final sourceTracks = playlist['tracks'];
+        if (sourceTracks is! List) continue;
+        for (var index = 0; index < sourceTracks.length; index++) {
+          final oldTrackId = sourceTracks[index]?.toString();
+          final mappedId = oldTrackId == null ? null : trackIds[oldTrackId];
+          if (mappedId == null) continue;
+          await txn.insert('playlist_tracks', {
+            'playlist_id': id,
+            'track_id': mappedId,
+            'position': index,
+          }, conflictAlgorithm: ConflictAlgorithm.ignore);
+        }
+      }
+
+      final lyricRows = decoded['lyrics'];
+      if (lyricRows is List) {
+        for (final item in lyricRows) {
+          if (item is! Map) continue;
+          final lyric = Map<String, Object?>.from(item);
+          final oldTrackId = lyric['track_id']?.toString();
+          final mappedId = oldTrackId == null ? null : trackIds[oldTrackId];
+          if (mappedId == null) continue;
+          await txn.insert('lyrics', {
+            'track_id': mappedId,
+            'plain_lyrics': lyric['plain_lyrics'] as String? ?? '',
+            'synced_lyrics': lyric['synced_lyrics'] as String? ?? '',
+            'source': lyric['source'] as String? ?? 'manual',
+            'updated_at': lyric['updated_at'] as int? ?? 0,
+          }, conflictAlgorithm: ConflictAlgorithm.replace);
+        }
+      }
+      return importedPlaylists.length;
+    });
+  }
+
+  static String _backupText(
+    Map<String, Object?> row,
+    String key,
+    String fallback,
+  ) => (row[key] as String?)?.trim().isNotEmpty == true
+      ? (row[key] as String).trim()
+      : fallback;
+
+  static Map<String, Object?>? _findBackupMatch(
+    Map<String, Object?> backup,
+    List<Map<String, Object?>> localTracks,
+    Set<String> used,
+  ) {
+    final id = backup['id']?.toString();
+    for (final local in localTracks) {
+      if (local['id'] == id && !used.contains(id)) return local;
+    }
+    String norm(Object? value) => (value as String? ?? '').trim().toLowerCase();
+    final title = norm(backup['title']);
+    final artist = norm(backup['artist']);
+    final album = norm(backup['album']);
+    final duration = backup['duration_ms'] as int? ?? 0;
+    final filename = norm(backup['file_name']);
+    for (final local in localTracks) {
+      final localId = local['id']! as String;
+      if (used.contains(localId)) continue;
+      final localDuration = local['duration_ms'] as int? ?? 0;
+      final durationMatches =
+          duration <= 0 ||
+          localDuration <= 0 ||
+          (duration - localDuration).abs() <= 5000;
+      final metadataMatches =
+          norm(local['title']) == title &&
+          norm(local['artist']) == artist &&
+          norm(local['album']) == album;
+      final fileMatches =
+          filename.isNotEmpty && norm(local['file_name']) == filename;
+      if (durationMatches && (metadataMatches || fileMatches)) return local;
+    }
+    return null;
+  }
+
+  Future<int> reconcileBackupTracks() async => _db.transaction<int>((
+    txn,
+  ) async {
+    final missing = await txn.query(
+      'tracks',
+      where: "path LIKE 'backup:%'",
+      orderBy: 'rowid',
+    );
+    if (missing.isEmpty) return 0;
+    final local = await txn.query(
+      'tracks',
+      where: "available = 1 AND path NOT LIKE 'backup:%'",
+      orderBy: 'rowid',
+    );
+    final used = <String>{};
+    var restored = 0;
+    for (final placeholder in missing) {
+      final match = _findBackupMatch(placeholder, local, used);
+      if (match == null) continue;
+      final placeholderId = placeholder['id']! as String;
+      final localId = match['id']! as String;
+      used.add(localId);
+      final favorite = placeholder['favorite'] == 1 || match['favorite'] == 1;
+      final backupCount = placeholder['play_count'] as int? ?? 0;
+      final localCount = match['play_count'] as int? ?? 0;
+      await txn.update(
+        'tracks',
+        {
+          'favorite': favorite ? 1 : 0,
+          'play_count': backupCount > localCount ? backupCount : localCount,
+        },
+        where: 'id = ?',
+        whereArgs: [localId],
+      );
+      final rows = await txn.query(
+        'playlist_tracks',
+        where: 'track_id = ?',
+        whereArgs: [placeholderId],
+      );
+      for (final row in rows) {
+        await txn.insert('playlist_tracks', {
+          'playlist_id': row['playlist_id'],
+          'track_id': localId,
+          'position': row['position'],
+        }, conflictAlgorithm: ConflictAlgorithm.ignore);
+      }
+      final oldLyrics = await txn.query(
+        'lyrics',
+        where: 'track_id = ?',
+        whereArgs: [placeholderId],
+      );
+      if (oldLyrics.isNotEmpty) {
+        final present = await txn.query(
+          'lyrics',
+          columns: ['track_id'],
+          where: 'track_id = ?',
+          whereArgs: [localId],
+        );
+        if (present.isEmpty) {
+          await txn.insert('lyrics', {
+            ...oldLyrics.first,
+            'track_id': localId,
+          }, conflictAlgorithm: ConflictAlgorithm.ignore);
+        }
+      }
+      await txn.delete('tracks', where: 'id = ?', whereArgs: [placeholderId]);
+      restored++;
+    }
+    return restored;
+  });
+
   Future<void> createPlaylist(String id, String name) =>
       _db.insert('playlists', {
         'id': id,
@@ -552,11 +887,10 @@ class LibraryStore {
   }
 
   Future<Map<String, List<Track>>> playlistPreviews() async {
-    final rows = await _db.rawQuery(
-      '''SELECT playlist_tracks.playlist_id,
+    final rows = await _db.rawQuery('''SELECT playlist_tracks.playlist_id,
       tracks.* FROM playlist_tracks JOIN tracks ON tracks.id = playlist_tracks.track_id
-      WHERE ($_visible) ORDER BY playlist_tracks.playlist_id, playlist_tracks.position''',
-    );
+      WHERE (($_visible) OR tracks.path LIKE 'backup:%')
+      ORDER BY playlist_tracks.playlist_id, playlist_tracks.position''');
     final result = <String, List<Track>>{};
     for (final row in rows) {
       (result[row['playlist_id']! as String] ??= []).add(_decode(row));
@@ -568,7 +902,8 @@ class LibraryStore {
     final rows = await _db.rawQuery(
       '''SELECT tracks.* FROM tracks
       JOIN playlist_tracks ON tracks.id = playlist_tracks.track_id
-      WHERE playlist_tracks.playlist_id = ? AND ($_visible) ORDER BY playlist_tracks.position''',
+      WHERE playlist_tracks.playlist_id = ? AND (($_visible) OR tracks.path LIKE 'backup:%')
+      ORDER BY playlist_tracks.position''',
       [playlistId],
     );
     return rows.map(_decode).toList();

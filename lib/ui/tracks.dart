@@ -53,18 +53,22 @@ class TrackRow extends StatelessWidget {
             ),
           ),
           subtitle: Text(
-            showAlbum
+            !track.available
+                ? '${context.artist(track.artist)} · ${context.t('File not on this device')}'
+                : showAlbum
                 ? '${context.artist(track.artist)} · ${context.album(track.album)}'
                 : context.artist(track.artist),
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
             style: context.muted,
           ),
-          onTap: () => attempt(
-            context,
-            () => app.play(track, source: source),
-            error: playbackError,
-          ),
+          onTap: () => track.available
+              ? attempt(
+                  context,
+                  () => app.play(track, source: source),
+                  error: playbackError,
+                )
+              : feedback(context, context.t('File not on this device')),
           trailing: Row(
             mainAxisSize: MainAxisSize.min,
             children: [
@@ -91,7 +95,11 @@ class TrackRow extends StatelessWidget {
                 tooltip: context.t('More options'),
                 onPressed: () =>
                     trackMenu(context, app, track, playlistId: playlistId),
-                icon: const Icon(Icons.more_horiz_rounded),
+                icon: Icon(
+                  track.available
+                      ? Icons.more_horiz_rounded
+                      : Icons.cloud_off_rounded,
+                ),
               ),
             ],
           ),
@@ -134,30 +142,34 @@ Future<void> trackMenu(
 }) async {
   final favorite = app.favorites.any((item) => item.id == track.id);
   final choice = await options(context, track.title, [
-    (
-      value: _TrackAction.favorite,
-      label: context.t(favorite ? 'Remove favorite' : 'Add to favorites'),
-      icon: favorite ? Icons.favorite_rounded : Icons.favorite_border_rounded,
-      selected: false,
-    ),
-    (
-      value: _TrackAction.next,
-      label: context.t('Play next'),
-      icon: Icons.playlist_play_rounded,
-      selected: false,
-    ),
-    (
-      value: _TrackAction.queue,
-      label: context.t('Add to queue'),
-      icon: Icons.queue_music_rounded,
-      selected: false,
-    ),
-    (
-      value: _TrackAction.playlist,
-      label: context.t('Add to playlist'),
-      icon: Icons.playlist_add_rounded,
-      selected: false,
-    ),
+    if (track.available)
+      (
+        value: _TrackAction.favorite,
+        label: context.t(favorite ? 'Remove favorite' : 'Add to favorites'),
+        icon: favorite ? Icons.favorite_rounded : Icons.favorite_border_rounded,
+        selected: false,
+      ),
+    if (track.available)
+      (
+        value: _TrackAction.next,
+        label: context.t('Play next'),
+        icon: Icons.playlist_play_rounded,
+        selected: false,
+      ),
+    if (track.available)
+      (
+        value: _TrackAction.queue,
+        label: context.t('Add to queue'),
+        icon: Icons.queue_music_rounded,
+        selected: false,
+      ),
+    if (track.available)
+      (
+        value: _TrackAction.playlist,
+        label: context.t('Add to playlist'),
+        icon: Icons.playlist_add_rounded,
+        selected: false,
+      ),
     if (playlistId != null)
       (
         value: _TrackAction.remove,
