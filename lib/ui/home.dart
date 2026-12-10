@@ -24,7 +24,12 @@ class HomePage extends StatelessWidget {
   final VoidCallback onSettings;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => ListenableBuilder(
+    listenable: app,
+    builder: (context, _) => _build(context),
+  );
+
+  Widget _build(BuildContext context) {
     final hour = DateTime.now().hour;
     final greeting = context.t(
       hour < 12

@@ -34,34 +34,37 @@ class _SearchPageState extends State<SearchPage> {
   }
 
   @override
-  Widget build(BuildContext context) => Column(
-    children: [
-      PageHeader(context.t('Search'), eyebrow: context.t('Local library')),
-      Padding(
-        padding: const EdgeInsets.fromLTRB(20, 0, 20, 8),
-        child: TextField(
-          controller: _input,
-          onChanged: (text) => setState(() => _query = _fold(text)),
-          onSubmitted: (_) => FocusScope.of(context).unfocus(),
-          textInputAction: TextInputAction.search,
-          decoration: InputDecoration(
-            hintText: context.t('Search your music'),
-            prefixIcon: const Icon(Icons.search_rounded),
-            suffixIcon: _input.text.isEmpty
-                ? null
-                : LiquidIcon(
-                    tooltip: context.t('Clear search'),
-                    onPressed: () {
-                      _input.clear();
-                      setState(() => _query = '');
-                    },
-                    icon: const Icon(Icons.close_rounded),
-                  ),
+  Widget build(BuildContext context) => ListenableBuilder(
+    listenable: widget.app,
+    builder: (context, _) => Column(
+      children: [
+        PageHeader(context.t('Search'), eyebrow: context.t('Local library')),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(20, 0, 20, 8),
+          child: TextField(
+            controller: _input,
+            onChanged: (text) => setState(() => _query = _fold(text)),
+            onSubmitted: (_) => FocusScope.of(context).unfocus(),
+            textInputAction: TextInputAction.search,
+            decoration: InputDecoration(
+              hintText: context.t('Search your music'),
+              prefixIcon: const Icon(Icons.search_rounded),
+              suffixIcon: _input.text.isEmpty
+                  ? null
+                  : LiquidIcon(
+                      tooltip: context.t('Clear search'),
+                      onPressed: () {
+                        _input.clear();
+                        setState(() => _query = '');
+                      },
+                      icon: const Icon(Icons.close_rounded),
+                    ),
+            ),
           ),
         ),
-      ),
-      Expanded(child: _results(context)),
-    ],
+        Expanded(child: _results(context)),
+      ],
+    ),
   );
 
   Widget _results(BuildContext context) {

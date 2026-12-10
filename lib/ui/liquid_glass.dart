@@ -35,8 +35,7 @@ class LensCoating extends CustomPainter {
     if (press > .01 && accent != Colors.transparent) {
       canvas.drawRRect(
         shape,
-        Paint()
-          ..color = accent.withValues(alpha: .045 * press * sheen),
+        Paint()..color = accent.withValues(alpha: .045 * press * sheen),
       );
     }
   }

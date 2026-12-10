@@ -9,24 +9,30 @@ import 'track.dart';
 class AuralisPlaybackHandler extends BaseAudioHandler
     with QueueHandler, SeekHandler {
   AuralisPlaybackHandler() {
-    _player.playbackEventStream.listen(
+    _eventSubscription = _player.playbackEventStream.listen(
       _broadcastState,
       onError: (Object error, StackTrace stack) {
         playbackState.add(
           playbackState.value.copyWith(
+            playing: false,
             processingState: AudioProcessingState.error,
             errorMessage: error.toString(),
           ),
         );
       },
     );
-    _player.currentIndexStream.listen(_setCurrentMediaItem);
-    _player.positionStream.listen((position) {
+    _indexSubscription = _player.currentIndexStream.listen(
+      _setCurrentMediaItem,
+    );
+    _positionSubscription = _player.positionStream.listen((position) {
       playbackState.add(playbackState.value.copyWith(updatePosition: position));
     });
   }
 
   final AudioPlayer _player = AudioPlayer();
+  late final StreamSubscription<PlaybackEvent> _eventSubscription;
+  late final StreamSubscription<int?> _indexSubscription;
+  late final StreamSubscription<Duration> _positionSubscription;
   List<Track> _tracks = const [];
   bool _shuffle = false;
   AudioServiceRepeatMode _repeat = AudioServiceRepeatMode.none;
@@ -48,12 +54,22 @@ class AuralisPlaybackHandler extends BaseAudioHandler
     await play();
   }
 
-  Future<void> restoreQueue(List<Track> tracks) async {
+  Future<void> restoreQueue(
+    List<Track> tracks, {
+    int initialIndex = 0,
+    Duration initialPosition = Duration.zero,
+  }) async {
     if (tracks.isEmpty) return;
     _tracks = List.unmodifiable(tracks);
     queue.add(tracks.map(_mediaItem).toList());
-    await _player.setAudioSources(tracks.map(_source).toList(), preload: false);
-    _setCurrentMediaItem(0);
+    final index = initialIndex.clamp(0, tracks.length - 1);
+    await _player.setAudioSources(
+      tracks.map(_source).toList(),
+      preload: false,
+      initialIndex: index,
+      initialPosition: initialPosition,
+    );
+    _setCurrentMediaItem(_player.currentIndex ?? index);
   }
 
   Future<void> playTrack(Track track, List<Track> library) async {
@@ -66,7 +82,12 @@ class AuralisPlaybackHandler extends BaseAudioHandler
   }
 
   @override
-  Future<void> play() => _player.play();
+  Future<void> play() async {
+    if (_player.processingState == ProcessingState.completed) {
+      await _player.seek(Duration.zero);
+    }
+    await _player.play();
+  }
 
   @override
   Future<void> pause() => _player.pause();
@@ -192,10 +213,8 @@ class AuralisPlaybackHandler extends BaseAudioHandler
   Future<void> initAudioSession() async {
     final session = await AudioSession.instance;
     await session.configure(AudioSessionConfiguration.music());
-    session.interruptionEventStream.listen((event) {
-      if (event.begin && _player.playing) pause();
-    });
-    session.becomingNoisyEventStream.listen((_) => pause());
+    // just_audio owns interruption, focus and becoming-noisy subscriptions.
+    // Keeping a second set here caused duplicate pause/resume commands.
   }
 
   void _setCurrentMediaItem(int? index) {
@@ -267,6 +286,9 @@ class AuralisPlaybackHandler extends BaseAudioHandler
   }
 
   Future<void> dispose() async {
+    await _eventSubscription.cancel();
+    await _indexSubscription.cancel();
+    await _positionSubscription.cancel();
     await _player.dispose();
     await super.stop();
   }

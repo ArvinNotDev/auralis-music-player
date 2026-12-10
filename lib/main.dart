@@ -270,44 +270,41 @@ class _AuralisShellState extends State<AuralisShell>
           child: Stack(
             fit: StackFit.expand,
             children: [
-              ListenableBuilder(
-                listenable: app,
-                builder: (context, _) {
-                  final pages = [
-                    HomePage(
-                      app: app,
-                      onOpen: _openCollection,
-                      onImport: () => openImport(context, app),
-                      onPlaylists: () => _select(_Destination.playlists),
-                      onSettings: () => openSettings(context, app),
-                    ),
-                    LibraryPage(
-                      app: app,
-                      tab: _collection,
-                      onTab: (tab) => setState(() => _collection = tab),
-                      onImport: () => openImport(context, app),
-                      onSearch: () => _select(_Destination.search),
-                    ),
-                    SearchPage(app: app),
-                    PlaylistOverview(app: app, showHeader: true),
-                  ];
-                  return Stack(
-                    fit: StackFit.expand,
-                    children: [
-                      for (final (index, page) in pages.indexed)
-                        Offstage(
-                          offstage: index != _destination.index,
-                          child: TickerMode(
-                            enabled: index == _destination.index,
-                            child: ExcludeFocus(
-                              excluding: index != _destination.index,
-                              child: page,
-                            ),
+              Stack(
+                fit: StackFit.expand,
+                children:
+                    [
+                          HomePage(
+                            app: app,
+                            onOpen: _openCollection,
+                            onImport: () => openImport(context, app),
+                            onPlaylists: () => _select(_Destination.playlists),
+                            onSettings: () => openSettings(context, app),
                           ),
-                        ),
-                    ],
-                  );
-                },
+                          LibraryPage(
+                            app: app,
+                            tab: _collection,
+                            onTab: (tab) => setState(() => _collection = tab),
+                            onImport: () => openImport(context, app),
+                            onSearch: () => _select(_Destination.search),
+                          ),
+                          SearchPage(app: app),
+                          PlaylistOverview(app: app, showHeader: true),
+                        ].indexed
+                        .map((entry) {
+                          final index = entry.$1;
+                          return Offstage(
+                            offstage: index != _destination.index,
+                            child: TickerMode(
+                              enabled: index == _destination.index,
+                              child: ExcludeFocus(
+                                excluding: index != _destination.index,
+                                child: entry.$2,
+                              ),
+                            ),
+                          );
+                        })
+                        .toList(growable: false),
               ),
               PositionedDirectional(
                 top: 0,

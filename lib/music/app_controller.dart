@@ -22,10 +22,16 @@ class AppController extends ChangeNotifier {
         initialQueueEvent = false;
         return;
       }
-      preferences.setStringList(
-        'last_queue',
-        items.map((item) => item.id).toList(),
-      );
+      if (items.isEmpty) {
+        unawaited(_clearSavedQueue());
+      } else {
+        unawaited(
+          preferences.setStringList(
+            'last_queue',
+            items.map((item) => item.id).toList(),
+          ),
+        );
+      }
     });
     _playSubscription = playback.playbackState.listen(_observePlayback);
   }
@@ -33,12 +39,17 @@ class AppController extends ChangeNotifier {
   late final StreamSubscription<List<MediaItem>> _queueSubscription;
   late final StreamSubscription<PlaybackState> _playSubscription;
   String? _lastSessionTrack;
+  String? _lastSnapshotTrack;
+  int? _lastSnapshotIndex;
+  bool? _lastSnapshotPlaying;
+  DateTime _lastSnapshotAt = DateTime.fromMillisecondsSinceEpoch(0);
   bool _disposed = false;
 
   List<String> get recentIds =>
       preferences.getStringList('recent_track_ids') ?? const [];
 
   void _observePlayback(PlaybackState state) {
+    _persistPlaybackSnapshot(state);
     if (!state.playing || state.processingState != AudioProcessingState.ready) {
       if (state.processingState == AudioProcessingState.completed ||
           state.processingState == AudioProcessingState.idle) {
@@ -53,6 +64,47 @@ class AppController extends ChangeNotifier {
     if (track.id == _lastSessionTrack) return;
     _lastSessionTrack = track.id;
     unawaited(_recordPlay(track));
+  }
+
+  void _persistPlaybackSnapshot(PlaybackState state) {
+    final index = state.queueIndex;
+    final queue = playback.currentQueue;
+    if (index == null || index < 0 || index >= queue.length) return;
+    final track = queue[index];
+    final now = DateTime.now();
+    final trackChanged = track.id != _lastSnapshotTrack;
+    final indexChanged = index != _lastSnapshotIndex;
+    final paused = !state.playing && _lastSnapshotPlaying != false;
+    final periodic =
+        state.playing &&
+        now.difference(_lastSnapshotAt) >= const Duration(seconds: 5);
+    if (!trackChanged && !indexChanged && !paused && !periodic) return;
+    _lastSnapshotTrack = track.id;
+    _lastSnapshotIndex = index;
+    _lastSnapshotPlaying = state.playing;
+    _lastSnapshotAt = now;
+    unawaited(() async {
+      try {
+        await preferences.setString('last_track_id', track.id);
+        await preferences.setInt('last_queue_index', index);
+        await preferences.setInt(
+          'last_position_ms',
+          state.updatePosition.inMilliseconds,
+        );
+      } on Object {
+        // Playback continues if saving the resume point fails.
+      }
+    }());
+  }
+
+  Future<void> _clearSavedQueue() async {
+    await preferences.remove('last_queue');
+    await preferences.remove('last_track_id');
+    await preferences.remove('last_queue_index');
+    await preferences.remove('last_position_ms');
+    _lastSnapshotTrack = null;
+    _lastSnapshotIndex = null;
+    _lastSnapshotPlaying = null;
   }
 
   Future<void> _recordPlay(Track track) async {
@@ -121,14 +173,42 @@ class AppController extends ChangeNotifier {
     playlists = await library.playlists();
     playlistTracks = await library.playlistPreviews();
     notifyListeners();
+    await restoreQueue();
   }
 
   Future<void> restoreQueue() async {
+    if (playback.currentQueue.isNotEmpty) return;
     final ids = preferences.getStringList('last_queue') ?? const <String>[];
     if (ids.isEmpty || tracks.isEmpty) return;
     final byId = {for (final track in tracks) track.id: track};
     final restored = ids.map((id) => byId[id]).whereType<Track>().toList();
-    await playback.restoreQueue(restored);
+    if (restored.isEmpty) return;
+    final savedTrackId = preferences.getString('last_track_id');
+    final selected = restored.indexWhere((track) => track.id == savedTrackId);
+    final fallback = (preferences.getInt('last_queue_index') ?? 0).clamp(
+      0,
+      restored.length - 1,
+    );
+    final index = selected < 0 ? fallback : selected;
+    final duration = restored[index].duration;
+    final savedPosition = Duration(
+      milliseconds: selected < 0
+          ? 0
+          : preferences.getInt('last_position_ms') ?? 0,
+    );
+    final position = duration <= Duration.zero
+        ? Duration.zero
+        : Duration(
+            milliseconds: savedPosition.inMilliseconds.clamp(
+              0,
+              duration.inMilliseconds,
+            ),
+          );
+    await playback.restoreQueue(
+      restored,
+      initialIndex: index,
+      initialPosition: position,
+    );
   }
 
   Future<int?> importFiles() async {
@@ -278,8 +358,12 @@ Future<AppController> initializeApp() async {
     config: const AudioServiceConfig(
       androidNotificationChannelId: 'dev.auralis.music.playback',
       androidNotificationChannelName: 'Auralis playback',
-      androidNotificationOngoing: true,
+      // Keep the foreground service and its notification visible when paused.
+      // audio_service requires ongoing=true to be paired with stop-on-pause.
+      androidNotificationOngoing: false,
       androidStopForegroundOnPause: false,
+      artDownscaleWidth: 512,
+      artDownscaleHeight: 512,
     ),
   );
   final playback = handler;
@@ -287,7 +371,6 @@ Future<AppController> initializeApp() async {
   await playback.initAudioSession();
   await controller.discovery.prepare();
   await controller.load();
-  await controller.restoreQueue();
   return controller;
 }
 

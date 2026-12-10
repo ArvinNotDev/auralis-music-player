@@ -118,73 +118,79 @@ class _LibraryPageState extends State<LibraryPage> {
   }
 
   @override
-  Widget build(BuildContext context) => Column(
-    children: [
-      Padding(
-        padding: const EdgeInsets.fromLTRB(11, 5, 11, 8),
-        child: Glass(
-          radius: 25,
-          blur: true,
-          elevation: false,
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              PageHeader(
-                context.t('Library'),
-                eyebrow: context.t('Local library'),
-                actions: [
-                  LiquidIcon(
-                    tooltip: context.t('Search'),
-                    onPressed: widget.onSearch,
-                    icon: const Icon(Icons.search_rounded),
-                  ),
-                  if (tab == CollectionTab.songs)
+  Widget build(BuildContext context) => ListenableBuilder(
+    listenable: app,
+    builder: (context, _) => Column(
+      children: [
+        Padding(
+          padding: const EdgeInsets.fromLTRB(11, 5, 11, 8),
+          child: Glass(
+            radius: 25,
+            blur: true,
+            elevation: false,
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                PageHeader(
+                  context.t('Library'),
+                  eyebrow: context.t('Local library'),
+                  actions: [
                     LiquidIcon(
-                      tooltip: context.t('Sort songs'),
-                      onPressed: _selectSort,
-                      icon: const Icon(Icons.sort_rounded),
+                      tooltip: context.t('Search'),
+                      onPressed: widget.onSearch,
+                      icon: const Icon(Icons.search_rounded),
                     ),
-                  LiquidIcon.filledTonal(
-                    tooltip: context.t('Import music'),
-                    onPressed: widget.onImport,
-                    icon: const Icon(Icons.add_rounded),
-                  ),
-                ],
-              ),
-              SingleChildScrollView(
-                scrollDirection: Axis.horizontal,
-                padding: const EdgeInsetsDirectional.fromSTEB(14, 0, 14, 11),
-                child: Row(
-                  children: [
-                    for (final item in CollectionTab.values.take(7))
-                      Padding(
-                        padding: const EdgeInsetsDirectional.only(end: 7),
-                        child: ChoiceChip(
-                          label: Text(context.t(item.label)),
-                          selected: tab == item,
-                          onSelected: (_) => widget.onTab(item),
-                          showCheckmark: false,
-                          selectedColor:
-                              context.colors.primary.withValues(alpha: .13),
-                          side: BorderSide(
-                            color: tab == item
-                                ? context.colors.primary.withValues(alpha: .38)
-                                : context.colors.outlineVariant,
-                          ),
-                          shape: const StadiumBorder(),
-                        ),
+                    if (tab == CollectionTab.songs)
+                      LiquidIcon(
+                        tooltip: context.t('Sort songs'),
+                        onPressed: _selectSort,
+                        icon: const Icon(Icons.sort_rounded),
                       ),
+                    LiquidIcon.filledTonal(
+                      tooltip: context.t('Import music'),
+                      onPressed: widget.onImport,
+                      icon: const Icon(Icons.add_rounded),
+                    ),
                   ],
                 ),
-              ),
-            ],
+                SingleChildScrollView(
+                  scrollDirection: Axis.horizontal,
+                  padding: const EdgeInsetsDirectional.fromSTEB(14, 0, 14, 11),
+                  child: Row(
+                    children: [
+                      for (final item in CollectionTab.values.take(7))
+                        Padding(
+                          padding: const EdgeInsetsDirectional.only(end: 7),
+                          child: ChoiceChip(
+                            label: Text(context.t(item.label)),
+                            selected: tab == item,
+                            onSelected: (_) => widget.onTab(item),
+                            showCheckmark: false,
+                            selectedColor: context.colors.primary.withValues(
+                              alpha: .13,
+                            ),
+                            side: BorderSide(
+                              color: tab == item
+                                  ? context.colors.primary.withValues(
+                                      alpha: .38,
+                                    )
+                                  : context.colors.outlineVariant,
+                            ),
+                            shape: const StadiumBorder(),
+                          ),
+                        ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
           ),
         ),
-      ),
-      Expanded(
-        child: KeyedSubtree(key: ValueKey(tab), child: _content()),
-      ),
-    ],
+        Expanded(
+          child: KeyedSubtree(key: ValueKey(tab), child: _content()),
+        ),
+      ],
+    ),
   );
 
   Widget _content() {

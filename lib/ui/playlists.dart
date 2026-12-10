@@ -26,122 +26,125 @@ class PlaylistOverview extends StatelessWidget {
   }
 
   @override
-  Widget build(BuildContext context) => Column(
-    children: [
-      if (showHeader)
-        PageHeader(
-          context.t('Playlists'),
-          eyebrow: context.t('Local library'),
-          actions: [
-            LiquidIcon.filledTonal(
-              tooltip: context.t('New playlist'),
-              onPressed: () => _create(context),
-              icon: const Icon(Icons.add_rounded),
-            ),
-          ],
-        ),
-      Expanded(
-        child: app.playlists.isEmpty
-            ? ListView(
-                padding: pageInsets.copyWith(bottom: 170),
-                children: [
-                  BlankState(
-                    icon: Icons.queue_music_rounded,
-                    title: context.t('No playlists yet'),
-                    detail: context.t(
-                      'Save a set for a mood, a moment, or a long drive.',
+  Widget build(BuildContext context) => ListenableBuilder(
+    listenable: app,
+    builder: (context, _) => Column(
+      children: [
+        if (showHeader)
+          PageHeader(
+            context.t('Playlists'),
+            eyebrow: context.t('Local library'),
+            actions: [
+              LiquidIcon.filledTonal(
+                tooltip: context.t('New playlist'),
+                onPressed: () => _create(context),
+                icon: const Icon(Icons.add_rounded),
+              ),
+            ],
+          ),
+        Expanded(
+          child: app.playlists.isEmpty
+              ? ListView(
+                  padding: pageInsets.copyWith(bottom: 170),
+                  children: [
+                    BlankState(
+                      icon: Icons.queue_music_rounded,
+                      title: context.t('No playlists yet'),
+                      detail: context.t(
+                        'Save a set for a mood, a moment, or a long drive.',
+                      ),
+                      action: LiquidAction.icon(
+                        onPressed: () => _create(context),
+                        icon: const Icon(Icons.add_rounded),
+                        label: Text(context.t('New playlist')),
+                      ),
                     ),
-                    action: LiquidAction.icon(
-                      onPressed: () => _create(context),
-                      icon: const Icon(Icons.add_rounded),
-                      label: Text(context.t('New playlist')),
-                    ),
+                  ],
+                )
+              : CustomScrollView(
+                  key: PageStorageKey(
+                    showHeader ? 'playlist-tab' : 'library-playlists',
                   ),
-                ],
-              )
-            : CustomScrollView(
-                key: PageStorageKey(
-                  showHeader ? 'playlist-tab' : 'library-playlists',
-                ),
-                slivers: [
-                  if (!showHeader)
-                    SliverPadding(
-                      padding: pageInsets.copyWith(bottom: 6),
-                      sliver: SliverToBoxAdapter(
-                        child: Align(
-                          alignment: AlignmentDirectional.centerStart,
-                          child: LiquidAction.icon(
-                            secondary: true,
-                            onPressed: () => _create(context),
-                            icon: const Icon(Icons.add_rounded),
-                            label: Text(context.t('New playlist')),
+                  slivers: [
+                    if (!showHeader)
+                      SliverPadding(
+                        padding: pageInsets.copyWith(bottom: 6),
+                        sliver: SliverToBoxAdapter(
+                          child: Align(
+                            alignment: AlignmentDirectional.centerStart,
+                            child: LiquidAction.icon(
+                              secondary: true,
+                              onPressed: () => _create(context),
+                              icon: const Icon(Icons.add_rounded),
+                              label: Text(context.t('New playlist')),
+                            ),
                           ),
                         ),
                       ),
-                    ),
-                  SliverPadding(
-                    padding: pageInsets.copyWith(bottom: 170),
-                    sliver: SliverGrid.builder(
-                      gridDelegate: SliverGridDelegateWithMaxCrossAxisExtent(
-                        maxCrossAxisExtent: 245,
-                        mainAxisSpacing: 13,
-                        crossAxisSpacing: 12,
-                        mainAxisExtent:
-                            ((MediaQuery.sizeOf(context).width - 52) / 2 + 66)
-                                .clamp(175.0, 272.0)
-                                .toDouble(),
-                      ),
-                      itemCount: app.playlists.length,
-                      itemBuilder: (context, index) {
-                        final playlist = app.playlists[index];
-                        final id = playlist['id']! as String;
-                        final name = playlist['name']! as String;
-                        final songs = app.playlistTracks[id] ?? const [];
-                        return Glass(
-                          radius: 23,
-                          elevation: false,
-                          blur: false,
-                          child: LiquidPress(
+                    SliverPadding(
+                      padding: pageInsets.copyWith(bottom: 170),
+                      sliver: SliverGrid.builder(
+                        gridDelegate: SliverGridDelegateWithMaxCrossAxisExtent(
+                          maxCrossAxisExtent: 245,
+                          mainAxisSpacing: 13,
+                          crossAxisSpacing: 12,
+                          mainAxisExtent:
+                              ((MediaQuery.sizeOf(context).width - 52) / 2 + 66)
+                                  .clamp(175.0, 272.0)
+                                  .toDouble(),
+                        ),
+                        itemCount: app.playlists.length,
+                        itemBuilder: (context, index) {
+                          final playlist = app.playlists[index];
+                          final id = playlist['id']! as String;
+                          final name = playlist['name']! as String;
+                          final songs = app.playlistTracks[id] ?? const [];
+                          return Glass(
                             radius: 23,
-                            onTap: () => openPlaylist(context, app, id),
-                            child: Padding(
-                              padding: const EdgeInsets.all(9),
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Expanded(
-                                    child: Center(
-                                      child: AspectRatio(
-                                        aspectRatio: 1,
-                                        child: PlaylistCover(songs),
+                            elevation: false,
+                            blur: false,
+                            child: LiquidPress(
+                              radius: 23,
+                              onTap: () => openPlaylist(context, app, id),
+                              child: Padding(
+                                padding: const EdgeInsets.all(9),
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Expanded(
+                                      child: Center(
+                                        child: AspectRatio(
+                                          aspectRatio: 1,
+                                          child: PlaylistCover(songs),
+                                        ),
                                       ),
                                     ),
-                                  ),
-                                  const SizedBox(height: 8),
-                                  Text(
-                                    name,
-                                    style: context.type.titleMedium,
-                                    maxLines: 1,
-                                    overflow: TextOverflow.ellipsis,
-                                  ),
-                                  Text(
-                                    tracksCount(context, songs.length),
-                                    style: context.muted,
-                                    maxLines: 1,
-                                    overflow: TextOverflow.ellipsis,
-                                  ),
-                                ],
+                                    const SizedBox(height: 8),
+                                    Text(
+                                      name,
+                                      style: context.type.titleMedium,
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                    ),
+                                    Text(
+                                      tracksCount(context, songs.length),
+                                      style: context.muted,
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                    ),
+                                  ],
+                                ),
                               ),
                             ),
-                          ),
-                        );
-                      },
+                          );
+                        },
+                      ),
                     ),
-                  ),
-                ],
-              ),
-      ),
-    ],
+                  ],
+                ),
+        ),
+      ],
+    ),
   );
 }
 

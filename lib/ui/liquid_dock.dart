@@ -63,7 +63,8 @@ class _LiquidDockState extends State<LiquidDock>
   Widget build(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
     final reduced = MediaQuery.disableAnimationsOf(context);
-    final height = 64.0 +
+    final height =
+        64.0 +
         (MediaQuery.textScalerOf(context).scale(11) - 11)
             .clamp(0.0, 22.0)
             .toDouble();

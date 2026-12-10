@@ -105,7 +105,8 @@ class _MiniPlayerState extends State<MiniPlayer> {
                                                 overflow: TextOverflow.ellipsis,
                                                 style: context.type.bodySmall
                                                     ?.copyWith(
-                                                      color: context.colors
+                                                      color: context
+                                                          .colors
                                                           .onSurfaceVariant,
                                                     ),
                                               ),
@@ -153,8 +154,7 @@ class _MiniPlayerState extends State<MiniPlayer> {
                               child: LinearProgressIndicator(
                                 value: value,
                                 minHeight: 2.5,
-                                semanticsLabel:
-                                    context.t('Playback progress'),
+                                semanticsLabel: context.t('Playback progress'),
                               ),
                             );
                           },

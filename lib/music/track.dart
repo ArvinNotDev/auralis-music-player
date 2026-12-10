@@ -39,6 +39,7 @@ class Track {
     if (uri != null && uri.hasScheme) return uri;
     return Uri.file(value);
   }
+
   Uri get playbackUri => playbackLocation.startsWith('content:')
       ? Uri.parse(playbackLocation)
       : Uri.file(playbackLocation);
