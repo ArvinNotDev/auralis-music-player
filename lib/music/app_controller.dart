@@ -382,11 +382,16 @@ Future<AppController> initializeApp() async {
   final library = await LibraryStore.open();
   final preferences = await SharedPreferences.getInstance();
   await migrateThemePreference(preferences);
+  final themeIndex = preferences.getInt('theme_preset') ?? 0;
+  final notificationAccent = ThemePreset.values[themeIndex].accent;
   final handler = await AudioService.init(
     builder: AuralisPlaybackHandler.new,
-    config: const AudioServiceConfig(
+    config: AudioServiceConfig(
       androidNotificationChannelId: 'dev.auralis.music.playback',
       androidNotificationChannelName: 'Auralis playback',
+      androidNotificationChannelDescription:
+          'Music playback controls and current track information',
+      notificationColor: notificationAccent,
       // Keep the foreground service and its notification visible when paused.
       // audio_service requires ongoing=true to be paired with stop-on-pause.
       androidNotificationOngoing: false,

@@ -186,11 +186,32 @@ class AuralisPlaybackHandler extends BaseAudioHandler
   Future<void> pause() => _player.pause();
 
   @override
-  // Keep the selected item and media session alive. Android can therefore
-  // retain the playback notification in its paused/ready state after Stop.
+  // A full stop clears the active media session so Android can dismiss the
+  // playback notification. Pause remains available through [pause].
   Future<void> stop() async {
-    await _player.pause();
-    await _player.seek(Duration.zero);
+    await _player.stop();
+    await _player.clearAudioSources();
+    _tracks = const [];
+    queue.add(const []);
+    mediaItem.add(null);
+  }
+
+  @override
+  Future<dynamic> customAction(String name, [Map<String, dynamic>? extras]) {
+    if (name == 'toggleShuffle') {
+      return setShuffleMode(
+        _shuffle ? AudioServiceShuffleMode.none : AudioServiceShuffleMode.all,
+      );
+    }
+    if (name == 'cycleRepeat') {
+      final next = switch (_repeat) {
+        AudioServiceRepeatMode.none => AudioServiceRepeatMode.all,
+        AudioServiceRepeatMode.all => AudioServiceRepeatMode.one,
+        _ => AudioServiceRepeatMode.none,
+      };
+      return setRepeatMode(next);
+    }
+    return super.customAction(name, extras);
   }
 
   @override
@@ -331,6 +352,16 @@ class AuralisPlaybackHandler extends BaseAudioHandler
       MediaControl.skipToPrevious,
       if (_player.playing) MediaControl.pause else MediaControl.play,
       MediaControl.skipToNext,
+      MediaControl.custom(
+        androidIcon: 'drawable/audio_service_shuffle',
+        label: _shuffle ? 'Turn shuffle off' : 'Turn shuffle on',
+        name: 'toggleShuffle',
+      ),
+      MediaControl.custom(
+        androidIcon: 'drawable/audio_service_repeat',
+        label: 'Repeat ${_repeat.name}',
+        name: 'cycleRepeat',
+      ),
       MediaControl.stop,
     ];
     playbackState.add(
