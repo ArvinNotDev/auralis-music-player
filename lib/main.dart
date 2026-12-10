@@ -18,6 +18,7 @@ import 'ui/settings.dart';
 
 void main() {
   WidgetsFlutterBinding.ensureInitialized();
+  SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);
   runApp(_Bootstrap(initialization: initializeApp()));
 }
 
@@ -146,7 +147,9 @@ class _MaterialShellState extends State<_MaterialShell>
                 : SystemUiOverlayStyle.light)
             .copyWith(
               statusBarColor: Colors.transparent,
-              systemNavigationBarColor: widget.preset.background,
+              systemNavigationBarColor: Colors.transparent,
+              systemNavigationBarContrastEnforced: false,
+              systemStatusBarContrastEnforced: false,
               systemNavigationBarDividerColor: Colors.transparent,
             );
     return MaterialApp(
@@ -169,11 +172,13 @@ class _MaterialShellState extends State<_MaterialShell>
       themeAnimationCurve: Curves.easeInOutCubic,
       builder: (context, navigator) => AnnotatedRegion<SystemUiOverlayStyle>(
         value: overlay,
-        child: AuralisLanguage(
-          persian: persian,
-          child: Directionality(
-            textDirection: persian ? TextDirection.rtl : TextDirection.ltr,
-            child: GlassQuality(enabled: widget.glass, child: navigator!),
+        child: AmbientBackground(
+          child: AuralisLanguage(
+            persian: persian,
+            child: Directionality(
+              textDirection: persian ? TextDirection.rtl : TextDirection.ltr,
+              child: GlassQuality(enabled: widget.glass, child: navigator!),
+            ),
           ),
         ),
       ),
@@ -278,40 +283,8 @@ class _AuralisShellState extends State<AuralisShell>
       child: Scaffold(
         body: Stack(
           fit: StackFit.expand,
+          clipBehavior: Clip.none,
           children: [
-            ColoredBox(color: context.colors.surfaceContainerLowest),
-            Positioned.fill(
-              child: IgnorePointer(
-                child: DecoratedBox(
-                  decoration: BoxDecoration(
-                    gradient: RadialGradient(
-                      center: const Alignment(-1.05, -1.0),
-                      radius: 1.35,
-                      colors: [
-                        context.colors.secondary.withValues(alpha: .24),
-                        Colors.transparent,
-                      ],
-                    ),
-                  ),
-                ),
-              ),
-            ),
-            Positioned.fill(
-              child: IgnorePointer(
-                child: DecoratedBox(
-                  decoration: BoxDecoration(
-                    gradient: RadialGradient(
-                      center: const Alignment(1.0, 1.05),
-                      radius: 1.45,
-                      colors: [
-                        context.colors.primary.withValues(alpha: .22),
-                        Colors.transparent,
-                      ],
-                    ),
-                  ),
-                ),
-              ),
-            ),
             SafeArea(
               child: Stack(
                 fit: StackFit.expand,

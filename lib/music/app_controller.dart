@@ -142,14 +142,16 @@ class AppController extends ChangeNotifier {
           .toList(growable: false);
 
   Future<void> setEqualizerEnabled(bool enabled) async {
-    await preferences.setBool('audio_equalizer_enabled', enabled);
     await playback.setEqualizerEnabled(enabled);
+    await preferences.setBool('audio_equalizer_enabled', enabled);
     notifyListeners();
   }
 
   Future<void> setEqualizerGains(List<double> gains) async {
-    await saveEqualizerGains(gains);
-    await playback.setEqualizerGains(gains);
+    await Future.wait([
+      playback.setEqualizerGains(gains),
+      saveEqualizerGains(gains),
+    ]);
   }
 
   Future<void> saveEqualizerGains(List<double> gains) =>

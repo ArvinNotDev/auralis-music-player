@@ -620,19 +620,13 @@ class LibraryStore {
     return Uint8List.fromList(utf8.encode(jsonEncode(document)));
   }
 
+  static const maxBackupBytes = 64 * 1024 * 1024;
+
   Future<int> importBackup(Uint8List bytes) async {
-    if (bytes.lengthInBytes > 64 * 1024 * 1024) {
+    if (bytes.lengthInBytes > maxBackupBytes) {
       throw const FormatException('The backup file is too large.');
     }
-    final decoded = jsonDecode(utf8.decode(bytes));
-    if (decoded is! Map<String, dynamic> ||
-        decoded['format'] != 'auralis-library-backup' ||
-        decoded['version'] != 1 ||
-        decoded['tracks'] is! List ||
-        decoded['playlists'] is! List) {
-      throw const FormatException('This is not a supported Auralis backup.');
-    }
-
+    final decoded = await Isolate.run(() => _decodeBackup(bytes));
     return _db.transaction<int>((txn) async {
       final localTracks = await txn.query(
         'tracks',
@@ -641,11 +635,8 @@ class LibraryStore {
       );
       final usedLocalIds = <String>{};
       final trackIds = <String, String>{};
-      for (final item in decoded['tracks']! as List) {
-        if (item is! Map) continue;
-        final backup = Map<String, Object?>.from(item);
-        final oldId = backup['id']?.toString();
-        if (oldId == null || oldId.isEmpty) continue;
+      for (final backup in decoded.tracks) {
+        final oldId = backup['id']! as String;
         final local = _findBackupMatch(backup, localTracks, usedLocalIds);
         if (local != null) {
           final localId = local['id']! as String;
@@ -667,7 +658,9 @@ class LibraryStore {
           continue;
         }
 
-        final missingId = 'backup:${base64Url.encode(utf8.encode(oldId))}';
+        final missingId = oldId.startsWith('backup:')
+            ? oldId
+            : 'backup:${base64Url.encode(utf8.encode(oldId))}';
         final row = {
           'id': missingId,
           'path': missingId,
@@ -684,60 +677,180 @@ class LibraryStore {
           'available': 0,
           'artwork_checked': 1,
         };
-        await txn.insert(
+        final previous = (await txn.query(
           'tracks',
-          row,
-          conflictAlgorithm: ConflictAlgorithm.replace,
-        );
+          columns: ['favorite', 'play_count'],
+          where: 'id = ? AND path = ?',
+          whereArgs: [missingId, missingId],
+        )).firstOrNull;
+        if (previous == null) {
+          await txn.insert('tracks', row);
+        } else {
+          final previousCount = previous['play_count']! as int;
+          final incomingCount = row['play_count']! as int;
+          await txn.update(
+            'tracks',
+            {
+              ...row,
+              'favorite': previous['favorite'] == 1 || row['favorite'] == 1
+                  ? 1
+                  : 0,
+              'play_count': previousCount > incomingCount
+                  ? previousCount
+                  : incomingCount,
+            },
+            where: 'id = ?',
+            whereArgs: [missingId],
+          );
+        }
         trackIds[oldId] = missingId;
       }
 
-      final importedPlaylists = <String>{};
-      for (final item in decoded['playlists']! as List) {
-        if (item is! Map) continue;
-        final playlist = Map<String, Object?>.from(item);
-        final id = playlist['id']?.toString();
-        final name = playlist['name']?.toString().trim();
-        if (id == null || id.isEmpty || name == null || name.isEmpty) continue;
-        importedPlaylists.add(id);
+      for (final playlist in decoded.playlists) {
+        final id = playlist['id']! as String;
         await txn.insert('playlists', {
           'id': id,
-          'name': name,
+          'name': (playlist['name']! as String).trim(),
           'created_at': playlist['created_at'] as int? ?? 0,
         }, conflictAlgorithm: ConflictAlgorithm.replace);
-        final sourceTracks = playlist['tracks'];
-        if (sourceTracks is! List) continue;
+        final sourceTracks = playlist['tracks']! as List;
         for (var index = 0; index < sourceTracks.length; index++) {
-          final oldTrackId = sourceTracks[index]?.toString();
-          final mappedId = oldTrackId == null ? null : trackIds[oldTrackId];
-          if (mappedId == null) continue;
+          final mappedId = trackIds[sourceTracks[index]]!;
           await txn.insert('playlist_tracks', {
             'playlist_id': id,
             'track_id': mappedId,
             'position': index,
-          }, conflictAlgorithm: ConflictAlgorithm.ignore);
+          });
         }
       }
 
-      final lyricRows = decoded['lyrics'];
-      if (lyricRows is List) {
-        for (final item in lyricRows) {
-          if (item is! Map) continue;
-          final lyric = Map<String, Object?>.from(item);
-          final oldTrackId = lyric['track_id']?.toString();
-          final mappedId = oldTrackId == null ? null : trackIds[oldTrackId];
-          if (mappedId == null) continue;
-          await txn.insert('lyrics', {
-            'track_id': mappedId,
-            'plain_lyrics': lyric['plain_lyrics'] as String? ?? '',
-            'synced_lyrics': lyric['synced_lyrics'] as String? ?? '',
-            'source': lyric['source'] as String? ?? 'manual',
-            'updated_at': lyric['updated_at'] as int? ?? 0,
-          }, conflictAlgorithm: ConflictAlgorithm.replace);
-        }
+      for (final lyric in decoded.lyrics) {
+        final mappedId = trackIds[lyric['track_id']]!;
+        await _mergeBackupLyrics(txn, mappedId, lyric);
       }
-      return importedPlaylists.length;
+      return decoded.playlists.length;
     });
+  }
+
+  static ({
+    List<Map<String, Object?>> tracks,
+    List<Map<String, Object?>> playlists,
+    List<Map<String, Object?>> lyrics,
+  })
+  _decodeBackup(Uint8List bytes) {
+    final value = jsonDecode(utf8.decode(bytes));
+    Never invalid() => throw const FormatException('Invalid Auralis backup.');
+    if (value is! Map<String, dynamic> ||
+        value['format'] != 'auralis-library-backup' ||
+        value['version'] is! int ||
+        value['version'] != 1)
+      invalid();
+
+    List<Map<String, Object?>> rows(Object? entries) {
+      if (entries is! List) invalid();
+      return [
+        for (final entry in entries)
+          if (entry is Map<String, Object?>) entry else invalid(),
+      ];
+    }
+
+    bool nonempty(Object? value) => value is String && value.trim().isNotEmpty;
+    bool number(Object? value) => value == null || (value is int && value >= 0);
+    final tracks = rows(value['tracks']);
+    final trackIds = <String>{};
+    final storedIds = <String>{};
+    for (final row in tracks) {
+      final id = row['id'];
+      if (id is! String || !nonempty(id) || !trackIds.add(id)) invalid();
+      final storedId = id.startsWith('backup:')
+          ? id
+          : 'backup:${base64Url.encode(utf8.encode(id))}';
+      if (!storedIds.add(storedId)) invalid();
+      for (final key in [
+        'title',
+        'artist',
+        'album',
+        'file_name',
+        'album_artist',
+        'genre',
+      ]) {
+        if (row[key] != null && row[key] is! String) invalid();
+      }
+      for (final key in ['duration_ms', 'track_number', 'play_count']) {
+        if (!number(row[key])) invalid();
+      }
+      if (row['favorite'] != null &&
+          row['favorite'] != 0 &&
+          row['favorite'] != 1)
+        invalid();
+    }
+    final playlists = rows(value['playlists']);
+    final playlistIds = <String>{};
+    for (final row in playlists) {
+      final id = row['id'];
+      final members = row['tracks'];
+      if (id is! String ||
+          !nonempty(id) ||
+          !playlistIds.add(id) ||
+          !nonempty(row['name']) ||
+          !number(row['created_at']) ||
+          members is! List)
+        invalid();
+      final unique = <String>{};
+      for (final member in members) {
+        if (member is! String ||
+            !trackIds.contains(member) ||
+            !unique.add(member))
+          invalid();
+      }
+    }
+    final lyrics = rows(value['lyrics'] ?? const []);
+    final lyricIds = <String>{};
+    for (final row in lyrics) {
+      final id = row['track_id'];
+      final source = row['source'];
+      if (id is! String ||
+          !trackIds.contains(id) ||
+          !lyricIds.add(id) ||
+          !number(row['updated_at']) ||
+          (source != null && source != 'manual' && source != 'LRCLIB'))
+        invalid();
+      for (final key in ['plain_lyrics', 'synced_lyrics']) {
+        if (row[key] != null && row[key] is! String) invalid();
+      }
+    }
+    return (tracks: tracks, playlists: playlists, lyrics: lyrics);
+  }
+
+  static Future<void> _mergeBackupLyrics(
+    Transaction txn,
+    String trackId,
+    Map<String, Object?> incoming,
+  ) async {
+    final plain = incoming['plain_lyrics'] as String? ?? '';
+    final synced = incoming['synced_lyrics'] as String? ?? '';
+    if (plain.trim().isEmpty && synced.trim().isEmpty) return;
+    final updatedAt = incoming['updated_at'] as int? ?? 0;
+    final source = incoming['source'] as String? ?? 'manual';
+    final current = (await txn.query(
+      'lyrics',
+      columns: ['source', 'updated_at'],
+      where: 'track_id = ?',
+      whereArgs: [trackId],
+    )).firstOrNull;
+    if (current != null && current['source'] != 'not_found') {
+      if (current['source'] == 'manual' && source != 'manual') return;
+      if (current['source'] == source &&
+          (current['updated_at']! as int) >= updatedAt)
+        return;
+    }
+    await txn.insert('lyrics', {
+      'track_id': trackId,
+      'plain_lyrics': plain,
+      'synced_lyrics': synced,
+      'source': source,
+      'updated_at': updatedAt,
+    }, conflictAlgorithm: ConflictAlgorithm.replace);
   }
 
   static String _backupText(
@@ -834,18 +947,7 @@ class LibraryStore {
         whereArgs: [placeholderId],
       );
       if (oldLyrics.isNotEmpty) {
-        final present = await txn.query(
-          'lyrics',
-          columns: ['track_id'],
-          where: 'track_id = ?',
-          whereArgs: [localId],
-        );
-        if (present.isEmpty) {
-          await txn.insert('lyrics', {
-            ...oldLyrics.first,
-            'track_id': localId,
-          }, conflictAlgorithm: ConflictAlgorithm.ignore);
-        }
+        await _mergeBackupLyrics(txn, localId, oldLyrics.first);
       }
       await txn.delete('tracks', where: 'id = ?', whereArgs: [placeholderId]);
       restored++;

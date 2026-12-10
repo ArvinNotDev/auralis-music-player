@@ -25,19 +25,43 @@ class _AudioEffectsPageState extends State<_AudioEffectsPage> {
   List<double> _gains = const [];
   bool _loading = false;
   bool _isEnabled = false;
-
-  bool get _hasAudioSession =>
-      widget.app.playback.player.androidAudioSessionId != null;
+  bool _toggling = false;
+  int? _session;
+  int _loadRevision = 0;
+  Timer? _preview;
+  late final StreamSubscription<int?> _sessions;
 
   @override
   void initState() {
     super.initState();
     _isEnabled = widget.app.equalizerEnabled;
-    if (_hasAudioSession) unawaited(_load());
+    final player = widget.app.playback.player;
+    _session = player.androidAudioSessionId;
+    if (_session != null) unawaited(_load());
+    _sessions = player.androidAudioSessionIdStream.distinct().listen((session) {
+      if (!mounted || _session == session) return;
+      _preview?.cancel();
+      setState(() {
+        _session = session;
+        _loadRevision++;
+        _parameters = null;
+        _error = null;
+        _loading = false;
+      });
+      if (session != null) unawaited(_load());
+    });
+  }
+
+  @override
+  void dispose() {
+    _preview?.cancel();
+    unawaited(_sessions.cancel());
+    super.dispose();
   }
 
   Future<void> _load() async {
-    if (!_hasAudioSession || _loading) return;
+    if (_session == null || _loading) return;
+    final revision = ++_loadRevision;
     setState(() {
       _loading = true;
       _error = null;
@@ -46,7 +70,11 @@ class _AudioEffectsPageState extends State<_AudioEffectsPage> {
       final parameters = await widget.app.playback.equalizerParameters.timeout(
         const Duration(seconds: 8),
       );
-      if (!mounted) return;
+      if (!mounted || revision != _loadRevision) return;
+      if (parameters.bands.isEmpty ||
+          parameters.minDecibels >= parameters.maxDecibels) {
+        throw StateError('This session has no adjustable bands.');
+      }
       final saved = widget.app.equalizerGains;
       setState(() {
         _parameters = parameters;
@@ -61,9 +89,10 @@ class _AudioEffectsPageState extends State<_AudioEffectsPage> {
         );
       });
     } on Object catch (error) {
-      if (mounted) setState(() => _error = error);
+      if (mounted && revision == _loadRevision) setState(() => _error = error);
     } finally {
-      if (mounted) setState(() => _loading = false);
+      if (mounted && revision == _loadRevision)
+        setState(() => _loading = false);
     }
   }
 
@@ -71,7 +100,7 @@ class _AudioEffectsPageState extends State<_AudioEffectsPage> {
     final parameters = _parameters;
     if (parameters == null) return;
     final shape = switch (preset) {
-      'Bass' => const [-3.0, -1.0, 1.0, 2.0, 3.0],
+      'Bass' => const [4.0, 3.0, 0.0, -1.0, -2.0],
       'Vocals' => const [-2.0, 0.0, 3.0, 2.0, -1.0],
       'Treble' => const [-2.0, -1.0, 0.0, 2.0, 4.0],
       _ => const [0.0, 0.0, 0.0, 0.0, 0.0],
@@ -87,28 +116,43 @@ class _AudioEffectsPageState extends State<_AudioEffectsPage> {
       );
     });
     setState(() => _gains = gains);
+    await _commit();
+  }
+
+  Future<void> _commit() async {
+    _preview?.cancel();
     try {
-      await Future.wait([
-        for (var index = 0; index < gains.length; index++)
-          parameters.bands[index].setGain(gains[index]),
-      ]);
-      await widget.app.saveEqualizerGains(gains);
+      await widget.app.setEqualizerGains(List<double>.unmodifiable(_gains));
     } on Object {
-      if (mounted) {
+      if (mounted)
         feedback(context, context.t('Audio effect could not be applied.'));
-      }
     }
   }
 
+  void _previewBand(int index, double value) {
+    setState(() => _gains[index] = value);
+    if (_preview?.isActive == true) return;
+    _preview = Timer(const Duration(milliseconds: 45), () async {
+      try {
+        await widget.app.playback.setEqualizerGains(
+          List<double>.unmodifiable(_gains),
+        );
+      } on Object {
+        // Surface the error once, when the user commits the adjustment.
+      }
+    });
+  }
+
   Future<void> _enabled(bool value) async {
-    setState(() => _isEnabled = value);
+    setState(() => _toggling = true);
     try {
       await widget.app.setEqualizerEnabled(value);
+      if (mounted) setState(() => _isEnabled = value);
     } on Object {
-      if (mounted) {
-        setState(() => _isEnabled = !value);
+      if (mounted)
         feedback(context, context.t('Audio effect could not be applied.'));
-      }
+    } finally {
+      if (mounted) setState(() => _toggling = false);
     }
   }
 
@@ -122,7 +166,7 @@ class _AudioEffectsPageState extends State<_AudioEffectsPage> {
     child: ListView(
       padding: pageInsets,
       children: [
-        if (!_hasAudioSession)
+        if (_session == null)
           BlankState(
             icon: Icons.graphic_eq_rounded,
             title: context.t('Play a track to open the equalizer.'),
@@ -162,7 +206,7 @@ class _AudioEffectsPageState extends State<_AudioEffectsPage> {
                 style: context.muted,
               ),
               value: _isEnabled,
-              onChanged: _enabled,
+              onChanged: _toggling ? null : _enabled,
             ),
           ),
           const SizedBox(height: 16),
@@ -243,21 +287,9 @@ class _AudioEffectsPageState extends State<_AudioEffectsPage> {
                   min: parameters.minDecibels,
                   max: parameters.maxDecibels,
                   onChanged: _isEnabled
-                      ? (value) {
-                          setState(() => _gains[index] = value);
-                          unawaited(
-                            band.setGain(value).catchError((Object _) {}),
-                          );
-                        }
+                      ? (value) => _previewBand(index, value)
                       : null,
-                  onChangeEnd: (value) {
-                    final gains = List<double>.unmodifiable(_gains);
-                    unawaited(
-                      widget.app
-                          .saveEqualizerGains(gains)
-                          .catchError((Object _) {}),
-                    );
-                  },
+                  onChangeEnd: _isEnabled ? (_) => _commit() : null,
                 ),
               ),
             ),

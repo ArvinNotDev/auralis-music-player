@@ -7,6 +7,8 @@ import 'package:audio_service/audio_service.dart';
 import '../app/auralis_theme.dart';
 import '../app/strings.dart';
 import '../music/app_controller.dart';
+import '../music/library_store.dart';
+import '../music/picked_file.dart';
 import 'audio_effects.dart';
 import 'lyrics.dart';
 import 'components.dart';
@@ -249,15 +251,6 @@ class _BackupRestorePageState extends State<_BackupRestorePage> {
 
   Future<void> _restore() async {
     if (_busy) return;
-    final confirmed = await confirm(
-      context,
-      context.t('Restore this backup?'),
-      context.t(
-        'Restored playlists replace playlists with the same ID. Music files are not copied; missing songs will reconnect when they are found in your library.',
-      ),
-      context.t('Restore'),
-    );
-    if (!mounted || !confirmed) return;
     setState(() => _busy = true);
     try {
       final selection = await FilePicker.pickFiles(
@@ -265,23 +258,43 @@ class _BackupRestorePageState extends State<_BackupRestorePage> {
         type: FileType.custom,
         allowedExtensions: const ['json'],
         allowMultiple: false,
-        withData: true,
+        withData: false,
+        withReadStream: true,
       );
-      final bytes = selection?.files.single.bytes;
-      if (bytes == null) return;
+      if (!mounted || selection == null) return;
+      final bytes = await readPickedFile(
+        selection.files.single,
+        maxBytes: LibraryStore.maxBackupBytes,
+      );
       if (!mounted) return;
+      final confirmed = await confirm(
+        context,
+        context.t('Restore this backup?'),
+        context.t(
+          'Restored playlists replace playlists with the same ID. Music files are not copied; missing songs will reconnect when they are found in your library.',
+        ),
+        context.t('Restore'),
+      );
+      if (!mounted || !confirmed) return;
       final count = await widget.app.library.importBackup(bytes);
       await widget.app.load();
       if (mounted) {
         feedback(
           context,
-          '${context.t('Backup restored')} · ${context.digits(count)}',
+          '${context.t('Backup restored')} · ${context.count(count, 'playlists')}',
         );
       }
+    } on PickedFileTooLarge {
+      if (mounted)
+        feedback(context, context.t('The backup file is too large.'));
+    } on FormatException {
+      if (mounted)
+        feedback(
+          context,
+          context.t('This file is not a valid Auralis backup.'),
+        );
     } on Exception {
-      if (mounted) {
-        feedback(context, context.t('Backup could not be restored'));
-      }
+      if (mounted) feedback(context, context.t('Backup could not be restored'));
     } finally {
       if (mounted) setState(() => _busy = false);
     }

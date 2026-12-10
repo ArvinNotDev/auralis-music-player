@@ -107,7 +107,7 @@ enum ThemePreset {
       useMaterial3: true,
       brightness: brightness,
       colorScheme: scheme,
-      scaffoldBackgroundColor: background,
+      scaffoldBackgroundColor: Colors.transparent,
       canvasColor: background,
       cardTheme: CardThemeData(
         elevation: 0,
@@ -116,7 +116,7 @@ enum ThemePreset {
         margin: EdgeInsets.zero,
       ),
       appBarTheme: AppBarTheme(
-        backgroundColor: background,
+        backgroundColor: Colors.transparent,
         foregroundColor: foreground,
         surfaceTintColor: Colors.transparent,
         titleTextStyle: const TextStyle(

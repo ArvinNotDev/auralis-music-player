@@ -1,3 +1,4 @@
+import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -20,14 +21,15 @@ void main() {
       hasLength(4),
     );
     expect(
-      themes.map((theme) => theme.scaffoldBackgroundColor).toSet(),
+      themes.map((theme) => theme.colorScheme.surfaceContainerLowest).toSet(),
       hasLength(4),
     );
     expect(themes.map((theme) => theme.brightness).toSet(), hasLength(2));
     for (var index = 0; index < themes.length; index++) {
       final preset = ThemePreset.values[index];
       final theme = themes[index];
-      expect(theme.scaffoldBackgroundColor, preset.background);
+      expect(theme.scaffoldBackgroundColor, Colors.transparent);
+      expect(theme.colorScheme.surfaceContainerLowest, preset.background);
       expect(theme.cardTheme.color, preset.surface);
       expect(theme.dialogTheme.backgroundColor, preset.surface);
       expect(theme.bottomSheetTheme.backgroundColor, preset.surface);

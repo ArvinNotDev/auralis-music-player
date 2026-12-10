@@ -36,13 +36,13 @@ class TimedLyricLine {
 List<TimedLyricLine> parseLrc(String source) {
   final lines = <TimedLyricLine>[];
   final offsetMatch = RegExp(
-    r'^\[offset:([+-]?\d+)\]\s*$',
+    r'^\s*\[offset:\s*([+-]?\d+)\s*\][ \t\r]*$',
     caseSensitive: false,
     multiLine: true,
   ).firstMatch(source);
-  final offset = offsetMatch == null ? 0 : int.parse(offsetMatch[1]!);
-  final timestamp = RegExp(r'\[(\d{1,2}):(\d{2})(?:[.:](\d{1,3}))?\]');
-  for (final raw in source.split(RegExp(r'\r?\n'))) {
+  final offset = int.tryParse(offsetMatch?[1] ?? '') ?? 0;
+  final timestamp = RegExp(r'\[(\d{1,4}):([0-5]\d)(?:[.:](\d{1,3}))?\]');
+  for (final raw in source.split(RegExp(r'\r\n?|\n'))) {
     final stamps = timestamp.allMatches(raw).toList(growable: false);
     if (stamps.isEmpty) continue;
     final text = raw.replaceAll(timestamp, '').trim();
@@ -56,7 +56,7 @@ List<TimedLyricLine> parseLrc(String source) {
       final total =
           ((int.parse(match[1]!) * 60 + int.parse(match[2]!)) * 1000 +
                   millis +
-                  offset)
+                  offset.clamp(-(1 << 31), 1 << 31))
               .clamp(0, 1 << 53)
               .toInt();
       lines.add(TimedLyricLine(Duration(milliseconds: total), text));
@@ -78,42 +78,55 @@ class LyricsLookup {
     required String album,
     required Duration duration,
   }) async {
-    final query = <String, String>{
-      'track_name': title.trim(),
-      'artist_name': artist.trim(),
-      if (album.trim().isNotEmpty && album != 'Unknown album')
-        'album_name': album.trim(),
-      if (duration > Duration.zero) 'duration': duration.inSeconds.toString(),
-    };
-    final exact = await _fetch(Uri.https('lrclib.net', '/api/get', query));
-    final direct = _fromJson(exact, trackId);
-    if (direct != null) return direct;
+    final knownArtist = artist.trim() == 'Unknown artist' ? '' : artist.trim();
+    final knownAlbum = album.trim() == 'Unknown album' ? '' : album.trim();
+    if (title.trim().isEmpty) return null;
+    if (knownArtist.isNotEmpty && duration > Duration.zero) {
+      final exact = await _fetch(
+        Uri.https('lrclib.net', '/api/get', {
+          'track_name': title.trim(),
+          'artist_name': knownArtist,
+          if (knownAlbum.isNotEmpty) 'album_name': knownAlbum,
+          'duration': duration.inSeconds.toString(),
+        }),
+      );
+      final direct = _fromJson(exact, trackId);
+      if (direct != null) return direct;
+    }
 
     final search = await _fetch(
       Uri.https('lrclib.net', '/api/search', {
-        'q': [
-          title,
-          artist,
-          album,
-        ].where((part) => part.trim().isNotEmpty).join(' '),
+        'track_name': title.trim(),
+        if (knownArtist.isNotEmpty) 'artist_name': knownArtist,
       }),
     );
     if (search is! List) return null;
-    String norm(Object? value) => (value as String? ?? '').trim().toLowerCase();
+    String norm(Object? value) =>
+        value is String ? value.trim().toLowerCase() : '';
+    num distance(Map<String, dynamic> entry) {
+      final seconds = entry['duration'];
+      return seconds is num && duration > Duration.zero
+          ? (seconds - duration.inSeconds).abs()
+          : double.infinity;
+    }
+
     final candidates = search.whereType<Map<String, dynamic>>().where((entry) {
-      return norm(entry['trackName']) == norm(title) &&
-          norm(entry['artistName']) == norm(artist);
+      if (norm(entry['trackName']) != norm(title)) return false;
+      if (knownArtist.isNotEmpty &&
+          norm(entry['artistName']) != norm(knownArtist))
+        return false;
+      if (knownArtist.isEmpty && knownAlbum.isEmpty) return false;
+      if (knownArtist.isEmpty && norm(entry['albumName']) != norm(knownAlbum))
+        return false;
+      return duration <= Duration.zero || distance(entry) <= 8;
     }).toList();
     candidates.sort((a, b) {
-      final albumA = norm(a['albumName']) == norm(album) ? 0 : 1;
-      final albumB = norm(b['albumName']) == norm(album) ? 0 : 1;
-      if (albumA != albumB) return albumA - albumB;
-      final expected = duration.inSeconds;
-      final durationA = (a['duration'] as num?)?.round() ?? 0;
-      final durationB = (b['duration'] as num?)?.round() ?? 0;
-      return (durationA - expected).abs().compareTo(
-        (durationB - expected).abs(),
-      );
+      if (knownAlbum.isNotEmpty) {
+        final albumA = norm(a['albumName']) == norm(knownAlbum) ? 0 : 1;
+        final albumB = norm(b['albumName']) == norm(knownAlbum) ? 0 : 1;
+        if (albumA != albumB) return albumA - albumB;
+      }
+      return distance(a).compareTo(distance(b));
     });
     for (final candidate in candidates) {
       final result = _fromJson(candidate, trackId);
@@ -127,23 +140,37 @@ class LyricsLookup {
         .getUrl(uri)
         .timeout(const Duration(seconds: 10));
     request.headers.set(HttpHeaders.acceptHeader, 'application/json');
-    final response = await request.close().timeout(const Duration(seconds: 12));
-    if (response.statusCode == HttpStatus.notFound) {
-      await response.drain<void>();
-      return null;
-    }
+    final response = await request.close().timeout(
+      const Duration(seconds: 12),
+      onTimeout: () {
+        request.abort();
+        throw const HttpException('Lyrics service timed out.');
+      },
+    );
     if (response.statusCode != HttpStatus.ok) {
-      await response.drain<void>();
+      await response.listen(null).cancel();
+      if (response.statusCode == HttpStatus.notFound) return null;
       throw HttpException('Lyrics service returned ${response.statusCode}.');
     }
-    final body = await utf8.decoder.bind(response).join();
-    return jsonDecode(body);
+    const limit = 2 * 1024 * 1024;
+    final bytes = <int>[];
+    await for (final chunk in response.timeout(const Duration(seconds: 10))) {
+      if (chunk.length > limit - bytes.length) {
+        throw const FormatException('Lyrics response is too large.');
+      }
+      bytes.addAll(chunk);
+    }
+    return jsonDecode(utf8.decode(bytes));
   }
 
   static LyricsRecord? _fromJson(Object? data, String trackId) {
     if (data is! Map<String, dynamic>) return null;
-    final synced = data['syncedLyrics'] as String? ?? '';
-    final plain = data['plainLyrics'] as String? ?? '';
+    final synced = data['syncedLyrics'] is String
+        ? data['syncedLyrics'] as String
+        : '';
+    final plain = data['plainLyrics'] is String
+        ? data['plainLyrics'] as String
+        : '';
     if (synced.trim().isEmpty && plain.trim().isEmpty) return null;
     return LyricsRecord(
       trackId: trackId,

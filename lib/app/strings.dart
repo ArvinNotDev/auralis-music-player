@@ -126,6 +126,17 @@ const _fa = <String, String>{
       'برای پیدا کردن یا ویرایش متن، ابتدا آهنگی پخش کنید.',
   'Lyrics': 'متن آهنگ',
   'Edit lyrics': 'ویرایش متن آهنگ',
+  'Import LRC file': 'وارد کردن فایل LRC',
+  'Add at least one valid LRC timestamp.':
+      'دست‌کم یک زمان معتبر LRC وارد کنید.',
+  'Choose a UTF-8 LRC file under 512 KB.':
+      'یک فایل LRC با رمزگذاری UTF-8 و حجم کمتر از ۵۱۲ کیلوبایت انتخاب کنید.',
+  'Lyrics could not be saved.': 'ذخیرهٔ متن آهنگ انجام نشد.',
+  'Follow playback': 'دنبال کردن پخش',
+  'Replace saved lyrics?': 'متن ذخیره‌شده جایگزین شود؟',
+  'The online result will replace your saved lyrics for this track.':
+      'نتیجهٔ آنلاین جایگزین متن ذخیره‌شدهٔ این آهنگ می‌شود.',
+  'Replace': 'جایگزینی',
   'Plain lyrics': 'متن ساده',
   'Paste or write the lyrics here': 'متن آهنگ را اینجا وارد کنید',
   'Synced LRC': 'متن همگام LRC',
@@ -150,6 +161,9 @@ const _fa = <String, String>{
   'Choose an Auralis backup': 'انتخاب پشتیبان آرالیس',
   'Backup restored': 'پشتیبان بازیابی شد',
   'Backup could not be restored': 'بازیابی پشتیبان انجام نشد',
+  'The backup file is too large.': 'حجم فایل پشتیبان بیش از حد مجاز است.',
+  'This file is not a valid Auralis backup.':
+      'این فایل پشتیبان معتبر آرالیس نیست.',
   'Take your library with you': 'کتابخانه‌ات را همراه داشته باش',
   'Backups include playlists, favorites, listening counts and saved lyrics. Your audio files stay on the device.': 'پشتیبان شامل فهرست‌ها، علاقه‌مندی‌ها، آمار شنیدن و متن آهنگ‌هاست. فایل‌های صوتی روی دستگاه می‌مانند.',
   'Export backup': 'گرفتن پشتیبان',

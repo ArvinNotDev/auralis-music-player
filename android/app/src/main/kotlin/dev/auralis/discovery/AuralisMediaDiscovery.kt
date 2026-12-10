@@ -7,6 +7,8 @@ import android.content.ContentUris
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
 import android.media.MediaMetadataRetriever
 import android.net.Uri
 import android.os.Build
@@ -184,24 +186,49 @@ class AuralisMediaDiscovery(private val activity: Activity, messenger: BinaryMes
     private fun artwork(call: MethodCall): String? {
         val uri = contentUri(call)
         val dir = File(requireNotNull(call.argument<String>("directory"))).canonicalFile
-        require(dir.path.startsWith(activity.applicationInfo.dataDir + File.separator))
+        val appDir = File(activity.applicationInfo.dataDir).canonicalPath
+        require(dir.path.startsWith(appDir + File.separator))
         if (!dir.isDirectory && !dir.mkdirs()) return null
         val modified = call.argument<Number>("modified")?.toLong() ?: 0
         val generation = call.argument<Number>("generation")?.toLong() ?: 0
         val volume = uri.pathSegments.first().replace(Regex("[^a-zA-Z0-9_-]"), "_")
         val version = call.argument<String>("version").orEmpty().hashCode().toUInt().toString(16)
-        val target = File(dir, "$volume-${uri.lastPathSegment}-$version-$modified-$generation.img")
-        if (target.isFile) return target.path
+        val target = File(dir, "$volume-${uri.lastPathSegment}-$version-$modified-$generation-cover.img")
+        if (target.isFile && target.length() > 0) return target.path
         val reader = MediaMetadataRetriever()
-        return try {
+        val embedded = try {
             reader.setDataSource(activity, uri)
-            val picture = reader.embeddedPicture ?: albumArtwork(uri) ?: return null
-            if (picture.isEmpty() || picture.size > 8 * 1024 * 1024) return null
-            val temp = File(dir, target.name + ".tmp")
-            temp.writeBytes(picture)
-            if (temp.renameTo(target)) target.path else null
-        } catch (_: Exception) { null }
-        finally { try { reader.release() } catch (_: Exception) {} }
+            reader.embeddedPicture
+        } catch (_: Exception) {
+            null
+        } finally {
+            try { reader.release() } catch (_: Exception) {}
+        }
+        val bitmap = decodeCover(embedded) ?: decodeCover(albumArtwork(uri)) ?: return null
+        var temp: File? = null
+        return try {
+            val output = File.createTempFile("cover-", ".tmp", dir)
+            temp = output
+            val format = if (bitmap.hasAlpha()) Bitmap.CompressFormat.PNG else Bitmap.CompressFormat.JPEG
+            val written = output.outputStream().use { bitmap.compress(format, 88, it) }
+            if (written && output.renameTo(target)) target.path else null
+        } finally {
+            bitmap.recycle()
+            temp?.delete()
+        }
+    }
+
+    private fun decodeCover(bytes: ByteArray?): Bitmap? {
+        if (bytes == null || bytes.isEmpty() || bytes.size > 8 * 1024 * 1024) return null
+        val options = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+        BitmapFactory.decodeByteArray(bytes, 0, bytes.size, options)
+        if (options.outWidth <= 0 || options.outHeight <= 0) return null
+        val longest = maxOf(options.outWidth, options.outHeight)
+        var sample = 1
+        while (longest / sample > 1536) sample *= 2
+        options.inJustDecodeBounds = false
+        options.inSampleSize = sample
+        return BitmapFactory.decodeByteArray(bytes, 0, bytes.size, options)
     }
 
     /** Fall back to the MediaStore album-art provider when tags contain no embedded image. */

@@ -19,6 +19,35 @@ extension AuralisStyle on BuildContext {
       type.bodyMedium?.copyWith(color: colors.onSurfaceVariant);
 }
 
+class AmbientBackground extends StatelessWidget {
+  const AmbientBackground({required this.child, super.key});
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.colors;
+    final base = colors.surfaceContainerLowest;
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        gradient: LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: [
+            Color.alphaBlend(
+              colors.secondary.withValues(
+                alpha: colors.brightness == Brightness.light ? .10 : .16,
+              ),
+              base,
+            ),
+            base,
+          ],
+        ),
+      ),
+      child: child,
+    );
+  }
+}
+
 class Artwork extends StatelessWidget {
   const Artwork({
     this.path,
@@ -245,33 +274,30 @@ class BlankState extends StatelessWidget {
   );
 }
 
-Future<T?> present<T>(
-  BuildContext context,
-  Widget page, {
-  bool player = false,
-}) => Navigator.of(context).push<T>(
-  PageRouteBuilder<T>(
-    pageBuilder: (_, _, _) => page,
-    transitionDuration: MediaQuery.disableAnimationsOf(context)
-        ? Duration.zero
-        : const Duration(milliseconds: 340),
-    reverseTransitionDuration: MediaQuery.disableAnimationsOf(context)
-        ? Duration.zero
-        : gentle,
-    transitionsBuilder: (context, animation, _, child) {
-      final eased = animation.drive(CurveTween(curve: Curves.easeOutCubic));
-      return FadeTransition(
-        opacity: eased,
-        child: SlideTransition(
-          position: eased.drive(
-            Tween(begin: Offset(0, player ? .10 : .026), end: Offset.zero),
-          ),
-          child: child,
-        ),
-      );
-    },
-  ),
-);
+Future<T?> present<T>(BuildContext context, Widget page) =>
+    Navigator.of(context).push<T>(
+      PageRouteBuilder<T>(
+        pageBuilder: (_, _, _) => AmbientBackground(child: page),
+        transitionDuration: MediaQuery.disableAnimationsOf(context)
+            ? Duration.zero
+            : const Duration(milliseconds: 340),
+        reverseTransitionDuration: MediaQuery.disableAnimationsOf(context)
+            ? Duration.zero
+            : gentle,
+        transitionsBuilder: (context, animation, _, child) {
+          final eased = animation.drive(CurveTween(curve: Curves.easeOutCubic));
+          return FadeTransition(
+            opacity: eased,
+            child: SlideTransition(
+              position: eased.drive(
+                Tween(begin: const Offset(0, .026), end: Offset.zero),
+              ),
+              child: child,
+            ),
+          );
+        },
+      ),
+    );
 
 Future<T?> sheet<T>(
   BuildContext context,

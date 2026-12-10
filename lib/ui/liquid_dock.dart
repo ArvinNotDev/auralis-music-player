@@ -1,4 +1,3 @@
-// ignore: deprecated_member_use
 import 'package:flutter/material.dart';
 import 'package:flutter/physics.dart';
 
@@ -22,69 +21,46 @@ class LiquidDock extends StatefulWidget {
 
 class _LiquidDockState extends State<LiquidDock>
     with SingleTickerProviderStateMixin {
-  late final AnimationController _position = AnimationController.unbounded(
-    vsync: this,
-    value: widget.index.toDouble(),
-  );
-  late final AnimationController _tension = AnimationController(
-    vsync: this,
-    duration: const Duration(milliseconds: 72),
-  );
-  double _direction = 1;
-  double _motionStart = 0;
-  double _motionTarget = 0;
-
+  static const _hold = .082;
+  static const _seconds = .54;
   static const _spring = SpringDescription(
     mass: 1,
-    stiffness: 245,
-    damping: 29,
+    stiffness: 320,
+    damping: 31,
   );
+  late final _motion = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 540),
+    value: 1,
+  );
+  late double _origin = widget.index.toDouble();
+  double _direction = 1;
+  SpringSimulation? _travel;
 
-  @override
-  void initState() {
-    super.initState();
-    _tension.addStatusListener((status) {
-      if (status != AnimationStatus.completed || !mounted) return;
-      _position.animateWith(
-        SpringSimulation(
-          _spring,
-          _motionStart,
-          _motionTarget,
-          _direction * 5.5,
-          tolerance: const Tolerance(distance: .002, velocity: .02),
-        ),
-      );
-      _tension.animateBack(
-        0,
-        duration: const Duration(milliseconds: 300),
-        curve: Curves.easeOutCubic,
-      );
-    });
+  double get _position {
+    if (_motion.isCompleted || _travel == null) return widget.index.toDouble();
+    final elapsed = _motion.value * _seconds - _hold;
+    return elapsed <= 0 ? _origin : _travel!.x(elapsed);
   }
 
   @override
   void didUpdateWidget(LiquidDock oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (oldWidget.index == widget.index) return;
+    _origin = _motion.isCompleted ? oldWidget.index.toDouble() : _position;
     final target = widget.index.toDouble();
-    final start = _position.value;
-    _direction = target >= start ? 1 : -1;
-    _motionStart = start;
-    _motionTarget = target;
-    _position.stop();
-    _tension.stop();
+    _direction = target >= _origin ? 1 : -1;
+    _travel = SpringSimulation(_spring, _origin, target, 0);
     if (MediaQuery.disableAnimationsOf(context)) {
-      _position.value = target;
-      _tension.value = 0;
+      _motion.value = 1;
     } else {
-      _tension.forward(from: 0);
+      _motion.forward(from: 0);
     }
   }
 
   @override
   void dispose() {
-    _position.dispose();
-    _tension.dispose();
+    _motion.dispose();
     super.dispose();
   }
 
@@ -93,143 +69,136 @@ class _LiquidDockState extends State<LiquidDock>
     final colors = Theme.of(context).colorScheme;
     final reduced = MediaQuery.disableAnimationsOf(context);
     final height =
-        64.0 +
-        (MediaQuery.textScalerOf(context).scale(11) - 11)
-            .clamp(0.0, 22.0)
-            .toDouble();
-
+        60.0 +
+        (MediaQuery.textScalerOf(context).scale(11) - 11).clamp(0.0, 24.0);
     return Glass(
-      radius: 36,
-      blur: false,
-      elevation: true,
+      radius: 34,
       child: Padding(
-        padding: const EdgeInsets.all(6),
+        padding: const EdgeInsets.all(5),
         child: SizedBox(
           height: height,
           child: LayoutBuilder(
             builder: (context, bounds) {
               final slot = bounds.maxWidth / widget.items.length;
-              return AnimatedBuilder(
-                animation: Listenable.merge([_position, _tension]),
-                builder: (context, _) {
-                  final x = reduced ? widget.index.toDouble() : _position.value;
-                  final speed = reduced ? 0.0 : _position.velocity;
-                  final travelStretch =
-                      (speed.abs() / 18).clamp(0.0, 1.0).toDouble() * .22;
-                  final stretch = _tension.value * .46 + travelStretch;
-                  final width = slot * (.86 + stretch);
-                  final center =
-                      (x + .5 - speed.clamp(-10.0, 10.0) * .006) * slot;
-                  final extension = slot * stretch;
-                  final unboundedStart = _direction > 0
-                      ? center - slot * .43
-                      : center - slot * .43 - extension;
-                  final start = unboundedStart
-                      .clamp(0.0, bounds.maxWidth - width)
-                      .toDouble();
-
-                  return Stack(
-                    children: [
-                      PositionedDirectional(
-                        start: start,
-                        width: width,
-                        top: 2.5,
-                        bottom: 2.5,
-                        child: IgnorePointer(
-                          child: DecoratedBox(
-                            decoration: BoxDecoration(
-                              gradient: LinearGradient(
-                                begin: AlignmentDirectional.centerStart,
-                                end: AlignmentDirectional.centerEnd,
-                                colors: [
-                                  colors.primary.withValues(alpha: .12),
-                                  colors.primary.withValues(alpha: .21),
-                                  colors.primary.withValues(alpha: .14),
-                                ],
-                              ),
-                              borderRadius: BorderRadius.circular(30),
-                              border: Border.all(
-                                color: colors.primary.withValues(alpha: .24),
-                                width: .8,
-                              ),
-                              boxShadow: [
-                                BoxShadow(
-                                  color: colors.primary.withValues(alpha: .08),
-                                  blurRadius: 8,
-                                  offset: const Offset(0, 2),
+              return Stack(
+                fit: StackFit.expand,
+                children: [
+                  IgnorePointer(
+                    child: AnimatedBuilder(
+                      animation: _motion,
+                      builder: (context, _) {
+                        final t = reduced ? _seconds : _motion.value * _seconds;
+                        final pull = t < _hold
+                            ? Curves.easeOut.transform(t / _hold)
+                            : 1 -
+                                  Curves.easeOutCubic.transform(
+                                    ((t - _hold) / .30).clamp(0.0, 1.0),
+                                  );
+                        final extension = slot * .40 * pull;
+                        final width = slot * .91 + extension;
+                        final trailingShift = _direction < 0 ? extension : 0.0;
+                        final x = reduced ? widget.index.toDouble() : _position;
+                        final left = ((x + .045) * slot - trailingShift).clamp(
+                          0.0,
+                          bounds.maxWidth - width,
+                        );
+                        final head = Radius.circular(height / 2);
+                        final tail = Radius.circular(height / 2 - pull * 10);
+                        return Stack(
+                          children: [
+                            PositionedDirectional(
+                              start: left,
+                              width: width,
+                              top: 2,
+                              bottom: 2,
+                              child: DecoratedBox(
+                                decoration: BoxDecoration(
+                                  gradient: LinearGradient(
+                                    begin: Alignment.topCenter,
+                                    end: Alignment.bottomCenter,
+                                    colors: [
+                                      colors.primary.withValues(alpha: .23),
+                                      colors.primary.withValues(alpha: .11),
+                                    ],
+                                  ),
+                                  borderRadius: _direction > 0
+                                      ? BorderRadiusDirectional.horizontal(
+                                          start: tail,
+                                          end: head,
+                                        )
+                                      : BorderRadiusDirectional.horizontal(
+                                          start: head,
+                                          end: tail,
+                                        ),
                                 ),
-                              ],
+                              ),
                             ),
-                          ),
-                        ),
-                      ),
-                      Row(
-                        children: [
-                          for (final (index, item) in widget.items.indexed)
-                            Expanded(
-                              child: Semantics(
-                                selected: widget.index == index,
-                                button: true,
-                                label: item.label,
-                                child: GestureDetector(
-                                  behavior: HitTestBehavior.opaque,
-                                  onTap: () => widget.onSelect(index),
-                                  child: ExcludeSemantics(
-                                    child: Builder(
-                                      builder: (context) {
-                                        final weight = (1 - (index - x).abs())
-                                            .clamp(0.0, 1.0)
-                                            .toDouble();
-                                        final color = Color.lerp(
-                                          colors.onSurfaceVariant,
-                                          colors.primary,
-                                          weight,
-                                        )!;
-                                        return Center(
-                                          child: Column(
-                                            mainAxisSize: MainAxisSize.min,
-                                            mainAxisAlignment:
-                                                MainAxisAlignment.center,
-                                            children: [
-                                              Transform.scale(
-                                                scale: 1 + weight * .19,
-                                                child: Icon(
-                                                  weight > .52
-                                                      ? item.activeIcon
-                                                      : item.icon,
-                                                  color: color,
-                                                  size: 23,
-                                                ),
-                                              ),
-                                              const SizedBox(height: 3),
-                                              Text(
-                                                item.label,
-                                                maxLines: 1,
-                                                overflow: TextOverflow.ellipsis,
-                                                textAlign: TextAlign.center,
-                                                style: TextStyle(
-                                                  color: color,
-                                                  fontSize: 11,
-                                                  height: 1.1,
-                                                  fontWeight: weight > .52
-                                                      ? FontWeight.w700
-                                                      : FontWeight.w500,
-                                                ),
-                                              ),
-                                            ],
+                          ],
+                        );
+                      },
+                    ),
+                  ),
+                  Row(
+                    children: [
+                      for (final (index, item) in widget.items.indexed)
+                        Expanded(
+                          child: Semantics(
+                            selected: index == widget.index,
+                            button: true,
+                            label: item.label,
+                            child: Material(
+                              type: MaterialType.transparency,
+                              child: InkWell(
+                                borderRadius: BorderRadius.circular(28),
+                                splashFactory: NoSplash.splashFactory,
+                                overlayColor: const WidgetStatePropertyAll(
+                                  Colors.transparent,
+                                ),
+                                focusColor: colors.primary.withValues(
+                                  alpha: .14,
+                                ),
+                                onTap: () => widget.onSelect(index),
+                                child: ExcludeSemantics(
+                                  child: Center(
+                                    child: Column(
+                                      mainAxisSize: MainAxisSize.min,
+                                      children: [
+                                        Icon(
+                                          index == widget.index
+                                              ? item.activeIcon
+                                              : item.icon,
+                                          color: index == widget.index
+                                              ? colors.primary
+                                              : colors.onSurfaceVariant,
+                                          size: 23,
+                                        ),
+                                        const SizedBox(height: 3),
+                                        Text(
+                                          item.label,
+                                          maxLines: 1,
+                                          overflow: TextOverflow.ellipsis,
+                                          style: TextStyle(
+                                            color: index == widget.index
+                                                ? colors.primary
+                                                : colors.onSurfaceVariant,
+                                            fontSize: 11,
+                                            height: 1.1,
+                                            fontWeight: index == widget.index
+                                                ? FontWeight.w700
+                                                : FontWeight.w500,
                                           ),
-                                        );
-                                      },
+                                        ),
+                                      ],
                                     ),
                                   ),
                                 ),
                               ),
                             ),
-                        ],
-                      ),
+                          ),
+                        ),
                     ],
-                  );
-                },
+                  ),
+                ],
               );
             },
           ),
