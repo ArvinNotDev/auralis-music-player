@@ -204,6 +204,8 @@ const _fa = <String, String>{
       'برای شروع، آهنگی از کتابخانه انتخاب کنید.',
   'Playback progress': 'موقعیت پخش',
   'Playback speed': 'سرعت پخش',
+  'Tap to see the lyrics': 'برای دیدن متن آهنگ بزنید',
+  'Track options': 'گزینه‌های آهنگ',
   'Unable to play this track. Check that the audio file is still accessible.':
       'پخش ممکن نیست. بررسی کنید فایل صوتی همچنان در دسترس باشد.',
   'Add to favorites': 'افزودن به علاقه‌مندی‌ها',

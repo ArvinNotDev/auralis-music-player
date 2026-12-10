@@ -419,7 +419,9 @@ class _PlayerState extends State<_Player> {
                                         ),
                                       ),
                                     ),
-                                    const SizedBox(height: 17),
+                                    const SizedBox(height: 10),
+                                    _LyricsHint(app: app, item: item),
+                                    const SizedBox(height: 8),
                                     _TrackInfo(app: app, item: item),
                                     _PlaybackWarning(app: app),
                                     _Timeline(
@@ -486,67 +488,6 @@ class _PlayerState extends State<_Player> {
                                       ),
                                     ),
                                     const SizedBox(height: 7),
-                                    Wrap(
-                                      alignment: WrapAlignment.center,
-                                      spacing: 12,
-                                      children: [
-                                        LiquidAction.icon(
-                                          onPressed: () =>
-                                              openQueue(context, app),
-                                          icon: const Icon(
-                                            Icons.queue_music_rounded,
-                                          ),
-                                          label: Text(context.t('Queue')),
-                                          secondary: true,
-                                        ),
-                                        LiquidAction.icon(
-                                          onPressed: () =>
-                                              openLyrics(context, app, item),
-                                          icon: const Icon(
-                                            Icons.lyrics_rounded,
-                                          ),
-                                          label: Text(context.t('Lyrics')),
-                                          secondary: true,
-                                        ),
-                                        StreamBuilder<double>(
-                                          stream:
-                                              app.playback.player.speedStream,
-                                          initialData:
-                                              app.playback.player.speed,
-                                          builder: (context, speed) =>
-                                              LiquidAction.icon(
-                                                onPressed: () =>
-                                                    openSpeed(context, app),
-                                                icon: const Icon(
-                                                  Icons.speed_rounded,
-                                                ),
-                                                label: Row(
-                                                  mainAxisSize:
-                                                      MainAxisSize.min,
-                                                  children: [
-                                                    Text(
-                                                      context.t(
-                                                        'Playback speed',
-                                                      ),
-                                                    ),
-                                                    const SizedBox(width: 4),
-                                                    Directionality(
-                                                      textDirection:
-                                                          TextDirection.ltr,
-                                                      child: Text(
-                                                        speedLabel(
-                                                          context,
-                                                          speed.data ?? 1,
-                                                        ),
-                                                      ),
-                                                    ),
-                                                  ],
-                                                ),
-                                                secondary: true,
-                                              ),
-                                        ),
-                                      ],
-                                    ),
                                   ],
                                 ),
                               ),
@@ -585,56 +526,54 @@ class _PlayerState extends State<_Player> {
             ),
           ),
           const SizedBox(height: 4),
-          Row(
-            children: [
-              LiquidIcon.filledTonal(
-                tooltip: context.t('Collapse player'),
-                onPressed: () => Navigator.pop(context),
-                icon: const Icon(Icons.keyboard_arrow_down_rounded),
-              ),
-              Expanded(
-                child: Column(
+          SizedBox(
+            height: 48,
+            child: Stack(
+              alignment: Alignment.center,
+              children: [
+                Column(
+                  mainAxisSize: MainAxisSize.min,
                   children: [
-                    Text(
-                      context.t('Now playing'),
-                      style: context.type.labelLarge?.copyWith(
-                        color: context.colors.primary,
-                        fontWeight: FontWeight.w800,
+                    ConstrainedBox(
+                      constraints: const BoxConstraints(maxWidth: 210),
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Text(
+                            context.t('Now playing'),
+                            style: context.type.labelLarge?.copyWith(
+                              color: context.colors.primary,
+                              fontWeight: FontWeight.w800,
+                            ),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                          const SizedBox(height: 2),
+                          Text(
+                            context.t('Local library'),
+                            style: context.muted,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                        ],
                       ),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                    ),
-                    const SizedBox(height: 2),
-                    Text(
-                      context.t('Local library'),
-                      style: context.muted,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
                     ),
                   ],
                 ),
-              ),
-              IconButton(
-                tooltip: context.t('Queue'),
-                onPressed: () => openQueue(context, app),
-                icon: const Icon(Icons.queue_music_rounded),
-              ),
-              if (item != null)
-                IconButton(
-                  tooltip: context.t('More options'),
-                  onPressed: () {
-                    final track =
-                        app.tracks
-                            .where((track) => track.id == item.id)
-                            .firstOrNull ??
-                        app.playback.currentQueue
-                            .where((track) => track.id == item.id)
-                            .firstOrNull;
-                    if (track != null) trackMenu(context, app, track);
-                  },
-                  icon: const Icon(Icons.more_horiz_rounded),
+                Align(
+                  alignment: AlignmentDirectional.centerStart,
+                  child: LiquidIcon.filledTonal(
+                    tooltip: context.t('Collapse player'),
+                    onPressed: () => Navigator.pop(context),
+                    icon: const Icon(Icons.keyboard_arrow_down_rounded),
+                  ),
                 ),
-            ],
+                Align(
+                  alignment: AlignmentDirectional.centerEnd,
+                  child: _PlayerOptionsMenu(app: app, item: item),
+                ),
+              ],
+            ),
           ),
         ],
       ),
@@ -742,14 +681,111 @@ class _TrackInfo extends StatelessWidget {
           );
         },
       ),
-      LiquidIcon.filledTonal(
-        tooltip: context.t('Audio effects'),
-        size: 42,
-        iconSize: 20,
-        onPressed: () => openAudioEffects(context, app),
-        icon: const Icon(Icons.equalizer_rounded),
-      ),
     ],
+  );
+}
+
+class _LyricsHint extends StatelessWidget {
+  const _LyricsHint({required this.app, required this.item});
+  final AppController app;
+  final MediaItem item;
+
+  @override
+  Widget build(BuildContext context) => Semantics(
+    button: true,
+    label: context.t('Tap to see the lyrics'),
+    child: InkWell(
+      borderRadius: BorderRadius.circular(18),
+      onTap: () => openLyrics(context, app, item),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 3),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(
+              Icons.keyboard_arrow_up_rounded,
+              size: 20,
+              color: context.colors.primary,
+            ),
+            Text(
+              context.t('Tap to see the lyrics'),
+              style: context.type.labelSmall?.copyWith(
+                color: context.colors.onSurfaceVariant,
+              ),
+            ),
+          ],
+        ),
+      ),
+    ),
+  );
+}
+
+class _PlayerOptionsMenu extends StatelessWidget {
+  const _PlayerOptionsMenu({required this.app, required this.item});
+  final AppController app;
+  final MediaItem? item;
+
+  @override
+  Widget build(BuildContext context) => PopupMenuButton<String>(
+    tooltip: context.t('More options'),
+    icon: const Icon(Icons.more_vert_rounded),
+    onSelected: (value) {
+      switch (value) {
+        case 'queue':
+          openQueue(context, app);
+        case 'effects':
+          openAudioEffects(context, app);
+        case 'speed':
+          openSpeed(context, app);
+        case 'track':
+          final currentItem = item;
+          if (currentItem == null) return;
+          final track =
+              app.tracks
+                  .where((track) => track.id == currentItem.id)
+                  .firstOrNull ??
+              app.playback.currentQueue
+                  .where((track) => track.id == currentItem.id)
+                  .firstOrNull;
+          if (track != null) trackMenu(context, app, track);
+      }
+    },
+    itemBuilder: (context) => [
+      PopupMenuItem(
+        value: 'queue',
+        child: _MenuOption(icon: Icons.queue_music_rounded, label: 'Queue'),
+      ),
+      PopupMenuItem(
+        value: 'effects',
+        child: _MenuOption(
+          icon: Icons.equalizer_rounded,
+          label: 'Audio effects',
+        ),
+      ),
+      PopupMenuItem(
+        value: 'speed',
+        child: _MenuOption(icon: Icons.speed_rounded, label: 'Playback speed'),
+      ),
+      if (item != null)
+        PopupMenuItem(
+          value: 'track',
+          child: _MenuOption(
+            icon: Icons.more_horiz_rounded,
+            label: 'Track options',
+          ),
+        ),
+    ],
+  );
+}
+
+class _MenuOption extends StatelessWidget {
+  const _MenuOption({required this.icon, required this.label});
+  final IconData icon;
+  final String label;
+
+  @override
+  Widget build(BuildContext context) => Row(
+    children: [Icon(icon), const SizedBox(width: 12), Text(context.t(label))],
   );
 }
 
@@ -993,13 +1029,13 @@ class _TimelineState extends State<_Timeline> {
                       enabledThumbRadius: widget.compact ? 4 : 6,
                     ),
                     overlayShape: RoundSliderOverlayShape(
-                      overlayRadius: widget.compact ? 12 : 20,
+                      overlayRadius: widget.compact ? 12 : 22,
                     ),
                   ),
                   child: Slider(
                     padding: EdgeInsets.symmetric(
                       horizontal: widget.compact ? 12 : 0,
-                      vertical: widget.compact ? 13 : 16,
+                      vertical: widget.compact ? 13 : 20,
                     ),
                     value: value,
                     max: max,
