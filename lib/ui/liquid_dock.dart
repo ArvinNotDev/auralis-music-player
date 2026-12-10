@@ -1,5 +1,6 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
-import 'package:flutter/physics.dart';
 
 import 'liquid_glass.dart';
 
@@ -21,26 +22,23 @@ class LiquidDock extends StatefulWidget {
 
 class _LiquidDockState extends State<LiquidDock>
     with SingleTickerProviderStateMixin {
-  static const _hold = .082;
-  static const _seconds = .54;
-  static const _spring = SpringDescription(
-    mass: 1,
-    stiffness: 320,
-    damping: 31,
-  );
   late final _motion = AnimationController(
     vsync: this,
-    duration: const Duration(milliseconds: 540),
+    duration: const Duration(milliseconds: 430),
     value: 1,
   );
   late double _origin = widget.index.toDouble();
   double _direction = 1;
-  SpringSimulation? _travel;
 
   double get _position {
-    if (_motion.isCompleted || _travel == null) return widget.index.toDouble();
-    final elapsed = _motion.value * _seconds - _hold;
-    return elapsed <= 0 ? _origin : _travel!.x(elapsed);
+    if (_motion.isCompleted) return widget.index.toDouble();
+    final progress = _motion.value;
+    final travel = Curves.easeOutCubic.transform(
+      (progress / .76).clamp(0.0, 1.0),
+    );
+    final settle = ((progress - .70) / .30).clamp(0.0, 1.0);
+    final sway = math.sin(settle * math.pi * 2) * .11 * (1 - settle);
+    return _origin + (widget.index - _origin) * travel + sway * _direction;
   }
 
   @override
@@ -50,7 +48,6 @@ class _LiquidDockState extends State<LiquidDock>
     _origin = _motion.isCompleted ? oldWidget.index.toDouble() : _position;
     final target = widget.index.toDouble();
     _direction = target >= _origin ? 1 : -1;
-    _travel = SpringSimulation(_spring, _origin, target, 0);
     if (MediaQuery.disableAnimationsOf(context)) {
       _motion.value = 1;
     } else {
@@ -87,12 +84,12 @@ class _LiquidDockState extends State<LiquidDock>
                     child: AnimatedBuilder(
                       animation: _motion,
                       builder: (context, _) {
-                        final t = reduced ? _seconds : _motion.value * _seconds;
-                        final pull = t < _hold
-                            ? Curves.easeOut.transform(t / _hold)
+                        final t = reduced ? 1.0 : _motion.value;
+                        final pull = t < .17
+                            ? Curves.easeOut.transform(t / .17)
                             : 1 -
                                   Curves.easeOutCubic.transform(
-                                    ((t - _hold) / .30).clamp(0.0, 1.0),
+                                    ((t - .17) / .83).clamp(0.0, 1.0),
                                   );
                         final extension = slot * .40 * pull;
                         final width = slot * .91 + extension;

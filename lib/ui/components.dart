@@ -172,15 +172,22 @@ class PageHeader extends StatelessWidget {
     this.title, {
     this.eyebrow,
     this.actions = const [],
+    this.includeTopInset = true,
     super.key,
   });
   final String title;
   final String? eyebrow;
   final List<Widget> actions;
+  final bool includeTopInset;
 
   @override
   Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsetsDirectional.fromSTEB(20, 14, 12, 13),
+    padding: EdgeInsetsDirectional.fromSTEB(
+      20,
+      (includeTopInset ? MediaQuery.paddingOf(context).top : 0) + 14,
+      12,
+      13,
+    ),
     child: Row(
       children: [
         Expanded(

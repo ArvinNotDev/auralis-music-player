@@ -61,8 +61,23 @@ class LibraryPage extends StatefulWidget {
 
 class _LibraryPageState extends State<LibraryPage> {
   _Sort _sort = _Sort.date;
+  final GlobalKey _headerKey = GlobalKey();
+  double _headerHeight = 154;
   AppController get app => widget.app;
   CollectionTab get tab => widget.tab;
+  double get _headerTop => MediaQuery.paddingOf(context).top + 5;
+  double get _contentTop => _headerTop + _headerHeight + 8;
+
+  void _measureHeader() {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      final renderObject = _headerKey.currentContext?.findRenderObject();
+      if (renderObject is! RenderBox || !renderObject.hasSize) return;
+      if ((renderObject.size.height - _headerHeight).abs() > 1) {
+        setState(() => _headerHeight = renderObject.size.height);
+      }
+    });
+  }
 
   Future<void> _selectSort() async {
     final choice = await options(context, context.t('Sort songs'), [
@@ -120,68 +135,90 @@ class _LibraryPageState extends State<LibraryPage> {
   @override
   Widget build(BuildContext context) => ListenableBuilder(
     listenable: app,
-    builder: (context, _) => Column(
+    builder: (context, _) => Stack(
+      fit: StackFit.expand,
       children: [
-        Padding(
-          padding: const EdgeInsets.fromLTRB(11, 5, 11, 8),
-          child: Glass(
-            radius: 25,
-            blur: true,
-            elevation: false,
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                PageHeader(
-                  context.t('Library'),
-                  eyebrow: context.t('Local library'),
-                  actions: [
-                    LiquidIcon(
-                      tooltip: context.t('Search'),
-                      onPressed: widget.onSearch,
-                      icon: const Icon(Icons.search_rounded),
-                    ),
-                    LiquidIcon.filledTonal(
-                      tooltip: context.t('Import music'),
-                      onPressed: widget.onImport,
-                      icon: const Icon(Icons.add_rounded),
-                    ),
-                  ],
-                ),
-                SingleChildScrollView(
-                  scrollDirection: Axis.horizontal,
-                  padding: const EdgeInsetsDirectional.fromSTEB(14, 0, 14, 11),
-                  child: Row(
+        Positioned.fill(
+          child: KeyedSubtree(key: ValueKey(tab), child: _content()),
+        ),
+        PositionedDirectional(
+          top: _headerTop,
+          start: 0,
+          end: 0,
+          child: NotificationListener<SizeChangedLayoutNotification>(
+            onNotification: (_) {
+              _measureHeader();
+              return false;
+            },
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(11, 5, 11, 8),
+              child: SizeChangedLayoutNotifier(
+                child: Glass(
+                  key: _headerKey,
+                  radius: 25,
+                  blur: true,
+                  elevation: false,
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
                     children: [
-                      for (final item in CollectionTab.values.take(7))
-                        Padding(
-                          padding: const EdgeInsetsDirectional.only(end: 7),
-                          child: ChoiceChip(
-                            label: Text(context.t(item.label)),
-                            selected: tab == item,
-                            onSelected: (_) => widget.onTab(item),
-                            showCheckmark: false,
-                            selectedColor: context.colors.primary.withValues(
-                              alpha: .13,
-                            ),
-                            side: BorderSide(
-                              color: tab == item
-                                  ? context.colors.primary.withValues(
-                                      alpha: .38,
-                                    )
-                                  : context.colors.outlineVariant,
-                            ),
-                            shape: const StadiumBorder(),
+                      PageHeader(
+                        context.t('Library'),
+                        eyebrow: context.t('Local library'),
+                        includeTopInset: false,
+                        actions: [
+                          LiquidIcon(
+                            tooltip: context.t('Search'),
+                            onPressed: widget.onSearch,
+                            icon: const Icon(Icons.search_rounded),
                           ),
+                          LiquidIcon.filledTonal(
+                            tooltip: context.t('Import music'),
+                            onPressed: widget.onImport,
+                            icon: const Icon(Icons.add_rounded),
+                          ),
+                        ],
+                      ),
+                      SingleChildScrollView(
+                        scrollDirection: Axis.horizontal,
+                        padding: const EdgeInsetsDirectional.fromSTEB(
+                          14,
+                          0,
+                          14,
+                          11,
                         ),
+                        child: Row(
+                          children: [
+                            for (final item in CollectionTab.values.take(7))
+                              Padding(
+                                padding: const EdgeInsetsDirectional.only(
+                                  end: 7,
+                                ),
+                                child: ChoiceChip(
+                                  label: Text(context.t(item.label)),
+                                  selected: tab == item,
+                                  onSelected: (_) => widget.onTab(item),
+                                  showCheckmark: false,
+                                  selectedColor: context.colors.primary
+                                      .withValues(alpha: .13),
+                                  side: BorderSide(
+                                    color: tab == item
+                                        ? context.colors.primary.withValues(
+                                            alpha: .38,
+                                          )
+                                        : context.colors.outlineVariant,
+                                  ),
+                                  shape: const StadiumBorder(),
+                                ),
+                              ),
+                          ],
+                        ),
+                      ),
                     ],
                   ),
                 ),
-              ],
+              ),
             ),
           ),
-        ),
-        Expanded(
-          child: KeyedSubtree(key: ValueKey(tab), child: _content()),
         ),
       ],
     ),
@@ -190,7 +227,7 @@ class _LibraryPageState extends State<LibraryPage> {
   Widget _content() {
     switch (tab) {
       case CollectionTab.playlists:
-        return PlaylistOverview(app: app);
+        return PlaylistOverview(app: app, topPadding: _contentTop);
       case CollectionTab.albumArtists:
       case CollectionTab.genres:
       case CollectionTab.albums:
@@ -210,7 +247,7 @@ class _LibraryPageState extends State<LibraryPage> {
           key: PageStorageKey(tab),
           slivers: [
             SliverPadding(
-              padding: pageInsets.copyWith(bottom: 170),
+              padding: pageInsets.copyWith(top: _contentTop, bottom: 170),
               sliver: groupSliver(context, app, tab, groups),
             ),
           ],
@@ -236,7 +273,7 @@ class _LibraryPageState extends State<LibraryPage> {
           key: PageStorageKey(tab),
           slivers: [
             SliverPadding(
-              padding: pageInsets.copyWith(bottom: 6),
+              padding: pageInsets.copyWith(top: _contentTop, bottom: 6),
               sliver: SliverToBoxAdapter(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -278,7 +315,7 @@ class _LibraryPageState extends State<LibraryPage> {
   }
 
   Widget _empty(String title, String detail, {bool import = false}) => ListView(
-    padding: pageInsets.copyWith(bottom: 170),
+    padding: pageInsets.copyWith(top: _contentTop, bottom: 170),
     children: [
       BlankState(
         icon: tab.icon,

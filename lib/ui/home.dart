@@ -31,13 +31,13 @@ class HomePage extends StatelessWidget {
 
   Widget _build(BuildContext context) {
     final hour = DateTime.now().hour;
-    final greeting = context.t(
-      hour < 12
-          ? 'Good morning'
-          : hour < 18
-          ? 'Good afternoon'
-          : 'Good evening',
-    );
+    final greeting = context.t(switch (hour) {
+      < 5 => 'Late-night listening?',
+      < 12 => 'Good morning',
+      < 17 => 'Good afternoon',
+      < 22 => 'Good evening',
+      _ => 'Night owl mode?',
+    });
     final byId = {for (final track in app.tracks) track.id: track};
     final recent = app.recentIds
         .map((id) => byId[id])

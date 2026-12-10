@@ -11,10 +11,12 @@ class PlaylistOverview extends StatelessWidget {
   const PlaylistOverview({
     required this.app,
     this.showHeader = false,
+    this.topPadding = 0,
     super.key,
   });
   final AppController app;
   final bool showHeader;
+  final double topPadding;
 
   Future<void> _create(BuildContext context) async {
     final name = await playlistName(context);
@@ -45,7 +47,10 @@ class PlaylistOverview extends StatelessWidget {
         Expanded(
           child: app.playlists.isEmpty
               ? ListView(
-                  padding: pageInsets.copyWith(bottom: 170),
+                  padding: pageInsets.copyWith(
+                    top: topPadding > 0 ? topPadding : pageInsets.top,
+                    bottom: 170,
+                  ),
                   children: [
                     BlankState(
                       icon: Icons.queue_music_rounded,
@@ -68,7 +73,10 @@ class PlaylistOverview extends StatelessWidget {
                   slivers: [
                     if (!showHeader)
                       SliverPadding(
-                        padding: pageInsets.copyWith(bottom: 6),
+                        padding: pageInsets.copyWith(
+                          top: topPadding > 0 ? topPadding : pageInsets.top,
+                          bottom: 6,
+                        ),
                         sliver: SliverToBoxAdapter(
                           child: Align(
                             alignment: AlignmentDirectional.centerStart,

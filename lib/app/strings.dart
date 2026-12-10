@@ -86,6 +86,8 @@ const _fa = <String, String>{
   'Good morning': 'صبح بخیر',
   'Good afternoon': 'روز بخیر',
   'Good evening': 'عصر بخیر',
+  'Late-night listening?': 'نیمه‌شب وقت موسیقیه؟',
+  'Night owl mode?': 'شب‌زنده‌داری با موسیقی؟',
   'Your music, on your terms.': 'موسیقی شما، به انتخاب شما.',
   'Recently played': 'پخش‌های اخیر',
   'Recently added': 'تازه‌افزوده‌ها',
