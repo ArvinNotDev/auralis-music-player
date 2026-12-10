@@ -90,7 +90,7 @@ class Glass extends StatelessWidget {
             colors.surface,
           )
         : colors.surface;
-    final opacity = useBlur ? (light ? .78 : .74) : 1.0;
+    final opacity = useBlur ? (light ? .84 : .80) : 1.0;
     final surface = DecoratedBox(
       decoration: BoxDecoration(
         color: tint.withValues(alpha: opacity),
@@ -120,7 +120,7 @@ class Glass extends StatelessWidget {
           borderRadius: shape,
           child: useBlur
               ? BackdropFilter(
-                  filter: ui.ImageFilter.blur(sigmaX: 8, sigmaY: 8),
+                  filter: ui.ImageFilter.blur(sigmaX: 5, sigmaY: 5),
                   child: surface,
                 )
               : surface,

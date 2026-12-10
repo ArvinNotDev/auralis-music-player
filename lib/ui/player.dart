@@ -469,11 +469,11 @@ class _Atmosphere extends StatelessWidget {
             ClipRect(
               child: ImageFiltered(
                 imageFilter: ImageFilter.blur(
-                  sigmaX: 16,
-                  sigmaY: 16,
+                  sigmaX: 9,
+                  sigmaY: 9,
                   tileMode: TileMode.clamp,
                 ),
-                child: Artwork(path: path, decodeSize: 100, radius: 0),
+                child: Artwork(path: path, decodeSize: 160, radius: 0),
               ),
             ),
           DecoratedBox(

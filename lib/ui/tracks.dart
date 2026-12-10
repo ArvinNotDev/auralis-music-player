@@ -312,33 +312,72 @@ class _PlaylistNameDialogState extends State<_PlaylistNameDialog> {
 Widget playButtons(
   BuildContext context,
   AppController app,
-  List<Track> tracks,
-) => Wrap(
-  alignment: WrapAlignment.center,
-  spacing: 10,
-  runSpacing: 4,
-  children: [
-    LiquidAction.icon(
-      onPressed: tracks.isEmpty
-          ? null
-          : () => attempt(context, () async {
-              await app.playback.setShuffleMode(AudioServiceShuffleMode.none);
-              await app.playAll(tracks);
-            }, error: playbackError),
-      icon: const Icon(Icons.play_arrow_rounded),
-      label: Text(context.t('Play all'), textAlign: TextAlign.center),
-    ),
-    LiquidAction.icon(
-      secondary: true,
-      onPressed: tracks.isEmpty
-          ? null
-          : () => attempt(context, () async {
-              final shuffled = [...tracks]..shuffle();
-              await app.playback.setShuffleMode(AudioServiceShuffleMode.all);
-              await app.playAll(shuffled);
-            }, error: playbackError),
-      icon: const Icon(Icons.shuffle_rounded),
-      label: Text(context.t('Shuffle'), textAlign: TextAlign.center),
-    ),
-  ],
-);
+  List<Track> tracks, {
+  bool compact = false,
+}) => compact
+    ? Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          LiquidIcon(
+            tooltip: context.t('Play all'),
+            onPressed: tracks.isEmpty
+                ? null
+                : () => attempt(context, () async {
+                    await app.playback.setShuffleMode(
+                      AudioServiceShuffleMode.none,
+                    );
+                    await app.playAll(tracks);
+                  }, error: playbackError),
+            icon: const Icon(Icons.play_arrow_rounded),
+            size: 48,
+          ),
+          const SizedBox(width: 4),
+          LiquidIcon(
+            tooltip: context.t('Shuffle'),
+            onPressed: tracks.isEmpty
+                ? null
+                : () => attempt(context, () async {
+                    final shuffled = [...tracks]..shuffle();
+                    await app.playback.setShuffleMode(
+                      AudioServiceShuffleMode.all,
+                    );
+                    await app.playAll(shuffled);
+                  }, error: playbackError),
+            icon: const Icon(Icons.shuffle_rounded),
+            size: 48,
+          ),
+        ],
+      )
+    : Wrap(
+        alignment: WrapAlignment.center,
+        spacing: 10,
+        runSpacing: 4,
+        children: [
+          LiquidAction.icon(
+            onPressed: tracks.isEmpty
+                ? null
+                : () => attempt(context, () async {
+                    await app.playback.setShuffleMode(
+                      AudioServiceShuffleMode.none,
+                    );
+                    await app.playAll(tracks);
+                  }, error: playbackError),
+            icon: const Icon(Icons.play_arrow_rounded),
+            label: Text(context.t('Play all'), textAlign: TextAlign.center),
+          ),
+          LiquidAction.icon(
+            secondary: true,
+            onPressed: tracks.isEmpty
+                ? null
+                : () => attempt(context, () async {
+                    final shuffled = [...tracks]..shuffle();
+                    await app.playback.setShuffleMode(
+                      AudioServiceShuffleMode.all,
+                    );
+                    await app.playAll(shuffled);
+                  }, error: playbackError),
+            icon: const Icon(Icons.shuffle_rounded),
+            label: Text(context.t('Shuffle'), textAlign: TextAlign.center),
+          ),
+        ],
+      );

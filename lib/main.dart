@@ -230,11 +230,13 @@ class _AuralisShellState extends State<AuralisShell>
 
   void _select(_Destination destination) {
     if (_destination == destination) return;
+    _lastBackAt = null;
     FocusManager.instance.primaryFocus?.unfocus();
     setState(() => _destination = destination);
   }
 
   void _openCollection(CollectionTab tab) {
+    _lastBackAt = null;
     FocusManager.instance.primaryFocus?.unfocus();
     setState(() {
       _collection = tab;
@@ -246,106 +248,137 @@ class _AuralisShellState extends State<AuralisShell>
   Widget build(BuildContext context) {
     final keyboard = MediaQuery.viewInsetsOf(context).bottom > 0;
     final destinations = _Destination.values;
-    return Scaffold(
-      body: DecoratedBox(
-        decoration: BoxDecoration(
-          gradient: LinearGradient(
-            begin: Alignment.topCenter,
-            end: Alignment.bottomRight,
-            colors: [
-              Color.alphaBlend(
-                context.colors.secondary.withValues(alpha: .10),
-                context.colors.surfaceContainerLowest,
-              ),
-              context.colors.surfaceContainerLowest,
-              Color.alphaBlend(
-                context.colors.primary.withValues(alpha: .16),
-                context.colors.surfaceContainerLowest,
-              ),
-            ],
-            stops: const [0, .50, 1],
-          ),
-        ),
-        child: SafeArea(
-          child: Stack(
-            fit: StackFit.expand,
-            children: [
-              Stack(
-                fit: StackFit.expand,
-                children:
-                    [
-                          HomePage(
-                            app: app,
-                            onOpen: _openCollection,
-                            onImport: () => openImport(context, app),
-                            onPlaylists: () => _select(_Destination.playlists),
-                            onSettings: () => openSettings(context, app),
-                          ),
-                          LibraryPage(
-                            app: app,
-                            tab: _collection,
-                            onTab: (tab) => setState(() => _collection = tab),
-                            onImport: () => openImport(context, app),
-                            onSearch: () => _select(_Destination.search),
-                          ),
-                          SearchPage(app: app),
-                          PlaylistOverview(app: app, showHeader: true),
-                        ].indexed
-                        .map((entry) {
-                          final index = entry.$1;
-                          return Offstage(
-                            offstage: index != _destination.index,
-                            child: TickerMode(
-                              enabled: index == _destination.index,
-                              child: ExcludeFocus(
-                                excluding: index != _destination.index,
-                                child: entry.$2,
-                              ),
-                            ),
-                          );
-                        })
-                        .toList(growable: false),
-              ),
-              PositionedDirectional(
-                top: 0,
-                start: 0,
-                end: 0,
-                child: ListenableBuilder(
-                  listenable: app,
-                  builder: (context, _) => app.importing
-                      ? const LinearProgressIndicator(minHeight: 2)
-                      : const SizedBox.shrink(),
+    return PopScope<Object?>(
+      canPop: false,
+      onPopInvokedWithResult: (didPop, _) {
+        if (didPop) return;
+        FocusManager.instance.primaryFocus?.unfocus();
+        if (_destination != _Destination.home) {
+          _lastBackAt = null;
+          setState(() => _destination = _Destination.home);
+          return;
+        }
+        final now = DateTime.now();
+        if (_lastBackAt != null &&
+            now.difference(_lastBackAt!) <= const Duration(seconds: 2)) {
+          SystemNavigator.pop();
+          return;
+        }
+        _lastBackAt = now;
+        ScaffoldMessenger.of(context)
+          ..hideCurrentSnackBar()
+          ..showSnackBar(
+            SnackBar(
+              content: Text(context.t('Press back again to exit')),
+              duration: const Duration(seconds: 2),
+              behavior: SnackBarBehavior.floating,
+            ),
+          );
+      },
+      child: Scaffold(
+        body: DecoratedBox(
+          decoration: BoxDecoration(
+            gradient: LinearGradient(
+              begin: Alignment.topCenter,
+              end: Alignment.bottomRight,
+              colors: [
+                Color.alphaBlend(
+                  context.colors.secondary.withValues(alpha: .10),
+                  context.colors.surfaceContainerLowest,
                 ),
-              ),
-              if (!keyboard)
-                PositionedDirectional(
-                  start: 12,
-                  end: 12,
-                  bottom: 8,
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      MiniPlayer(app: app),
-                      const SizedBox(height: 9),
-                      LiquidDock(
-                        index: _destination.index,
-                        items: [
-                          for (final item in destinations)
-                            (
-                              label: context.t(item.label),
-                              icon: item.icon,
-                              activeIcon: item.activeIcon,
+                context.colors.surfaceContainerLowest,
+                Color.alphaBlend(
+                  context.colors.primary.withValues(alpha: .16),
+                  context.colors.surfaceContainerLowest,
+                ),
+              ],
+              stops: const [0, .50, 1],
+            ),
+          ),
+          child: SafeArea(
+            child: Stack(
+              fit: StackFit.expand,
+              children: [
+                Stack(
+                  fit: StackFit.expand,
+                  children:
+                      [
+                            HomePage(
+                              app: app,
+                              onOpen: _openCollection,
+                              onImport: () => openImport(context, app),
+                              onPlaylists: () =>
+                                  _select(_Destination.playlists),
+                              onSettings: () => openSettings(context, app),
                             ),
-                        ],
-                        onSelect: (index) => _select(destinations[index]),
-                      ),
-                    ],
+                            LibraryPage(
+                              app: app,
+                              tab: _collection,
+                              onTab: (tab) => setState(() => _collection = tab),
+                              onImport: () => openImport(context, app),
+                              onSearch: () => _select(_Destination.search),
+                            ),
+                            SearchPage(app: app),
+                            PlaylistOverview(app: app, showHeader: true),
+                          ].indexed
+                          .map((entry) {
+                            final index = entry.$1;
+                            return Offstage(
+                              offstage: index != _destination.index,
+                              child: TickerMode(
+                                enabled: index == _destination.index,
+                                child: ExcludeFocus(
+                                  excluding: index != _destination.index,
+                                  child: entry.$2,
+                                ),
+                              ),
+                            );
+                          })
+                          .toList(growable: false),
+                ),
+                PositionedDirectional(
+                  top: 0,
+                  start: 0,
+                  end: 0,
+                  child: ListenableBuilder(
+                    listenable: app,
+                    builder: (context, _) => app.importing
+                        ? const LinearProgressIndicator(minHeight: 2)
+                        : const SizedBox.shrink(),
                   ),
                 ),
-            ],
+                if (!keyboard)
+                  PositionedDirectional(
+                    start: 12,
+                    end: 12,
+                    bottom: 8,
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        MiniPlayer(app: app),
+                        const SizedBox(height: 9),
+                        LiquidDock(
+                          index: _destination.index,
+                          items: [
+                            for (final item in destinations)
+                              (
+                                label: context.t(item.label),
+                                icon: item.icon,
+                                activeIcon: item.activeIcon,
+                              ),
+                          ],
+                          onSelect: (index) => _select(destinations[index]),
+                        ),
+                      ],
+                    ),
+                  ),
+              ],
+            ),
           ),
         ),
       ),
     );
   }
+
+  DateTime? _lastBackAt;
 }

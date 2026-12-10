@@ -60,7 +60,7 @@ class LibraryPage extends StatefulWidget {
 }
 
 class _LibraryPageState extends State<LibraryPage> {
-  _Sort _sort = _Sort.title;
+  _Sort _sort = _Sort.date;
   AppController get app => widget.app;
   CollectionTab get tab => widget.tab;
 
@@ -140,12 +140,6 @@ class _LibraryPageState extends State<LibraryPage> {
                       onPressed: widget.onSearch,
                       icon: const Icon(Icons.search_rounded),
                     ),
-                    if (tab == CollectionTab.songs)
-                      LiquidIcon(
-                        tooltip: context.t('Sort songs'),
-                        onPressed: _selectSort,
-                        icon: const Icon(Icons.sort_rounded),
-                      ),
                     LiquidIcon.filledTonal(
                       tooltip: context.t('Import music'),
                       onPressed: widget.onImport,
@@ -254,7 +248,22 @@ class _LibraryPageState extends State<LibraryPage> {
                       style: context.muted,
                     ),
                     const SizedBox(height: 7),
-                    playButtons(context, app, songs),
+                    Directionality(
+                      textDirection: TextDirection.ltr,
+                      child: Row(
+                        children: [
+                          playButtons(context, app, songs, compact: true),
+                          const Spacer(),
+                          LiquidIcon(
+                            tooltip: context.t('Sort songs'),
+                            onPressed: _selectSort,
+                            icon: const Icon(Icons.tune_rounded),
+                            size: 48,
+                            iconSize: 21,
+                          ),
+                        ],
+                      ),
+                    ),
                   ],
                 ),
               ),

@@ -117,6 +117,7 @@ const _fa = <String, String>{
   'Genre tags are not stored by this library.':
       'برچسب سبک در این کتابخانه ذخیره نمی‌شود.',
   'Sort songs': 'مرتب‌سازی آهنگ‌ها',
+  'Press back again to exit': 'برای بستن برنامه، دوباره بازگشت را بزنید',
   'Title': 'نام آهنگ',
   'Artist': 'هنرمند',
   'Album': 'آلبوم',
