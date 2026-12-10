@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="520" height="144" viewBox="0 0 520 144" role="img" aria-labelledby="title">
+  <title id="title">Auralis</title>
+  <defs>
+    <linearGradient id="aurora" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#7CF0E8"/>
+      <stop offset=".52" stop-color="#42CFE2"/>
+      <stop offset="1" stop-color="#669BFF"/>
+    </linearGradient>
+  </defs>
+  <rect x="4" y="4" width="136" height="136" rx="38" fill="#081724"/>
+  <rect x="13" y="13" width="118" height="118" rx="31" fill="#102D3B"/>
+  <path d="M31 83 C40 83 40 56 50 56 C60 56 59 98 72 98 C85 98 84 41 98 41 C112 41 110 83 123 83" fill="none" stroke="url(#aurora)" stroke-width="9" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M45 111 H109" fill="none" stroke="#B3F4F2" stroke-opacity=".8" stroke-width="4" stroke-linecap="round"/>
+  <text x="169" y="93" fill="#EAF5FA" font-family="Inter, SF Pro Display, Helvetica, Arial, sans-serif" font-size="66" font-weight="650" letter-spacing="9">AURALIS</text>
+</svg>

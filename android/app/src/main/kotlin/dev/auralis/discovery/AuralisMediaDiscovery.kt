@@ -195,13 +195,46 @@ class AuralisMediaDiscovery(private val activity: Activity, messenger: BinaryMes
         val reader = MediaMetadataRetriever()
         return try {
             reader.setDataSource(activity, uri)
-            val picture = reader.embeddedPicture ?: return null
+            val picture = reader.embeddedPicture ?: albumArtwork(uri) ?: return null
             if (picture.isEmpty() || picture.size > 8 * 1024 * 1024) return null
             val temp = File(dir, target.name + ".tmp")
             temp.writeBytes(picture)
             if (temp.renameTo(target)) target.path else null
         } catch (_: Exception) { null }
         finally { try { reader.release() } catch (_: Exception) {} }
+    }
+
+    /** Fall back to the MediaStore album-art provider when tags contain no embedded image. */
+    private fun albumArtwork(uri: Uri): ByteArray? {
+        return try {
+            val albumId = resolver.query(
+                uri,
+                arrayOf(MediaStore.Audio.Media.ALBUM_ID),
+                null,
+                null,
+                null,
+            )?.use { cursor ->
+                if (cursor.moveToFirst()) cursor.getLong(0) else null
+            }?.takeIf { it > 0 } ?: return null
+            val volume = uri.pathSegments.firstOrNull() ?: return null
+            val artworkUri = Uri.parse("content://media/$volume/audio/albumart/$albumId")
+            val input = resolver.openInputStream(artworkUri) ?: return null
+            val output = java.io.ByteArrayOutputStream()
+            input.use { stream ->
+                val buffer = ByteArray(32 * 1024)
+                var total = 0
+                while (true) {
+                    val count = stream.read(buffer)
+                    if (count < 0) break
+                    total += count
+                    if (total > 8 * 1024 * 1024) return null
+                    output.write(buffer, 0, count)
+                }
+            }
+            output.toByteArray().takeIf { it.isNotEmpty() }
+        } catch (_: Exception) {
+            null
+        }
     }
 
     private fun sameFile(call: MethodCall): Boolean {

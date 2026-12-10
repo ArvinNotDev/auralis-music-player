@@ -44,7 +44,7 @@ class HomePage extends StatelessWidget {
       ..sort((a, b) => b.playCount.compareTo(a.playCount));
     return ListView(
       key: const PageStorageKey('home-scroll'),
-      padding: const EdgeInsets.only(bottom: 24),
+      padding: const EdgeInsets.only(bottom: 174),
       children: [
         PageHeader(
           greeting,
@@ -224,19 +224,25 @@ class HomePage extends StatelessWidget {
                 ],
               ),
               const SizedBox(height: 14),
-              LiquidAction.icon(
-                onPressed: song == null
-                    ? onImport
-                    : () => attempt(
-                        context,
-                        () => app.play(song, source: source),
-                        error: playbackError,
-                      ),
-                icon: Icon(
-                  song == null ? Icons.radar_rounded : Icons.play_arrow_rounded,
-                ),
-                label: Text(
-                  context.t(song == null ? 'Find music' : 'Start listening'),
+              SizedBox(
+                width: double.infinity,
+                child: LiquidAction.icon(
+                  onPressed: song == null
+                      ? onImport
+                      : () => attempt(
+                          context,
+                          () => app.play(song, source: source),
+                          error: playbackError,
+                        ),
+                  icon: Icon(
+                    song == null
+                        ? Icons.radar_rounded
+                        : Icons.play_arrow_rounded,
+                  ),
+                  label: Text(
+                    context.t(song == null ? 'Find music' : 'Start listening'),
+                    textAlign: TextAlign.center,
+                  ),
                 ),
               ),
             ],

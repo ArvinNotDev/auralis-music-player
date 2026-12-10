@@ -33,21 +33,26 @@ class Artwork extends StatelessWidget {
   final int decodeSize;
 
   @override
-  Widget build(BuildContext context) => ClipRRect(
-    borderRadius: BorderRadius.circular(radius),
-    child: path == null
-        ? _fallback(context)
-        : Image.file(
-            File(path!),
-            fit: BoxFit.cover,
-            width: double.infinity,
-            height: double.infinity,
-            cacheWidth: decodeSize,
-            gaplessPlayback: false,
-            excludeFromSemantics: true,
-            errorBuilder: (_, _, _) => _fallback(context),
-          ),
-  );
+  Widget build(BuildContext context) {
+    final file = _artworkFile(path);
+    return ClipRRect(
+      borderRadius: BorderRadius.circular(radius),
+      child: file == null
+          ? _fallback(context)
+          : Image.file(
+              file,
+              fit: BoxFit.cover,
+              width: double.infinity,
+              height: double.infinity,
+              cacheWidth: decodeSize,
+              cacheHeight: decodeSize,
+              filterQuality: FilterQuality.medium,
+              gaplessPlayback: true,
+              excludeFromSemantics: true,
+              errorBuilder: (_, _, _) => _fallback(context),
+            ),
+    );
+  }
 
   Widget _fallback(BuildContext context) => LayoutBuilder(
     builder: (context, bounds) => DecoratedBox(
@@ -83,6 +88,14 @@ class Artwork extends StatelessWidget {
       ),
     ),
   );
+}
+
+File? _artworkFile(String? source) {
+  if (source == null || source.isEmpty) return null;
+  final uri = Uri.tryParse(source);
+  if (uri?.scheme == 'file') return File.fromUri(uri!);
+  if (uri == null || uri.scheme.isEmpty) return File(source);
+  return null;
 }
 
 String? artworkPath(Uri? uri) =>

@@ -16,129 +16,152 @@ const _artHero = 'auralis-current-artwork';
 Future<void> openPlayer(BuildContext context, AppController app) =>
     present<void>(context, _Player(app: app), player: true);
 
-class MiniPlayer extends StatelessWidget {
+class MiniPlayer extends StatefulWidget {
   const MiniPlayer({required this.app, super.key});
   final AppController app;
 
   @override
+  State<MiniPlayer> createState() => _MiniPlayerState();
+}
+
+class _MiniPlayerState extends State<MiniPlayer> {
+  double _dragDistance = 0;
+
+  void _finishDrag(DragEndDetails details) {
+    final shouldExpand =
+        _dragDistance < -28 || (details.primaryVelocity ?? 0) < -360;
+    _dragDistance = 0;
+    if (shouldExpand && mounted) openPlayer(context, widget.app);
+  }
+
+  @override
   Widget build(BuildContext context) => StreamBuilder<MediaItem?>(
-    stream: app.playback.mediaItem,
-    initialData: app.playback.mediaItem.value,
+    stream: widget.app.playback.mediaItem,
+    initialData: widget.app.playback.mediaItem.value,
     builder: (context, snapshot) {
       final item = snapshot.data;
       return AnimatedSize(
         duration: MediaQuery.disableAnimationsOf(context)
             ? Duration.zero
-            : gentle,
-        curve: Curves.easeInOutCubic,
+            : const Duration(milliseconds: 190),
+        curve: Curves.easeOutCubic,
         alignment: Alignment.bottomCenter,
         child: item == null
             ? const SizedBox(width: double.infinity)
-            : Glass(
-                radius: 21,
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Padding(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 5,
-                        vertical: 4,
-                      ),
-                      child: Row(
-                        children: [
-                          Expanded(
-                            child: Semantics(
-                              button: true,
-                              hint: context.t('Open player'),
-                              child: LiquidPress(
-                                radius: 14,
-                                onTap: () => openPlayer(context, app),
-                                child: Padding(
-                                  padding: const EdgeInsets.all(4),
-                                  child: Row(
-                                    children: [
-                                      SizedBox.square(
-                                        dimension: 43,
-                                        child: Hero(
-                                          tag: _artHero,
-                                          child: Artwork(
-                                            path: artworkPath(item.artUri),
-                                            decodeSize: 160,
+            : GestureDetector(
+                behavior: HitTestBehavior.translucent,
+                onVerticalDragStart: (_) => _dragDistance = 0,
+                onVerticalDragUpdate: (details) =>
+                    _dragDistance += details.delta.dy,
+                onVerticalDragEnd: _finishDrag,
+                child: Glass(
+                  radius: 23,
+                  blur: true,
+                  elevation: true,
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Padding(
+                        padding: const EdgeInsets.fromLTRB(6, 5, 6, 3),
+                        child: Row(
+                          children: [
+                            Expanded(
+                              child: Semantics(
+                                button: true,
+                                hint: context.t('Open player'),
+                                child: LiquidPress(
+                                  radius: 14,
+                                  onTap: () => openPlayer(context, widget.app),
+                                  child: Padding(
+                                    padding: const EdgeInsets.all(4),
+                                    child: Row(
+                                      children: [
+                                        SizedBox.square(
+                                          dimension: 44,
+                                          child: Hero(
+                                            tag: _artHero,
+                                            child: Artwork(
+                                              path: artworkPath(item.artUri),
+                                              decodeSize: 176,
+                                            ),
                                           ),
                                         ),
-                                      ),
-                                      const SizedBox(width: 10),
-                                      Expanded(
-                                        child: Column(
-                                          crossAxisAlignment:
-                                              CrossAxisAlignment.start,
-                                          children: [
-                                            Text(
-                                              item.title,
-                                              maxLines: 1,
-                                              overflow: TextOverflow.ellipsis,
-                                              style: context.type.titleMedium,
-                                            ),
-                                            Text(
-                                              context.artist(item.artist),
-                                              maxLines: 1,
-                                              overflow: TextOverflow.ellipsis,
-                                              style: context.type.bodySmall
-                                                  ?.copyWith(
-                                                    color: context
-                                                        .colors
-                                                        .onSurfaceVariant,
-                                                  ),
-                                            ),
-                                          ],
+                                        const SizedBox(width: 11),
+                                        Expanded(
+                                          child: Column(
+                                            mainAxisSize: MainAxisSize.min,
+                                            crossAxisAlignment:
+                                                CrossAxisAlignment.start,
+                                            children: [
+                                              Text(
+                                                item.title,
+                                                maxLines: 1,
+                                                overflow: TextOverflow.ellipsis,
+                                                style: context.type.titleMedium,
+                                              ),
+                                              Text(
+                                                context.artist(item.artist),
+                                                maxLines: 1,
+                                                overflow: TextOverflow.ellipsis,
+                                                style: context.type.bodySmall
+                                                    ?.copyWith(
+                                                      color: context.colors
+                                                          .onSurfaceVariant,
+                                                    ),
+                                              ),
+                                            ],
+                                          ),
                                         ),
-                                      ),
-                                    ],
+                                      ],
+                                    ),
                                   ),
                                 ),
                               ),
                             ),
-                          ),
-                          _PlayButton(app: app),
-                          LiquidIcon(
-                            tooltip: context.t('Next'),
-                            onPressed: () => attempt(
-                              context,
-                              app.playback.skipToNext,
-                              error: playbackError,
+                            _PlayButton(app: widget.app),
+                            LiquidIcon(
+                              tooltip: context.t('Next'),
+                              onPressed: () => attempt(
+                                context,
+                                widget.app.playback.skipToNext,
+                                error: playbackError,
+                              ),
+                              icon: const Icon(Icons.skip_next_rounded),
                             ),
-                            icon: const Icon(Icons.skip_next_rounded),
-                          ),
-                        ],
+                          ],
+                        ),
                       ),
-                    ),
-                    Padding(
-                      padding: const EdgeInsets.fromLTRB(12, 0, 12, 4),
-                      child: StreamBuilder<Duration>(
-                        stream: app.playback.player.positionStream,
-                        initialData: app.playback.player.position,
-                        builder: (context, position) {
-                          final duration =
-                              (app.playback.player.duration ??
-                                      item.duration ??
-                                      Duration.zero)
-                                  .inMilliseconds;
-                          final value = duration <= 0
-                              ? 0.0
-                              : ((position.data?.inMilliseconds ?? 0) /
-                                        duration)
-                                    .clamp(0.0, 1.0)
-                                    .toDouble();
-                          return LinearProgressIndicator(
-                            value: value,
-                            minHeight: 2,
-                            borderRadius: BorderRadius.circular(2),
-                            semanticsLabel: context.t('Playback progress'),
-                          );
-                        },
+                      Padding(
+                        padding: const EdgeInsets.fromLTRB(15, 2, 15, 9),
+                        child: StreamBuilder<Duration>(
+                          stream: widget.app.playback.player.positionStream,
+                          initialData: widget.app.playback.player.position,
+                          builder: (context, position) {
+                            final duration =
+                                (widget.app.playback.player.duration ??
+                                        item.duration ??
+                                        Duration.zero)
+                                    .inMilliseconds;
+                            final value = duration <= 0
+                                ? 0.0
+                                : ((position.data?.inMilliseconds ?? 0) /
+                                          duration)
+                                      .clamp(0.0, 1.0)
+                                      .toDouble();
+                            return ClipRRect(
+                              borderRadius: BorderRadius.circular(3),
+                              child: LinearProgressIndicator(
+                                value: value,
+                                minHeight: 2.5,
+                                semanticsLabel:
+                                    context.t('Playback progress'),
+                              ),
+                            );
+                          },
+                        ),
                       ),
-                    ),
-                  ],
+                    ],
+                  ),
                 ),
               ),
       );
@@ -233,7 +256,7 @@ class _Player extends StatelessWidget {
                                             child: Artwork(
                                               key: ValueKey(item.id),
                                               path: path,
-                                              decodeSize: 1050,
+                                              decodeSize: 820,
                                               radius: 24,
                                             ),
                                           ),
@@ -350,56 +373,78 @@ class _Player extends StatelessWidget {
 
   Widget _header(BuildContext context, MediaItem? item) => Padding(
     padding: const EdgeInsetsDirectional.fromSTEB(16, 7, 12, 3),
-    child: Row(
-      children: [
-        LiquidIcon.filledTonal(
-          tooltip: context.t('Collapse player'),
-          onPressed: () => Navigator.pop(context),
-          icon: const Icon(Icons.keyboard_arrow_down_rounded),
-        ),
-        Expanded(
-          child: Column(
+    child: GestureDetector(
+      behavior: HitTestBehavior.translucent,
+      onVerticalDragEnd: (details) {
+        if ((details.primaryVelocity ?? 0) > 360) {
+          Navigator.maybePop(context);
+        }
+      },
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Container(
+            width: 34,
+            height: 4,
+            decoration: BoxDecoration(
+              color: context.colors.onSurfaceVariant.withValues(alpha: .38),
+              borderRadius: BorderRadius.circular(4),
+            ),
+          ),
+          const SizedBox(height: 4),
+          Row(
             children: [
-              Text(
-                context.t('Now playing'),
-                style: context.type.labelLarge?.copyWith(
-                  color: context.colors.primary,
-                  fontWeight: FontWeight.w800,
+              LiquidIcon.filledTonal(
+                tooltip: context.t('Collapse player'),
+                onPressed: () => Navigator.pop(context),
+                icon: const Icon(Icons.keyboard_arrow_down_rounded),
+              ),
+              Expanded(
+                child: Column(
+                  children: [
+                    Text(
+                      context.t('Now playing'),
+                      style: context.type.labelLarge?.copyWith(
+                        color: context.colors.primary,
+                        fontWeight: FontWeight.w800,
+                      ),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      context.t('Local library'),
+                      style: context.muted,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  ],
                 ),
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
               ),
-              const SizedBox(height: 2),
-              Text(
-                context.t('Local library'),
-                style: context.muted,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
+              IconButton(
+                tooltip: context.t('Queue'),
+                onPressed: () => openQueue(context, app),
+                icon: const Icon(Icons.queue_music_rounded),
               ),
+              if (item != null)
+                IconButton(
+                  tooltip: context.t('More options'),
+                  onPressed: () {
+                    final track =
+                        app.tracks
+                            .where((track) => track.id == item.id)
+                            .firstOrNull ??
+                        app.playback.currentQueue
+                            .where((track) => track.id == item.id)
+                            .firstOrNull;
+                    if (track != null) trackMenu(context, app, track);
+                  },
+                  icon: const Icon(Icons.more_horiz_rounded),
+                ),
             ],
           ),
-        ),
-        IconButton(
-          tooltip: context.t('Queue'),
-          onPressed: () => openQueue(context, app),
-          icon: const Icon(Icons.queue_music_rounded),
-        ),
-        if (item != null)
-          IconButton(
-            tooltip: context.t('More options'),
-            onPressed: () {
-              final track =
-                  app.tracks
-                      .where((track) => track.id == item.id)
-                      .firstOrNull ??
-                  app.playback.currentQueue
-                      .where((track) => track.id == item.id)
-                      .firstOrNull;
-              if (track != null) trackMenu(context, app, track);
-            },
-            icon: const Icon(Icons.more_horiz_rounded),
-          ),
-      ],
+        ],
+      ),
     ),
   );
 }
@@ -424,8 +469,8 @@ class _Atmosphere extends StatelessWidget {
             ClipRect(
               child: ImageFiltered(
                 imageFilter: ImageFilter.blur(
-                  sigmaX: 34,
-                  sigmaY: 34,
+                  sigmaX: 16,
+                  sigmaY: 16,
                   tileMode: TileMode.clamp,
                 ),
                 child: Artwork(path: path, decodeSize: 100, radius: 0),

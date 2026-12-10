@@ -72,7 +72,12 @@ class AuralisPlaybackHandler extends BaseAudioHandler
   Future<void> pause() => _player.pause();
 
   @override
-  Future<void> stop() => _player.stop();
+  // Keep the selected item and media session alive. Android can therefore
+  // retain the playback notification in its paused/ready state after Stop.
+  Future<void> stop() async {
+    await _player.pause();
+    await _player.seek(Duration.zero);
+  }
 
   @override
   Future<void> seek(Duration position) => _player.seek(position);
@@ -236,7 +241,7 @@ class AuralisPlaybackHandler extends BaseAudioHandler
     artist: track.artist,
     album: track.album,
     duration: track.duration,
-    artUri: track.artworkPath == null ? null : Uri.file(track.artworkPath!),
+    artUri: track.artworkUri,
     extras: {'path': track.playbackLocation},
   );
 

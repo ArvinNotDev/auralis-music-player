@@ -11,9 +11,11 @@ class LiquidDock extends StatefulWidget {
     required this.onSelect,
     super.key,
   });
+
   final int index;
   final List<({String label, IconData icon, IconData activeIcon})> items;
   final ValueChanged<int> onSelect;
+
   @override
   State<LiquidDock> createState() => _LiquidDockState();
 }
@@ -23,6 +25,12 @@ class _LiquidDockState extends State<LiquidDock>
   late final AnimationController _position = AnimationController.unbounded(
     vsync: this,
     value: widget.index.toDouble(),
+  );
+
+  static const _spring = SpringDescription(
+    mass: 1,
+    stiffness: 245,
+    damping: 29,
   );
 
   @override
@@ -35,11 +43,11 @@ class _LiquidDockState extends State<LiquidDock>
     } else {
       _position.animateWith(
         SpringSimulation(
-          const SpringDescription(mass: 1, stiffness: 265, damping: 31),
+          _spring,
           _position.value,
           target,
           _position.velocity,
-          tolerance: const Tolerance(distance: .002, velocity: .015),
+          tolerance: const Tolerance(distance: .002, velocity: .02),
         ),
       );
     }
@@ -55,15 +63,17 @@ class _LiquidDockState extends State<LiquidDock>
   Widget build(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
     final reduced = MediaQuery.disableAnimationsOf(context);
-    final height =
-        54.0 +
+    final height = 64.0 +
         (MediaQuery.textScalerOf(context).scale(11) - 11)
-            .clamp(0.0, 32.0)
+            .clamp(0.0, 22.0)
             .toDouble();
+
     return Glass(
-      radius: 34,
+      radius: 36,
+      blur: true,
+      elevation: true,
       child: Padding(
-        padding: const EdgeInsets.all(5),
+        padding: const EdgeInsets.all(6),
         child: SizedBox(
           height: height,
           child: LayoutBuilder(
@@ -74,40 +84,29 @@ class _LiquidDockState extends State<LiquidDock>
                 builder: (context, _) {
                   final x = reduced ? widget.index.toDouble() : _position.value;
                   final speed = reduced ? 0.0 : _position.velocity;
-                  final stretch = (speed.abs() / 13).clamp(0.0, 1.0).toDouble();
-                  final width = slot * (.95 + stretch * .32);
-                  final inset = 2.0 + stretch * 3;
+                  final stretch = (speed.abs() / 15).clamp(0.0, 1.0).toDouble();
+                  final width = slot * (.90 + stretch * .22);
                   final start =
-                      ((x + .5 - speed.clamp(-10.0, 10.0) * .007) * slot -
+                      ((x + .5 - speed.clamp(-10.0, 10.0) * .006) * slot -
                               width / 2)
                           .clamp(0.0, bounds.maxWidth - width)
                           .toDouble();
+
                   return Stack(
                     children: [
                       PositionedDirectional(
                         start: start,
                         width: width,
-                        top: inset,
-                        bottom: inset,
+                        top: 2.5,
+                        bottom: 2.5,
                         child: IgnorePointer(
                           child: DecoratedBox(
                             decoration: BoxDecoration(
+                              color: colors.primary.withValues(alpha: .14),
                               borderRadius: BorderRadius.circular(30),
-                              gradient: LinearGradient(
-                                begin: Alignment.topLeft,
-                                end: Alignment.bottomRight,
-                                colors: [
-                                  colors.primary.withValues(alpha: .23),
-                                  colors.secondary.withValues(alpha: .12),
-                                ],
-                              ),
-                            ),
-                            child: CustomPaint(
-                              painter: LensCoating(
-                                colors.brightness == Brightness.light,
-                                radius: 30,
-                                accent: colors.primary,
-                                press: stretch * .45,
+                              border: Border.all(
+                                color: colors.primary.withValues(alpha: .16),
+                                width: .7,
                               ),
                             ),
                           ),
@@ -121,8 +120,8 @@ class _LiquidDockState extends State<LiquidDock>
                                 selected: widget.index == index,
                                 button: true,
                                 label: item.label,
-                                child: LiquidPress(
-                                  radius: 30,
+                                child: GestureDetector(
+                                  behavior: HitTestBehavior.opaque,
                                   onTap: () => widget.onSelect(index),
                                   child: ExcludeSemantics(
                                     child: Builder(
@@ -138,39 +137,32 @@ class _LiquidDockState extends State<LiquidDock>
                                         return Center(
                                           child: Column(
                                             mainAxisSize: MainAxisSize.min,
+                                            mainAxisAlignment:
+                                                MainAxisAlignment.center,
                                             children: [
-                                              Transform.translate(
-                                                offset: Offset(
-                                                  0,
-                                                  -weight * 1.25,
-                                                ),
-                                                child: Transform.scale(
-                                                  scale: 1 + weight * .13,
-                                                  child: Icon(
-                                                    weight > .52
-                                                        ? item.activeIcon
-                                                        : item.icon,
-                                                    color: color,
-                                                    size: 22,
-                                                  ),
+                                              Transform.scale(
+                                                scale: 1 + weight * .19,
+                                                child: Icon(
+                                                  weight > .52
+                                                      ? item.activeIcon
+                                                      : item.icon,
+                                                  color: color,
+                                                  size: 23,
                                                 ),
                                               ),
-                                              const SizedBox(height: 2),
-                                              Padding(
-                                                padding:
-                                                    const EdgeInsets.symmetric(
-                                                      horizontal: 3,
-                                                    ),
-                                                child: Text(
-                                                  item.label,
-                                                  maxLines: 1,
-                                                  overflow:
-                                                      TextOverflow.ellipsis,
-                                                  style: TextStyle(
-                                                    color: color,
-                                                    fontSize: 11,
-                                                    fontWeight: FontWeight.w700,
-                                                  ),
+                                              const SizedBox(height: 3),
+                                              Text(
+                                                item.label,
+                                                maxLines: 1,
+                                                overflow: TextOverflow.ellipsis,
+                                                textAlign: TextAlign.center,
+                                                style: TextStyle(
+                                                  color: color,
+                                                  fontSize: 11,
+                                                  height: 1.1,
+                                                  fontWeight: weight > .52
+                                                      ? FontWeight.w700
+                                                      : FontWeight.w500,
                                                 ),
                                               ),
                                             ],

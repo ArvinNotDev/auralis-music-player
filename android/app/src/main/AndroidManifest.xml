@@ -8,7 +8,7 @@
     <application
         android:label="Auralis"
         android:name="${applicationName}"
-        android:icon="@mipmap/ic_launcher">
+        android:icon="@drawable/auralis_launcher">
         <activity
             android:name=".MainActivity"
             android:exported="true"

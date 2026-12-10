@@ -31,6 +31,14 @@ class Track {
   final int importOrder;
   final String? mediaUri, sourceFolder, fileName, albumArtist, genre;
   String get playbackLocation => mediaUri ?? path;
+
+  Uri? get artworkUri {
+    final value = artworkPath?.trim();
+    if (value == null || value.isEmpty) return null;
+    final uri = Uri.tryParse(value);
+    if (uri != null && uri.hasScheme) return uri;
+    return Uri.file(value);
+  }
   Uri get playbackUri => playbackLocation.startsWith('content:')
       ? Uri.parse(playbackLocation)
       : Uri.file(playbackLocation);

@@ -314,6 +314,7 @@ Widget playButtons(
   AppController app,
   List<Track> tracks,
 ) => Wrap(
+  alignment: WrapAlignment.center,
   spacing: 10,
   runSpacing: 4,
   children: [
@@ -325,7 +326,7 @@ Widget playButtons(
               await app.playAll(tracks);
             }, error: playbackError),
       icon: const Icon(Icons.play_arrow_rounded),
-      label: Text(context.t('Play all')),
+      label: Text(context.t('Play all'), textAlign: TextAlign.center),
     ),
     LiquidAction.icon(
       secondary: true,
@@ -337,7 +338,7 @@ Widget playButtons(
               await app.playAll(shuffled);
             }, error: playbackError),
       icon: const Icon(Icons.shuffle_rounded),
-      label: Text(context.t('Shuffle')),
+      label: Text(context.t('Shuffle'), textAlign: TextAlign.center),
     ),
   ],
 );

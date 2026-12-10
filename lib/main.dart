@@ -245,7 +245,7 @@ class _AuralisShellState extends State<AuralisShell>
   @override
   Widget build(BuildContext context) {
     final keyboard = MediaQuery.viewInsetsOf(context).bottom > 0;
-    final reducedMotion = MediaQuery.disableAnimationsOf(context);
+    final destinations = _Destination.values;
     return Scaffold(
       body: DecoratedBox(
         decoration: BoxDecoration(
@@ -267,85 +267,80 @@ class _AuralisShellState extends State<AuralisShell>
           ),
         ),
         child: SafeArea(
-          child: Column(
+          child: Stack(
+            fit: StackFit.expand,
             children: [
               ListenableBuilder(
                 listenable: app,
-                builder: (context, _) => app.importing
-                    ? LinearProgressIndicator(
-                        minHeight: 2,
-                        semanticsLabel: context.t('Importing music…'),
-                      )
-                    : const SizedBox.shrink(),
-              ),
-              Expanded(
-                child: ListenableBuilder(
-                  listenable: app,
-                  builder: (context, _) {
-                    final pages = [
-                      HomePage(
-                        app: app,
-                        onOpen: _openCollection,
-                        onImport: () => openImport(context, app),
-                        onPlaylists: () => _select(_Destination.playlists),
-                        onSettings: () => openSettings(context, app),
-                      ),
-                      LibraryPage(
-                        app: app,
-                        tab: _collection,
-                        onTab: (tab) => setState(() => _collection = tab),
-                        onImport: () => openImport(context, app),
-                        onSearch: () => _select(_Destination.search),
-                      ),
-                      SearchPage(app: app),
-                      PlaylistOverview(app: app, showHeader: true),
-                    ];
-                    return Stack(
-                      fit: StackFit.expand,
-                      children: [
-                        for (final (index, page) in pages.indexed)
-                          Offstage(
-                            offstage: index != _destination.index,
-                            child: TickerMode(
-                              enabled: index == _destination.index,
-                              child: AnimatedOpacity(
-                                duration:
-                                    reducedMotion || index != _destination.index
-                                    ? Duration.zero
-                                    : gentle,
-                                opacity: index == _destination.index ? 1 : 0,
-                                child: ExcludeFocus(
-                                  excluding: index != _destination.index,
-                                  child: page,
-                                ),
-                              ),
+                builder: (context, _) {
+                  final pages = [
+                    HomePage(
+                      app: app,
+                      onOpen: _openCollection,
+                      onImport: () => openImport(context, app),
+                      onPlaylists: () => _select(_Destination.playlists),
+                      onSettings: () => openSettings(context, app),
+                    ),
+                    LibraryPage(
+                      app: app,
+                      tab: _collection,
+                      onTab: (tab) => setState(() => _collection = tab),
+                      onImport: () => openImport(context, app),
+                      onSearch: () => _select(_Destination.search),
+                    ),
+                    SearchPage(app: app),
+                    PlaylistOverview(app: app, showHeader: true),
+                  ];
+                  return Stack(
+                    fit: StackFit.expand,
+                    children: [
+                      for (final (index, page) in pages.indexed)
+                        Offstage(
+                          offstage: index != _destination.index,
+                          child: TickerMode(
+                            enabled: index == _destination.index,
+                            child: ExcludeFocus(
+                              excluding: index != _destination.index,
+                              child: page,
                             ),
                           ),
-                      ],
-                    );
-                  },
+                        ),
+                    ],
+                  );
+                },
+              ),
+              PositionedDirectional(
+                top: 0,
+                start: 0,
+                end: 0,
+                child: ListenableBuilder(
+                  listenable: app,
+                  builder: (context, _) => app.importing
+                      ? const LinearProgressIndicator(minHeight: 2)
+                      : const SizedBox.shrink(),
                 ),
               ),
               if (!keyboard)
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(12, 3, 12, 7),
+                PositionedDirectional(
+                  start: 12,
+                  end: 12,
+                  bottom: 8,
                   child: Column(
                     mainAxisSize: MainAxisSize.min,
                     children: [
                       MiniPlayer(app: app),
-                      const SizedBox(height: 6),
+                      const SizedBox(height: 9),
                       LiquidDock(
                         index: _destination.index,
                         items: [
-                          for (final item in _Destination.values)
+                          for (final item in destinations)
                             (
                               label: context.t(item.label),
                               icon: item.icon,
                               activeIcon: item.activeIcon,
                             ),
                         ],
-                        onSelect: (index) =>
-                            _select(_Destination.values[index]),
+                        onSelect: (index) => _select(destinations[index]),
                       ),
                     ],
                   ),

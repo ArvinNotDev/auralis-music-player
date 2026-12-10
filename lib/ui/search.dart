@@ -140,7 +140,7 @@ class _SearchPageState extends State<SearchPage> {
             ),
           ),
         ],
-        const SliverToBoxAdapter(child: SizedBox(height: 20)),
+        const SliverToBoxAdapter(child: SizedBox(height: 170)),
       ],
     );
   }
@@ -152,7 +152,7 @@ class _SearchPageState extends State<SearchPage> {
 
   Widget _empty(BuildContext context, String title, String detail) => ListView(
     keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
-    padding: pageInsets,
+    padding: pageInsets.copyWith(bottom: 170),
     children: [
       BlankState(
         icon: Icons.manage_search_rounded,

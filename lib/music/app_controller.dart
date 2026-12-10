@@ -255,7 +255,7 @@ class AppController extends ChangeNotifier {
     artist: track.artist,
     album: track.album,
     duration: track.duration,
-    artUri: track.artworkPath == null ? null : Uri.file(track.artworkPath!),
+    artUri: track.artworkUri,
     extras: {'path': track.playbackLocation},
   );
 
@@ -278,7 +278,7 @@ Future<AppController> initializeApp() async {
     config: const AudioServiceConfig(
       androidNotificationChannelId: 'dev.auralis.music.playback',
       androidNotificationChannelName: 'Auralis playback',
-      androidNotificationOngoing: false,
+      androidNotificationOngoing: true,
       androidStopForegroundOnPause: false,
     ),
   );
