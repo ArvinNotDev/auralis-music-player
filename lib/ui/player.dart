@@ -1,4 +1,4 @@
-import 'dart:ui';
+import 'dart:async';
 
 import 'package:audio_service/audio_service.dart';
 // ignore: deprecated_member_use
@@ -10,6 +10,7 @@ import '../music/app_controller.dart';
 import 'components.dart';
 import 'queue.dart';
 import 'lyrics.dart';
+import 'audio_effects.dart';
 import 'tracks.dart';
 
 const _artHero = 'auralis-current-artwork';
@@ -515,14 +516,14 @@ class _PlayerState extends State<_Player> {
                                       alignment: WrapAlignment.center,
                                       spacing: 12,
                                       children: [
-                                        TextButton.icon(
+                                        LiquidAction.icon(
                                           onPressed: () =>
                                               openQueue(context, app),
                                           icon: const Icon(
                                             Icons.queue_music_rounded,
-                                            size: 19,
                                           ),
                                           label: Text(context.t('Queue')),
+                                          secondary: true,
                                         ),
                                         StreamBuilder<double>(
                                           stream:
@@ -530,21 +531,35 @@ class _PlayerState extends State<_Player> {
                                           initialData:
                                               app.playback.player.speed,
                                           builder: (context, speed) =>
-                                              TextButton.icon(
+                                              LiquidAction.icon(
                                                 onPressed: () =>
                                                     openSpeed(context, app),
                                                 icon: const Icon(
                                                   Icons.speed_rounded,
-                                                  size: 19,
                                                 ),
-                                                label: Text(
-                                                  speedLabel(
-                                                    context,
-                                                    speed.data ?? 1,
-                                                  ),
-                                                  textDirection:
-                                                      TextDirection.ltr,
+                                                label: Row(
+                                                  mainAxisSize:
+                                                      MainAxisSize.min,
+                                                  children: [
+                                                    Text(
+                                                      context.t(
+                                                        'Playback speed',
+                                                      ),
+                                                    ),
+                                                    const SizedBox(width: 4),
+                                                    Directionality(
+                                                      textDirection:
+                                                          TextDirection.ltr,
+                                                      child: Text(
+                                                        speedLabel(
+                                                          context,
+                                                          speed.data ?? 1,
+                                                        ),
+                                                      ),
+                                                    ),
+                                                  ],
                                                 ),
+                                                secondary: true,
                                               ),
                                         ),
                                       ],
@@ -660,13 +675,9 @@ class _Atmosphere extends StatelessWidget {
           ColoredBox(color: artTint),
           if (path != null && GlassQuality.of(context))
             ClipRect(
-              child: ImageFiltered(
-                imageFilter: ImageFilter.blur(
-                  sigmaX: 9,
-                  sigmaY: 9,
-                  tileMode: TileMode.clamp,
-                ),
-                child: Artwork(path: path, decodeSize: 160, radius: 0),
+              child: Opacity(
+                opacity: .20,
+                child: Artwork(path: path, decodeSize: 360, radius: 0),
               ),
             ),
           DecoratedBox(
@@ -701,12 +712,7 @@ class _TrackInfo extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text(
-              item.title,
-              style: context.type.headlineSmall,
-              maxLines: 2,
-              overflow: TextOverflow.ellipsis,
-            ),
+            _MarqueeTitle(key: ValueKey(item.id), title: item.title),
             const SizedBox(height: 3),
             Text(
               context.artist(item.artist),
@@ -751,8 +757,102 @@ class _TrackInfo extends StatelessWidget {
           );
         },
       ),
+      LiquidIcon.filledTonal(
+        tooltip: context.t('Audio effects'),
+        size: 42,
+        iconSize: 20,
+        onPressed: () => openAudioEffects(context, app),
+        icon: const Icon(Icons.equalizer_rounded),
+      ),
     ],
   );
+}
+
+class _MarqueeTitle extends StatefulWidget {
+  const _MarqueeTitle({required this.title, super.key});
+  final String title;
+
+  @override
+  State<_MarqueeTitle> createState() => _MarqueeTitleState();
+}
+
+class _MarqueeTitleState extends State<_MarqueeTitle> {
+  final ScrollController _scroll = ScrollController();
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted && !MediaQuery.disableAnimationsOf(context)) {
+        unawaited(_cycle());
+      }
+    });
+  }
+
+  Future<void> _cycle() async {
+    while (mounted) {
+      await Future<void>.delayed(const Duration(milliseconds: 2100));
+      if (!mounted || !_scroll.hasClients) continue;
+      final end = _scroll.position.maxScrollExtent;
+      if (end < 2) continue;
+      final millis = (end / 28 * 1000).round().clamp(1800, 9000);
+      try {
+        await _scroll.animateTo(
+          end,
+          duration: Duration(milliseconds: millis),
+          curve: Curves.linear,
+        );
+        if (!mounted) return;
+        await Future<void>.delayed(const Duration(milliseconds: 1850));
+        if (!mounted) return;
+        await _scroll.animateTo(
+          0,
+          duration: Duration(milliseconds: (millis * .72).round()),
+          curve: Curves.easeInOutCubic,
+        );
+      } on Object {
+        if (!mounted) return;
+      }
+    }
+  }
+
+  @override
+  void dispose() {
+    _scroll.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final style = context.type.headlineSmall;
+    if (MediaQuery.disableAnimationsOf(context)) {
+      return SizedBox(
+        height: (style?.fontSize ?? 24) * (style?.height ?? 1.2),
+        child: Text(
+          widget.title,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: style,
+        ),
+      );
+    }
+    return Semantics(
+      label: widget.title,
+      child: SizedBox(
+        height: (style?.fontSize ?? 24) * (style?.height ?? 1.2),
+        child: ClipRect(
+          child: SingleChildScrollView(
+            controller: _scroll,
+            scrollDirection: Axis.horizontal,
+            physics: const NeverScrollableScrollPhysics(),
+            child: ExcludeSemantics(
+              child: Text(widget.title, softWrap: false, style: style),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
 }
 
 class _PlayButton extends StatelessWidget {

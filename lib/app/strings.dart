@@ -278,8 +278,25 @@ const _fa = <String, String>{
   'Playback': 'پخش',
   'Audio': 'صدا',
   'Audio effects': 'جلوه‌های صوتی',
-  'Equalizer and audio effects are not available in this build.':
-      'اکولایزر و جلوه‌های صوتی در این نسخه در دسترس نیستند.',
+  'Android equalizer and sound presets': 'اکولایزر اندروید و حالت‌های صدا',
+  'Equalizer': 'اکولایزر',
+  'Adjust the sound of the currently playing music.':
+      'صدای موسیقی در حال پخش را تنظیم کنید.',
+  'Presets': 'حالت‌های آماده',
+  'Flat': 'متعادل',
+  'Bass': 'باس',
+  'Vocals': 'صدای خواننده',
+  'Treble': 'زیر',
+  'Equalizer bands': 'باندهای اکولایزر',
+  'Changes affect real Android playback and stay saved.':
+      'تغییرها روی پخش واقعی اندروید اعمال و ذخیره می‌شوند.',
+  'Play a track to open the equalizer.':
+      'برای بازکردن اکولایزر ابتدا آهنگی پخش کنید.',
+  'Audio effects run on the Android player and your settings are saved on this device.': 'جلوه‌های صدا روی پخش‌کنندهٔ اندروید اجرا می‌شوند و تنظیم‌ها روی همین دستگاه می‌مانند.',
+  'Equalizer could not be opened.': 'اکولایزر باز نشد.',
+  'Try again while a track is loaded.':
+      'پس از بارگذاری یک آهنگ دوباره تلاش کنید.',
+  'Audio effect could not be applied.': 'اعمال جلوهٔ صوتی ممکن نشد.',
   'About Auralis': 'دربارهٔ آرالیس',
   'An offline player for your local music collection.':
       'پخش‌کنندهٔ آفلاین برای مجموعهٔ موسیقی شما.',

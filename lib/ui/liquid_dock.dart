@@ -26,6 +26,13 @@ class _LiquidDockState extends State<LiquidDock>
     vsync: this,
     value: widget.index.toDouble(),
   );
+  late final AnimationController _tension = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 72),
+  );
+  double _direction = 1;
+  double _motionStart = 0;
+  double _motionTarget = 0;
 
   static const _spring = SpringDescription(
     mass: 1,
@@ -34,28 +41,50 @@ class _LiquidDockState extends State<LiquidDock>
   );
 
   @override
+  void initState() {
+    super.initState();
+    _tension.addStatusListener((status) {
+      if (status != AnimationStatus.completed || !mounted) return;
+      _position.animateWith(
+        SpringSimulation(
+          _spring,
+          _motionStart,
+          _motionTarget,
+          _direction * 5.5,
+          tolerance: const Tolerance(distance: .002, velocity: .02),
+        ),
+      );
+      _tension.animateBack(
+        0,
+        duration: const Duration(milliseconds: 300),
+        curve: Curves.easeOutCubic,
+      );
+    });
+  }
+
+  @override
   void didUpdateWidget(LiquidDock oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (oldWidget.index == widget.index) return;
     final target = widget.index.toDouble();
+    final start = _position.value;
+    _direction = target >= start ? 1 : -1;
+    _motionStart = start;
+    _motionTarget = target;
+    _position.stop();
+    _tension.stop();
     if (MediaQuery.disableAnimationsOf(context)) {
       _position.value = target;
+      _tension.value = 0;
     } else {
-      _position.animateWith(
-        SpringSimulation(
-          _spring,
-          _position.value,
-          target,
-          _position.velocity,
-          tolerance: const Tolerance(distance: .002, velocity: .02),
-        ),
-      );
+      _tension.forward(from: 0);
     }
   }
 
   @override
   void dispose() {
     _position.dispose();
+    _tension.dispose();
     super.dispose();
   }
 
@@ -71,7 +100,7 @@ class _LiquidDockState extends State<LiquidDock>
 
     return Glass(
       radius: 36,
-      blur: true,
+      blur: false,
       elevation: true,
       child: Padding(
         padding: const EdgeInsets.all(6),
@@ -81,17 +110,23 @@ class _LiquidDockState extends State<LiquidDock>
             builder: (context, bounds) {
               final slot = bounds.maxWidth / widget.items.length;
               return AnimatedBuilder(
-                animation: _position,
+                animation: Listenable.merge([_position, _tension]),
                 builder: (context, _) {
                   final x = reduced ? widget.index.toDouble() : _position.value;
                   final speed = reduced ? 0.0 : _position.velocity;
-                  final stretch = (speed.abs() / 15).clamp(0.0, 1.0).toDouble();
-                  final width = slot * (.90 + stretch * .22);
-                  final start =
-                      ((x + .5 - speed.clamp(-10.0, 10.0) * .006) * slot -
-                              width / 2)
-                          .clamp(0.0, bounds.maxWidth - width)
-                          .toDouble();
+                  final travelStretch =
+                      (speed.abs() / 18).clamp(0.0, 1.0).toDouble() * .22;
+                  final stretch = _tension.value * .46 + travelStretch;
+                  final width = slot * (.86 + stretch);
+                  final center =
+                      (x + .5 - speed.clamp(-10.0, 10.0) * .006) * slot;
+                  final extension = slot * stretch;
+                  final unboundedStart = _direction > 0
+                      ? center - slot * .43
+                      : center - slot * .43 - extension;
+                  final start = unboundedStart
+                      .clamp(0.0, bounds.maxWidth - width)
+                      .toDouble();
 
                   return Stack(
                     children: [
@@ -103,12 +138,27 @@ class _LiquidDockState extends State<LiquidDock>
                         child: IgnorePointer(
                           child: DecoratedBox(
                             decoration: BoxDecoration(
-                              color: colors.primary.withValues(alpha: .14),
+                              gradient: LinearGradient(
+                                begin: AlignmentDirectional.centerStart,
+                                end: AlignmentDirectional.centerEnd,
+                                colors: [
+                                  colors.primary.withValues(alpha: .12),
+                                  colors.primary.withValues(alpha: .21),
+                                  colors.primary.withValues(alpha: .14),
+                                ],
+                              ),
                               borderRadius: BorderRadius.circular(30),
                               border: Border.all(
-                                color: colors.primary.withValues(alpha: .16),
-                                width: .7,
+                                color: colors.primary.withValues(alpha: .24),
+                                width: .8,
                               ),
+                              boxShadow: [
+                                BoxShadow(
+                                  color: colors.primary.withValues(alpha: .08),
+                                  blurRadius: 8,
+                                  offset: const Offset(0, 2),
+                                ),
+                              ],
                             ),
                           ),
                         ),

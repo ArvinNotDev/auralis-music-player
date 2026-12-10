@@ -132,6 +132,32 @@ class AppController extends ChangeNotifier {
   );
   bool get glassEffects => preferences.getBool('glass_effects') ?? true;
 
+  bool get equalizerEnabled =>
+      preferences.getBool('audio_equalizer_enabled') ?? false;
+
+  List<double> get equalizerGains =>
+      (preferences.getStringList('audio_equalizer_gains') ?? const <String>[])
+          .map(double.tryParse)
+          .map((value) => value != null && value.isFinite ? value : 0.0)
+          .toList(growable: false);
+
+  Future<void> setEqualizerEnabled(bool enabled) async {
+    await preferences.setBool('audio_equalizer_enabled', enabled);
+    await playback.setEqualizerEnabled(enabled);
+    notifyListeners();
+  }
+
+  Future<void> setEqualizerGains(List<double> gains) async {
+    await saveEqualizerGains(gains);
+    await playback.setEqualizerGains(gains);
+  }
+
+  Future<void> saveEqualizerGains(List<double> gains) =>
+      preferences.setStringList(
+        'audio_equalizer_gains',
+        gains.map((gain) => gain.toString()).toList(growable: false),
+      );
+
   Future<void> setGlassEffects(bool enabled) async {
     await preferences.setBool('glass_effects', enabled);
     notifyListeners();
@@ -369,6 +395,10 @@ Future<AppController> initializeApp() async {
   );
   final playback = handler;
   final controller = AppController(library, playback, preferences);
+  await playback.restoreAudioEffects(
+    equalizerEnabled: controller.equalizerEnabled,
+    gains: controller.equalizerGains,
+  );
   await playback.initAudioSession();
   await controller.discovery.prepare();
   await controller.load();

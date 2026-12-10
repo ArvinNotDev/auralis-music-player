@@ -29,7 +29,15 @@ class AuralisPlaybackHandler extends BaseAudioHandler
     });
   }
 
-  final AudioPlayer _player = AudioPlayer();
+  final AndroidEqualizer equalizer = AndroidEqualizer();
+  late final AudioPlayer _player = AudioPlayer(
+    audioPipeline: AudioPipeline(androidAudioEffects: [equalizer]),
+  );
+  List<double>? _pendingEqualizerGains;
+  int? _equalizerSessionId;
+  int _equalizerRevision = 0;
+  bool _applyingEqualizer = false;
+  bool _rerunEqualizer = false;
   late final StreamSubscription<PlaybackEvent> _eventSubscription;
   late final StreamSubscription<int?> _indexSubscription;
   late final StreamSubscription<Duration> _positionSubscription;
@@ -38,8 +46,72 @@ class AuralisPlaybackHandler extends BaseAudioHandler
   AudioServiceRepeatMode _repeat = AudioServiceRepeatMode.none;
 
   AudioPlayer get player => _player;
+  Future<AndroidEqualizerParameters> get equalizerParameters =>
+      equalizer.parameters;
   List<Track> get currentQueue => _tracks;
   int? get currentTrackIndex => _player.currentIndex;
+
+  Future<void> restoreAudioEffects({
+    required bool equalizerEnabled,
+    required List<double> gains,
+  }) async {
+    _pendingEqualizerGains = gains;
+    await equalizer.setEnabled(equalizerEnabled);
+    if (_player.androidAudioSessionId != null) {
+      unawaited(_applyEqualizerGains());
+    }
+  }
+
+  Future<void> setEqualizerEnabled(bool enabled) =>
+      equalizer.setEnabled(enabled);
+
+  Future<void> setEqualizerGains(List<double> gains) async {
+    _pendingEqualizerGains = List.unmodifiable(gains);
+    _equalizerRevision++;
+    await _applyEqualizerGains(force: true);
+  }
+
+  Future<void> _applyEqualizerGains({bool force = false}) async {
+    final gains = _pendingEqualizerGains;
+    final sessionId = _player.androidAudioSessionId;
+    if (gains == null || sessionId == null) return;
+    if (_applyingEqualizer) {
+      if (force) _rerunEqualizer = true;
+      return;
+    }
+    if (!force && _equalizerSessionId == sessionId) return;
+    _applyingEqualizer = true;
+    try {
+      do {
+        _rerunEqualizer = false;
+        final revision = _equalizerRevision;
+        final currentGains = _pendingEqualizerGains;
+        if (currentGains == null) return;
+        final parameters = await equalizer.parameters.timeout(
+          const Duration(seconds: 5),
+        );
+        for (
+          var index = 0;
+          index < parameters.bands.length && index < currentGains.length;
+          index++
+        ) {
+          final band = parameters.bands[index];
+          await band.setGain(
+            currentGains[index].clamp(
+              parameters.minDecibels,
+              parameters.maxDecibels,
+            ),
+          );
+        }
+        _equalizerSessionId = sessionId;
+        _rerunEqualizer = _rerunEqualizer || revision != _equalizerRevision;
+      } while (_rerunEqualizer);
+    } on Object {
+      // Audio may not have activated the native effect yet; keep pending gains.
+    } finally {
+      _applyingEqualizer = false;
+    }
+  }
 
   Future<void> playTracks(List<Track> tracks, {int initialIndex = 0}) async {
     if (tracks.isEmpty) return;
@@ -223,6 +295,11 @@ class AuralisPlaybackHandler extends BaseAudioHandler
   }
 
   void _broadcastState(PlaybackEvent event) {
+    if (event.androidAudioSessionId != null &&
+        event.androidAudioSessionId != _equalizerSessionId &&
+        _pendingEqualizerGains != null) {
+      unawaited(_applyEqualizerGains());
+    }
     final controls = <MediaControl>[
       MediaControl.skipToPrevious,
       if (_player.playing) MediaControl.pause else MediaControl.play,

@@ -7,6 +7,7 @@ import 'package:audio_service/audio_service.dart';
 import '../app/auralis_theme.dart';
 import '../app/strings.dart';
 import '../music/app_controller.dart';
+import 'audio_effects.dart';
 import 'lyrics.dart';
 import 'components.dart';
 import 'import_music.dart';
@@ -127,9 +128,8 @@ class SettingsPage extends StatelessWidget {
               context,
               Icons.equalizer_rounded,
               'Audio effects',
-              context.t(
-                'Equalizer and audio effects are not available in this build.',
-              ),
+              context.t('Android equalizer and sound presets'),
+              () => openAudioEffects(context, app),
             ),
             StreamBuilder<MediaItem?>(
               stream: app.playback.mediaItem,
