@@ -74,30 +74,156 @@ enum ThemePreset {
 
   bool get isLight => this == ThemePreset.porcelain;
 
-  ThemeData get themeData => _themes.putIfAbsent(this, _buildTheme);
+  AuralisTheme get palette => AuralisTheme.fromPreset(this);
 
-  ThemeData _buildTheme() {
+  ThemeData get themeData => _themes.putIfAbsent(this, () => palette.themeData);
+}
+
+/// Complete color palette used to build the application-wide Material theme.
+///
+/// Built-in themes and user-created presets share this model so every screen
+/// consumes the same semantic color roles.
+@immutable
+class AuralisTheme {
+  const AuralisTheme({
+    required this.id,
+    required this.name,
+    required this.description,
+    required this.accent,
+    required this.secondaryAccent,
+    required this.background,
+    required this.surface,
+    required this.raisedSurface,
+    required this.foreground,
+    required this.mutedForeground,
+  });
+
+  final String id;
+  final String name;
+  final String description;
+  final Color accent;
+  final Color secondaryAccent;
+  final Color background;
+  final Color surface;
+  final Color raisedSurface;
+  final Color foreground;
+  final Color mutedForeground;
+
+  bool get isLight => background.computeLuminance() >= .42;
+
+  factory AuralisTheme.fromPreset(ThemePreset preset) => AuralisTheme(
+    id: 'builtin:' + preset.name,
+    name: preset.label,
+    description: preset.description,
+    accent: preset.accent,
+    secondaryAccent: preset.secondaryAccent,
+    background: preset.background,
+    surface: preset.surface,
+    raisedSurface: preset.raisedSurface,
+    foreground: preset.foreground,
+    mutedForeground: preset.mutedForeground,
+  );
+
+  factory AuralisTheme.fromJson(Map<String, Object?> json) {
+    String readText(String key) {
+      final value = json[key];
+      if (value is! String || value.trim().isEmpty) {
+        throw FormatException('Invalid custom theme field: ' + key);
+      }
+      return value;
+    }
+
+    Color readColor(String key) {
+      final value = json[key];
+      final parsed = value is int ? value : int.tryParse(value?.toString() ?? '');
+      if (parsed == null || parsed < 0 || parsed > 0xFFFFFFFF) {
+        throw FormatException('Invalid custom theme color: ' + key);
+      }
+      return Color(parsed);
+    }
+
+    final id = readText('id');
+    if (!id.startsWith('custom:')) {
+      throw const FormatException('Invalid custom theme identifier.');
+    }
+
+    return AuralisTheme(
+      id: id,
+      name: readText('name'),
+      description: (json['description'] as String?) ?? 'Custom color palette',
+      accent: readColor('accent'),
+      secondaryAccent: readColor('secondaryAccent'),
+      background: readColor('background'),
+      surface: readColor('surface'),
+      raisedSurface: readColor('raisedSurface'),
+      foreground: readColor('foreground'),
+      mutedForeground: readColor('mutedForeground'),
+    );
+  }
+
+  Map<String, Object?> toJson() => {
+    'id': id,
+    'name': name,
+    'description': description,
+    'accent': accent.toARGB32(),
+    'secondaryAccent': secondaryAccent.toARGB32(),
+    'background': background.toARGB32(),
+    'surface': surface.toARGB32(),
+    'raisedSurface': raisedSurface.toARGB32(),
+    'foreground': foreground.toARGB32(),
+    'mutedForeground': mutedForeground.toARGB32(),
+  };
+
+  AuralisTheme copyWith({
+    String? id,
+    String? name,
+    String? description,
+    Color? accent,
+    Color? secondaryAccent,
+    Color? background,
+    Color? surface,
+    Color? raisedSurface,
+    Color? foreground,
+    Color? mutedForeground,
+  }) => AuralisTheme(
+    id: id ?? this.id,
+    name: name ?? this.name,
+    description: description ?? this.description,
+    accent: accent ?? this.accent,
+    secondaryAccent: secondaryAccent ?? this.secondaryAccent,
+    background: background ?? this.background,
+    surface: surface ?? this.surface,
+    raisedSurface: raisedSurface ?? this.raisedSurface,
+    foreground: foreground ?? this.foreground,
+    mutedForeground: mutedForeground ?? this.mutedForeground,
+  );
+
+  ThemeData get themeData {
     final brightness = isLight ? Brightness.light : Brightness.dark;
     final seed = ColorScheme.fromSeed(
       seedColor: accent,
       brightness: brightness,
       surface: surface,
     );
+    final tertiary = Color.lerp(accent, secondaryAccent, .5) ?? secondaryAccent;
     final scheme = seed.copyWith(
       primary: accent,
-      onPrimary: isLight ? Colors.white : background,
+      onPrimary: _contentColor(accent),
       secondary: secondaryAccent,
-      onSecondary: background,
+      onSecondary: _contentColor(secondaryAccent),
+      tertiary: tertiary,
+      onTertiary: _contentColor(tertiary),
       surface: surface,
       onSurface: foreground,
+      surfaceTint: accent,
       surfaceContainerLowest: background,
       surfaceContainerLow: surface,
       surfaceContainer: raisedSurface,
       surfaceContainerHigh: raisedSurface,
       surfaceContainerHighest: raisedSurface,
       onSurfaceVariant: mutedForeground,
-      outline: mutedForeground.withValues(alpha: .42),
-      outlineVariant: mutedForeground.withValues(alpha: .2),
+      outline: mutedForeground.withValues(alpha: .48),
+      outlineVariant: mutedForeground.withValues(alpha: .23),
     );
     final shape = RoundedRectangleBorder(
       borderRadius: BorderRadius.circular(21),
@@ -243,6 +369,9 @@ enum ThemePreset {
       ),
     );
   }
+
+  static Color _contentColor(Color color) =>
+      color.computeLuminance() > .42 ? const Color(0xFF101318) : Colors.white;
 }
 
 final _themes = <ThemePreset, ThemeData>{};

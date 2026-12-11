@@ -50,7 +50,7 @@ class _Bootstrap extends StatelessWidget {
       final app = snapshot.data;
       if (app != null) return AuralisApp(controller: app);
       return _MaterialShell(
-        preset: ThemePreset.obsidian,
+        theme: AuralisTheme.fromPreset(ThemePreset.obsidian),
         home: Builder(
           builder: (context) => Scaffold(
             body: SafeArea(
@@ -109,7 +109,7 @@ class AuralisApp extends StatelessWidget {
     listenable: controller,
     child: AuralisShell(controller: controller),
     builder: (context, child) => _MaterialShell(
-      preset: controller.themePreset,
+      theme: controller.currentTheme,
       persian: controller.preferPersian,
       glass: controller.glassEffects,
       home: child!,
@@ -119,12 +119,12 @@ class AuralisApp extends StatelessWidget {
 
 class _MaterialShell extends StatefulWidget {
   const _MaterialShell({
-    required this.preset,
+    required this.theme,
     required this.home,
     this.persian,
     this.glass = true,
   });
-  final ThemePreset preset;
+  final AuralisTheme theme;
   final bool? persian;
   final bool glass;
   final Widget home;
@@ -159,15 +159,21 @@ class _MaterialShellState extends State<_MaterialShell>
   Widget build(BuildContext context) {
     final persian = widget.persian ?? _devicePersian;
     final overlay =
-        (widget.preset.isLight
+        (widget.theme.isLight
                 ? SystemUiOverlayStyle.dark
                 : SystemUiOverlayStyle.light)
             .copyWith(
               statusBarColor: Colors.transparent,
-              statusBarIconBrightness: Brightness.light,
-              statusBarBrightness: Brightness.dark,
+              statusBarIconBrightness: widget.theme.isLight
+                  ? Brightness.dark
+                  : Brightness.light,
+              statusBarBrightness: widget.theme.isLight
+                  ? Brightness.light
+                  : Brightness.dark,
               systemNavigationBarColor: Colors.transparent,
-              systemNavigationBarIconBrightness: Brightness.light,
+              systemNavigationBarIconBrightness: widget.theme.isLight
+                  ? Brightness.dark
+                  : Brightness.light,
               systemNavigationBarContrastEnforced: false,
               systemStatusBarContrastEnforced: false,
               systemNavigationBarDividerColor: Colors.transparent,
@@ -180,7 +186,7 @@ class _MaterialShellState extends State<_MaterialShell>
       // Flutter 3.50 still ships these delegates through flutter_localizations.
       // ignore: deprecated_member_use
       localizationsDelegates: GlobalMaterialLocalizations.delegates,
-      theme: widget.preset.themeData,
+      theme: widget.theme.themeData,
       themeAnimationDuration:
           WidgetsBinding
               .instance

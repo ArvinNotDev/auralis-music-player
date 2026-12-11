@@ -15,7 +15,8 @@ Android's media playback service for background playback and system controls.
 - Create playlists and add tracks to them.
 - Open a Now Playing view with cover art, playback progress, and queue access.
 - Choose from four full application themes: Obsidian, Amethyst, Porcelain, and
-  Sunset. The selected theme is saved and restored on launch.
+  Sunset, or create and manage custom color presets. Custom themes are saved
+  locally and restored on launch.
 
 ## Themes
 
@@ -27,6 +28,13 @@ Android's media playback service for background playback and system controls.
 Each preset styles the whole app, including navigation, lists, dialogs, playback
 controls, progress indicators, and the Now Playing view. Theme selection takes
 effect immediately and is stored locally.
+
+Custom themes let users name and save their own palettes. Seven independent
+color roles can be edited: background, surface, raised surface, primary accent,
+secondary accent, main text, and muted text. Colors can be entered as HEX values
+or adjusted with hue, saturation, and brightness controls. Presets can be
+selected, edited, and deleted; the editor previews the palette and reports text
+contrast before it is applied to the app.
 
 The application is under active development. Separate album, artist, and genre
 views, persistent folder permissions, lyrics, equalizer, sleep timer, listening

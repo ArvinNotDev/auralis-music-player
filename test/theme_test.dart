@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -79,4 +81,82 @@ void main() {
     await preferences.reload();
     expect(AppController.readThemePreset(preferences), ThemePreset.sunset);
   });
+  test('custom palette serializes every color role and builds a full theme', () {
+    final palette = ThemePreset.obsidian.palette.copyWith(
+      id: 'custom:night-ocean',
+      name: 'Night Ocean',
+      accent: const Color(0xFF00B4D8),
+      secondaryAccent: const Color(0xFF7C4DFF),
+      background: const Color(0xFF081421),
+      surface: const Color(0xFF102438),
+      raisedSurface: const Color(0xFF19334A),
+      foreground: const Color(0xFFF2F8FC),
+      mutedForeground: const Color(0xFF9BB2C4),
+    );
+
+    final restored = AuralisTheme.fromJson(palette.toJson());
+    expect(restored.id, palette.id);
+    expect(restored.name, palette.name);
+    expect(restored.accent, palette.accent);
+    expect(restored.secondaryAccent, palette.secondaryAccent);
+    expect(restored.background, palette.background);
+    expect(restored.surface, palette.surface);
+    expect(restored.raisedSurface, palette.raisedSurface);
+    expect(restored.foreground, palette.foreground);
+    expect(restored.mutedForeground, palette.mutedForeground);
+
+    final theme = restored.themeData;
+    expect(theme.colorScheme.primary, palette.accent);
+    expect(theme.colorScheme.secondary, palette.secondaryAccent);
+    expect(theme.colorScheme.surfaceContainerLowest, palette.background);
+    expect(theme.colorScheme.surface, palette.surface);
+    expect(theme.colorScheme.surfaceContainer, palette.raisedSurface);
+    expect(theme.colorScheme.onSurface, palette.foreground);
+    expect(theme.colorScheme.onSurfaceVariant, palette.mutedForeground);
+    expect(theme.brightness, Brightness.dark);
+  });
+
+  test('selected custom palette is restored after preference migration', () async {
+    final custom = ThemePreset.amethyst.palette.copyWith(
+      id: 'custom:violet-sea',
+      name: 'Violet Sea',
+      accent: const Color(0xFF65D6CE),
+      background: const Color(0xFF071B24),
+    );
+    SharedPreferences.setMockInitialValues({
+      'theme_preset': ThemePreset.obsidian.index,
+      'custom_theme_presets': jsonEncode([custom.toJson()]),
+      'active_theme_id': custom.id,
+    });
+    final preferences = await SharedPreferences.getInstance();
+
+    await migrateThemePreference(preferences);
+
+    final active = AppController.readCurrentTheme(preferences);
+    expect(active.id, custom.id);
+    expect(active.name, 'Violet Sea');
+    expect(active.accent, custom.accent);
+    expect(preferences.getString('active_theme_id'), custom.id);
+  });
+
+  test('malformed custom theme entries are ignored independently', () async {
+    final valid = ThemePreset.sunset.palette.copyWith(
+      id: 'custom:valid-sunset',
+      name: 'Valid Sunset',
+    );
+    SharedPreferences.setMockInitialValues({
+      'custom_theme_presets': jsonEncode([
+        valid.toJson(),
+        {'id': 'custom:broken', 'name': 'Broken'},
+      ]),
+      'active_theme_id': valid.id,
+    });
+    final preferences = await SharedPreferences.getInstance();
+
+    final themes = AppController.readCustomThemes(preferences);
+    expect(themes, hasLength(1));
+    expect(themes.single.id, valid.id);
+    expect(AppController.readCurrentTheme(preferences).name, 'Valid Sunset');
+  });
+
 }

@@ -1,6 +1,7 @@
 // ignore_for_file: deprecated_member_use
 
 import 'dart:async';
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:audio_service/audio_service.dart';
@@ -185,7 +186,12 @@ class AppController extends ChangeNotifier {
     notifyListeners();
   }
 
+  static const _customThemesKey = 'custom_theme_presets';
+  static const _activeThemeKey = 'active_theme_id';
+
   ThemePreset get themePreset => readThemePreset(preferences);
+  AuralisTheme get currentTheme => readCurrentTheme(preferences);
+  List<AuralisTheme> get customThemes => readCustomThemes(preferences);
 
   static ThemePreset readThemePreset(SharedPreferences preferences) {
     final index = (preferences.getInt('theme_preset') ?? 0).clamp(
@@ -193,6 +199,48 @@ class AppController extends ChangeNotifier {
       ThemePreset.values.length - 1,
     );
     return ThemePreset.values[index];
+  }
+
+  static List<AuralisTheme> readCustomThemes(
+    SharedPreferences preferences,
+  ) {
+    final raw = preferences.getString(_customThemesKey);
+    if (raw == null || raw.isEmpty) return const [];
+    try {
+      final decoded = jsonDecode(raw);
+      if (decoded is! List) return const [];
+      final result = <AuralisTheme>[];
+      final seen = <String>{};
+      for (final item in decoded) {
+        if (item is! Map) continue;
+        try {
+          final theme = AuralisTheme.fromJson(
+            Map<String, Object?>.from(item),
+          );
+          if (seen.add(theme.id)) result.add(theme);
+        } on Object {
+          // Ignore invalid entries without discarding the other saved presets.
+        }
+      }
+      return List.unmodifiable(result);
+    } on Object {
+      // A malformed preference must never prevent the music library from opening.
+      return const [];
+    }
+  }
+
+  static AuralisTheme readCurrentTheme(SharedPreferences preferences) {
+    final activeId = preferences.getString(_activeThemeKey);
+    if (activeId != null) {
+      for (final preset in ThemePreset.values) {
+        final theme = preset.palette;
+        if (theme.id == activeId) return theme;
+      }
+      for (final theme in readCustomThemes(preferences)) {
+        if (theme.id == activeId) return theme;
+      }
+    }
+    return AuralisTheme.fromPreset(readThemePreset(preferences));
   }
 
   Future<void> load() async {
@@ -309,7 +357,55 @@ class AppController extends ChangeNotifier {
 
   Future<void> setTheme(ThemePreset preset) async {
     await preferences.setInt('theme_preset', preset.index);
+    await preferences.setString(_activeThemeKey, preset.palette.id);
     notifyListeners();
+  }
+
+  Future<void> selectTheme(String themeId) async {
+    for (final preset in ThemePreset.values) {
+      if (preset.palette.id == themeId) {
+        await setTheme(preset);
+        return;
+      }
+    }
+    final exists = customThemes.any((theme) => theme.id == themeId);
+    if (!exists) throw StateError('The selected theme no longer exists.');
+    await preferences.setString(_activeThemeKey, themeId);
+    notifyListeners();
+  }
+
+  Future<void> saveCustomTheme(AuralisTheme theme) async {
+    final name = theme.name.trim();
+    if (!theme.id.startsWith('custom:') || name.isEmpty || name.length > 32) {
+      throw ArgumentError('A custom theme needs a valid ID and a name of 1–32 characters.');
+    }
+    final normalized = theme.copyWith(name: name);
+    final presets = customThemes
+        .where((item) => item.id != normalized.id)
+        .toList(growable: true);
+    presets.insert(0, normalized);
+    await preferences.setString(
+      _customThemesKey,
+      jsonEncode(presets.map((item) => item.toJson()).toList()),
+    );
+    await preferences.setString(_activeThemeKey, normalized.id);
+    notifyListeners();
+  }
+
+  Future<void> deleteCustomTheme(String themeId) async {
+    final remaining = customThemes
+        .where((theme) => theme.id != themeId)
+        .toList(growable: false);
+    if (remaining.length == customThemes.length) return;
+    await preferences.setString(
+      _customThemesKey,
+      jsonEncode(remaining.map((theme) => theme.toJson()).toList()),
+    );
+    if (preferences.getString(_activeThemeKey) == themeId) {
+      await setTheme(ThemePreset.obsidian);
+    } else {
+      notifyListeners();
+    }
   }
 
   Future<void> toggleFavorite(Track track) async {
@@ -418,8 +514,7 @@ Future<AppController> initializeApp() async {
   final library = await LibraryStore.open();
   final preferences = await SharedPreferences.getInstance();
   await migrateThemePreference(preferences);
-  final themeIndex = preferences.getInt('theme_preset') ?? 0;
-  final notificationAccent = ThemePreset.values[themeIndex].accent;
+  final notificationAccent = AppController.readCurrentTheme(preferences).accent;
   final handler = await AudioService.init(
     builder: AuralisPlaybackHandler.new,
     config: AudioServiceConfig(
@@ -466,4 +561,6 @@ Future<void> migrateThemePreference(SharedPreferences preferences) async {
     );
   }
   await preferences.remove('theme_mode');
+  final activeTheme = AppController.readCurrentTheme(preferences);
+  await preferences.setString('active_theme_id', activeTheme.id);
 }
