@@ -9,7 +9,7 @@ import 'track.dart';
 class AuralisPlaybackHandler extends BaseAudioHandler
     with QueueHandler, SeekHandler {
   AuralisPlaybackHandler() {
-    _eventSubscription = _player.playbackEventStream.listen(
+    _playerStateSubscription = _player.playerStateStream.listen(
       _broadcastState,
       onError: (Object error, StackTrace stack) {
         playbackState.add(
@@ -52,7 +52,7 @@ class AuralisPlaybackHandler extends BaseAudioHandler
   int _appliedEqualizerRevision = -1;
   Future<void>? _equalizerJob;
   late final StreamSubscription<int?> _sessionSubscription;
-  late final StreamSubscription<PlaybackEvent> _eventSubscription;
+  late final StreamSubscription<PlayerState> _playerStateSubscription;
   late final StreamSubscription<int?> _indexSubscription;
   late final StreamSubscription<Duration> _positionSubscription;
   List<Track> _tracks = const [];
@@ -351,7 +351,7 @@ class AuralisPlaybackHandler extends BaseAudioHandler
     mediaItem.add(_mediaItem(_tracks[index]));
   }
 
-  void _broadcastState(PlaybackEvent event) => _publishPlaybackState();
+  void _broadcastState(PlayerState state) => _publishPlaybackState();
 
   void _publishPlaybackState() {
     final repeatIcon = switch (_repeat) {
@@ -447,7 +447,7 @@ class AuralisPlaybackHandler extends BaseAudioHandler
   }
 
   Future<void> dispose() async {
-    await _eventSubscription.cancel();
+    await _playerStateSubscription.cancel();
     await _indexSubscription.cancel();
     await _sessionSubscription.cancel();
     await _positionSubscription.cancel();
