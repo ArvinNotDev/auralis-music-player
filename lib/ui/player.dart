@@ -3,10 +3,12 @@ import 'dart:async';
 import 'package:audio_service/audio_service.dart';
 // ignore: deprecated_member_use
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:just_audio/just_audio.dart' show PlayerState, ProcessingState;
 
 import '../app/strings.dart';
 import '../music/app_controller.dart';
+import '../music/track.dart';
 import 'components.dart';
 import 'queue.dart';
 import 'lyrics.dart';
@@ -15,6 +17,7 @@ import 'tracks.dart';
 import 'edit_metadata.dart';
 
 const _artHero = 'auralis-current-artwork';
+const _trackActions = MethodChannel('dev.auralis.auralis/track_actions');
 
 Future<void> _openPlayer(BuildContext context, AppController app) =>
     Navigator.of(context).push<void>(
@@ -649,6 +652,29 @@ class _PlayerState extends State<_Player> {
                                         ),
                                       ),
                                     ),
+                                    const SizedBox(height: 8),
+                                    Row(
+                                      textDirection: TextDirection.ltr,
+                                      children: [
+                                        Expanded(
+                                          child: LiquidAction.icon(
+                                            onPressed: () => openQueue(context, app),
+                                            label: Text(context.t('Queue')),
+                                            icon: const Icon(Icons.queue_music_rounded),
+                                            secondary: true,
+                                          ),
+                                        ),
+                                        const SizedBox(width: 12),
+                                        Expanded(
+                                          child: LiquidAction.icon(
+                                            onPressed: () => openAudioEffects(context, app),
+                                            label: Text(context.t('Audio effects')),
+                                            icon: const Icon(Icons.equalizer_rounded),
+                                            secondary: true,
+                                          ),
+                                        ),
+                                      ],
+                                    ),
                                     const SizedBox(height: 7),
                                   ],
                                 ),
@@ -1100,77 +1126,290 @@ class _PlayerOptionsMenu extends StatelessWidget {
   final AppController app;
   final MediaItem? item;
 
+  Track? _currentTrack() {
+    final currentItem = item;
+    if (currentItem == null) return null;
+    return app.tracks
+            .where((track) => track.id == currentItem.id)
+            .firstOrNull ??
+        app.playback.currentQueue
+            .where((track) => track.id == currentItem.id)
+            .firstOrNull;
+  }
+
   @override
-  Widget build(BuildContext context) => PopupMenuButton<String>(
-    tooltip: context.t('More options'),
-    icon: const Icon(Icons.more_vert_rounded),
-    onSelected: (value) {
-      switch (value) {
-        case 'queue':
-          openQueue(context, app);
-        case 'effects':
-          openAudioEffects(context, app);
-        case 'speed':
-          openSpeed(context, app);
-        case 'editMetadata':
-          final currentItem = item;
-          if (currentItem == null) return;
-          final editableTrack =
-              app.tracks
-                  .where((track) => track.id == currentItem.id)
-                  .firstOrNull ??
-              app.playback.currentQueue
-                  .where((track) => track.id == currentItem.id)
-                  .firstOrNull;
-          if (editableTrack != null) {
-            unawaited(editTrackMetadata(context, app, editableTrack));
-          }
-        case 'track':
-          final currentItem = item;
-          if (currentItem == null) return;
-          final track =
-              app.tracks
-                  .where((track) => track.id == currentItem.id)
-                  .firstOrNull ??
-              app.playback.currentQueue
-                  .where((track) => track.id == currentItem.id)
-                  .firstOrNull;
-          if (track != null) trackMenu(context, app, track);
+  Widget build(BuildContext context) {
+    final track = _currentTrack();
+    final canUseFile = track?.available == true;
+    return PopupMenuButton<String>(
+      tooltip: context.t('More options'),
+      icon: const Icon(Icons.more_vert_rounded),
+      onSelected: (value) async {
+        final current = track;
+        switch (value) {
+          case 'setAs':
+            if (current == null || !current.available) return;
+            final choice = await options<String>(context, context.t('Set as'), [
+              (
+                value: 'ringtone',
+                label: context.t('Ringtone'),
+                icon: Icons.call_rounded,
+                selected: false,
+              ),
+              (
+                value: 'notification',
+                label: context.t('Notification'),
+                icon: Icons.notifications_active_outlined,
+                selected: false,
+              ),
+            ]);
+            if (!context.mounted || choice == null) return;
+            await _runTrackPlatformAction(
+              context,
+              current,
+              choice == 'ringtone' ? 'setAsRingtone' : 'setAsNotification',
+            );
+          case 'share':
+            if (current != null && current.available) {
+              await _runTrackPlatformAction(context, current, 'shareTrack');
+            }
+          case 'delete':
+            if (current != null && current.available) {
+              await _deleteCurrentTrack(context, app, current);
+            }
+          case 'details':
+            if (current != null) _showTrackDetails(context, current);
+          case 'speed':
+            openSpeed(context, app);
+          case 'editMetadata':
+            if (current != null && current.available) {
+              unawaited(editTrackMetadata(context, app, current));
+            }
+          case 'track':
+            if (current != null) trackMenu(context, app, current);
+        }
+      },
+      itemBuilder: (context) => [
+        if (canUseFile)
+          PopupMenuItem(
+            value: 'setAs',
+            child: _MenuOption(icon: Icons.music_note_rounded, label: 'Set as'),
+          ),
+        if (canUseFile)
+          PopupMenuItem(
+            value: 'share',
+            child: _MenuOption(icon: Icons.share_rounded, label: 'Share'),
+          ),
+        if (track != null)
+          PopupMenuItem(
+            value: 'details',
+            child: _MenuOption(
+              icon: Icons.info_outline_rounded,
+              label: 'Track details',
+            ),
+          ),
+        if (canUseFile)
+          PopupMenuItem(
+            value: 'delete',
+            child: _MenuOption(
+              icon: Icons.delete_outline_rounded,
+              label: 'Delete',
+            ),
+          ),
+        const PopupMenuDivider(),
+        PopupMenuItem(
+          value: 'speed',
+          child: _MenuOption(icon: Icons.speed_rounded, label: 'Playback speed'),
+        ),
+        if (canUseFile)
+          PopupMenuItem(
+            value: 'editMetadata',
+            child: _MenuOption(
+              icon: Icons.edit_note_rounded,
+              label: 'Edit metadata',
+            ),
+          ),
+        if (track != null)
+          PopupMenuItem(
+            value: 'track',
+            child: _MenuOption(
+              icon: Icons.more_horiz_rounded,
+              label: 'Track options',
+            ),
+          ),
+      ],
+    );
+  }
+}
+
+Future<void> _runTrackPlatformAction(
+  BuildContext context,
+  Track track,
+  String method,
+) async {
+  try {
+    final success = await _trackActions.invokeMethod<bool>(method, {
+      'location': track.playbackLocation,
+      'displayName': track.fileName ?? track.title,
+    });
+    if (!context.mounted || success != true) return;
+    if (method == 'setAsRingtone') {
+      feedback(context, context.t('Ringtone updated'));
+    } else if (method == 'setAsNotification') {
+      feedback(context, context.t('Notification sound updated'));
+    }
+  } on PlatformException catch (error) {
+    if (context.mounted) {
+      feedback(
+        context,
+        error.message ?? context.t('The action could not be completed.'),
+      );
+    }
+  } on MissingPluginException {
+    if (context.mounted) {
+      feedback(context, context.t('This action is not available on this device.'));
+    }
+  }
+}
+
+Future<void> _deleteCurrentTrack(
+  BuildContext context,
+  AppController app,
+  Track track,
+) async {
+  final accepted = await confirm(
+    context,
+    context.t('Delete this track?'),
+    context.t(
+      'The audio file will be permanently deleted from this device and removed from your Auralis library and playlists.',
+    ),
+    context.t('Delete'),
+  );
+  if (!context.mounted || !accepted) return;
+
+  try {
+    final wasPlaying = app.playback.mediaItem.value?.id == track.id &&
+        app.playback.player.playing;
+    if (wasPlaying) await app.playback.pause();
+
+    final deleted = await _trackActions.invokeMethod<bool>('deleteTrack', {
+      'location': track.playbackLocation,
+    });
+
+    if (deleted == true) {
+      await app.deleteTrack(track);
+      if (context.mounted) {
+        feedback(context, context.t('Track deleted'));
       }
-    },
-    itemBuilder: (context) => [
-      PopupMenuItem(
-        value: 'queue',
-        child: _MenuOption(icon: Icons.queue_music_rounded, label: 'Queue'),
-      ),
-      PopupMenuItem(
-        value: 'effects',
-        child: _MenuOption(
-          icon: Icons.equalizer_rounded,
-          label: 'Audio effects',
-        ),
-      ),
-      PopupMenuItem(
-        value: 'speed',
-        child: _MenuOption(icon: Icons.speed_rounded, label: 'Playback speed'),
-      ),
-      if (item != null)
-        PopupMenuItem(
-          value: 'editMetadata',
-          child: _MenuOption(
-            icon: Icons.edit_note_rounded,
-            label: 'Edit metadata',
+    } else if (wasPlaying && app.playback.mediaItem.value?.id == track.id) {
+      await app.playback.play();
+    }
+  } on PlatformException catch (error) {
+    if (app.playback.mediaItem.value?.id == track.id &&
+        !app.playback.player.playing) {
+      await app.playback.play();
+    }
+    if (context.mounted) {
+      feedback(
+        context,
+        error.message ?? context.t('The track could not be deleted.'),
+      );
+    }
+  } on MissingPluginException {
+    if (context.mounted) {
+      feedback(context, context.t('The track could not be deleted.'));
+    }
+  }
+}
+
+void _showTrackDetails(BuildContext context, Track track) {
+  final details = <(String, String)>[
+    ('Track title', track.title),
+    ('Artist', track.artist),
+    ('Album', track.album),
+    if (track.albumArtist?.isNotEmpty == true)
+      ('Album artist', track.albumArtist!),
+    if (track.genre?.isNotEmpty == true) ('Genre', track.genre!),
+    if (track.trackNumber != null)
+      ('Track number', context.digits(track.trackNumber!)),
+    ('Duration', context.time(track.duration)),
+    if (track.fileName?.isNotEmpty == true) ('File name', track.fileName!),
+    ('Availability', context.t(track.available ? 'Available' : 'File unavailable')),
+  ];
+
+  showModalBottomSheet<void>(
+    context: context,
+    isScrollControlled: true,
+    useSafeArea: true,
+    backgroundColor: Colors.transparent,
+    builder: (context) => Padding(
+      padding: const EdgeInsets.fromLTRB(12, 8, 12, 12),
+      child: Glass(
+        radius: 26,
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.fromLTRB(18, 12, 18, 20),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      context.t('Track details'),
+                      style: context.type.titleLarge,
+                    ),
+                  ),
+                  IconButton(
+                    tooltip: context.t('Close'),
+                    onPressed: () => Navigator.pop(context),
+                    icon: const Icon(Icons.close_rounded),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 10),
+              Row(
+                children: [
+                  SizedBox.square(
+                    dimension: 68,
+                    child: Artwork(path: track.artworkPath, radius: 14),
+                  ),
+                  const SizedBox(width: 14),
+                  Expanded(
+                    child: Text(
+                      track.title,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: context.type.titleMedium,
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 12),
+              for (final (label, value) in details)
+                Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 7),
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      SizedBox(
+                        width: 112,
+                        child: Text(
+                          context.t(label),
+                          style: context.muted,
+                        ),
+                      ),
+                      Expanded(
+                        child: SelectableText(value),
+                      ),
+                    ],
+                  ),
+                ),
+            ],
           ),
         ),
-      if (item != null)
-        PopupMenuItem(
-          value: 'track',
-          child: _MenuOption(
-            icon: Icons.more_horiz_rounded,
-            label: 'Track options',
-          ),
-        ),
-    ],
+      ),
+    ),
   );
 }
 

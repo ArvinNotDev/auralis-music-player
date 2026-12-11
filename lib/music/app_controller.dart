@@ -413,6 +413,25 @@ class AppController extends ChangeNotifier {
     await load();
   }
 
+  Future<void> deleteTrack(Track track) async {
+    final queueIndex = playback.currentQueue.indexWhere(
+      (item) => item.id == track.id,
+    );
+    if (queueIndex >= 0) {
+      await playback.removeQueueItemAt(queueIndex);
+    }
+
+    await library.deleteTrack(track.id);
+    tracks = await library.tracks();
+    favorites = await library.favorites();
+    playlistTracks = await library.playlistPreviews();
+    await preferences.setStringList(
+      'recent_track_ids',
+      recentIds.where((id) => id != track.id).toList(growable: false),
+    );
+    notifyListeners();
+  }
+
   Future<void> updateTrackMetadata(
     Track track, {
     required String title,

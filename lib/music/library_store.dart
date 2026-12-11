@@ -627,6 +627,16 @@ class LibraryStore {
     whereArgs: [track.id],
   );
 
+  Future<void> deleteTrack(String trackId) => _db.transaction((txn) async {
+    await txn.delete(
+      'playlist_tracks',
+      where: 'track_id = ?',
+      whereArgs: [trackId],
+    );
+    await txn.delete('lyrics', where: 'track_id = ?', whereArgs: [trackId]);
+    await txn.delete('tracks', where: 'id = ?', whereArgs: [trackId]);
+  });
+
   Future<void> recordPlay(Track track) => _db.rawUpdate(
     'UPDATE tracks SET play_count = play_count + 1 WHERE id = ?',
     [track.id],
