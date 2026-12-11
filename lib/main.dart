@@ -234,24 +234,24 @@ class _AuralisShellState extends State<AuralisShell>
     super.initState();
     WidgetsBinding.instance.addObserver(this);
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted) {
-        unawaited(_prepareInitialImport());
-        unawaited(_requestNotificationPermission());
-      }
+      if (mounted) unawaited(_startStartupFlow());
     });
   }
 
-  Future<void> _prepareInitialImport() async {
+  Future<void> _startStartupFlow() async {
     final firstRun = app.tracks.isEmpty &&
         !(app.preferences.getBool('initial_import_page_shown') ?? false);
-    if (!firstRun) {
+    if (firstRun) {
+      await app.preferences.setBool('initial_import_page_shown', true);
+      if (!mounted) return;
+      unawaited(openImport(context, app));
+    } else {
       app.discovery.resume();
-      return;
     }
 
-    await app.preferences.setBool('initial_import_page_shown', true);
-    if (!mounted) return;
-    unawaited(openImport(context, app));
+    // Keep Android's runtime permission dialogs sequential rather than racing.
+    await _requestNotificationPermission();
+    if (!mounted || !firstRun) return;
     await app.discovery.sync(request: true);
   }
 
