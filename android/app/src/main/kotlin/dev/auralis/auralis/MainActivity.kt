@@ -1,6 +1,8 @@
 package dev.auralis.auralis
 
 import android.Manifest
+import android.content.Intent
+import android.net.Uri
 import android.content.pm.PackageManager
 import android.os.Build
 import com.ryanheise.audioservice.AudioServiceActivity
@@ -25,6 +27,34 @@ class MainActivity : AudioServiceActivity() {
                 "requestPermission" -> requestNotificationPermission(result)
                 else -> result.notImplemented()
             }
+        }
+
+        MethodChannel(
+            flutterEngine.dartExecutor.binaryMessenger,
+            EXTERNAL_LINK_CHANNEL,
+        ).setMethodCallHandler { call, result ->
+            when (call.method) {
+                "openDeveloperProfile" -> openDeveloperProfile(result)
+                else -> result.notImplemented()
+            }
+        }
+    }
+
+    private fun openDeveloperProfile(result: MethodChannel.Result) {
+        try {
+            startActivity(
+                Intent(
+                    Intent.ACTION_VIEW,
+                    Uri.parse(DEVELOPER_GITHUB_URL),
+                ),
+            )
+            result.success(true)
+        } catch (error: Exception) {
+            result.error(
+                "open_failed",
+                "Could not open the developer GitHub profile.",
+                null,
+            )
         }
     }
 
@@ -81,6 +111,8 @@ class MainActivity : AudioServiceActivity() {
 
     private companion object {
         const val NOTIFICATION_CHANNEL = "dev.auralis.auralis/notifications"
+        const val EXTERNAL_LINK_CHANNEL = "dev.auralis.auralis/external_links"
+        const val DEVELOPER_GITHUB_URL = "https://github.com/ArvinNotDev"
         const val NOTIFICATION_PERMISSION_REQUEST_CODE = 4107
     }
 }

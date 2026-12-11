@@ -317,6 +317,10 @@ const _fa = <String, String>{
       'پس از بارگذاری یک آهنگ دوباره تلاش کنید.',
   'Audio effect could not be applied.': 'اعمال جلوهٔ صوتی ممکن نشد.',
   'About Auralis': 'دربارهٔ آرالیس',
+  'Developer': 'توسعه‌دهنده',
+  'Explore more projects and updates from the developer.':
+      'پروژه‌ها و تازه‌های بیشتر توسعه‌دهنده را ببینید.',
+  'Could not open the GitHub profile.': 'باز کردن صفحهٔ گیت‌هاب ممکن نشد.',
   'An offline player for your local music collection.':
       'پخش‌کنندهٔ آفلاین برای مجموعهٔ موسیقی شما.',
   'Edit metadata': 'ویرایش اطلاعات آهنگ',

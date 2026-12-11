@@ -1,6 +1,7 @@
 import 'package:flutter/foundation.dart';
 // ignore: deprecated_member_use
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:file_picker/file_picker.dart';
 
 import 'theme_customizer.dart';
@@ -13,12 +14,26 @@ import 'components.dart';
 import 'import_music.dart';
 import 'player.dart';
 
+const MethodChannel _externalLinksChannel = MethodChannel(
+  'dev.auralis.auralis/external_links',
+);
+
 Future<void> openSettings(BuildContext context, AppController app) =>
     present<void>(context, SettingsPage(app: app));
 
 class SettingsPage extends StatelessWidget {
   const SettingsPage({required this.app, super.key});
   final AppController app;
+
+  Future<void> _openDeveloperProfile(BuildContext context) async {
+    try {
+      await _externalLinksChannel.invokeMethod<void>('openDeveloperProfile');
+    } on Exception {
+      if (context.mounted) {
+        feedback(context, context.t('Could not open the GitHub profile.'));
+      }
+    }
+  }
 
   Future<void> _language(BuildContext context) async {
     final selection = await options(context, context.t('Language'), [
@@ -147,6 +162,23 @@ class SettingsPage extends StatelessWidget {
               'Open-source licenses',
               null,
               () => present<void>(context, const _Licenses()),
+            ),
+          ]),
+          const SizedBox(height: 10),
+          SectionTitle(context.t('Developer')),
+          _group([
+            ListTile(
+              leading: Icon(
+                Icons.code_rounded,
+                color: context.colors.primary,
+              ),
+              title: const Text('ArvinNotDev on GitHub'),
+              subtitle: Text(
+                context.t('Explore more projects and updates from the developer.'),
+                style: context.muted,
+              ),
+              trailing: const Icon(Icons.open_in_new_rounded),
+              onTap: () => _openDeveloperProfile(context),
             ),
           ]),
         ],
