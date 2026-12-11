@@ -99,7 +99,7 @@ class SettingsPage extends StatelessWidget {
         padding: pageInsets,
         children: [
           SectionTitle(context.t('Appearance')),
-          _group([
+          _group(context, [
             _setting(
               context,
               Icons.palette_outlined,
@@ -139,7 +139,7 @@ class SettingsPage extends StatelessWidget {
           ]),
           const SizedBox(height: 10),
           SectionTitle(context.t('Playback')),
-          _group([
+          _group(context, [
             StreamBuilder<double>(
               stream: app.playback.player.speedStream,
               initialData: app.playback.player.speed,
@@ -154,7 +154,7 @@ class SettingsPage extends StatelessWidget {
           ]),
           const SizedBox(height: 10),
           SectionTitle(context.t('Library')),
-          _group([
+          _group(context, [
             _setting(
               context,
               Icons.library_add_outlined,
@@ -172,7 +172,7 @@ class SettingsPage extends StatelessWidget {
           ]),
           const SizedBox(height: 10),
           SectionTitle(context.t('Audio')),
-          _group([
+          _group(context, [
             _setting(
               context,
               Icons.equalizer_rounded,
@@ -183,7 +183,7 @@ class SettingsPage extends StatelessWidget {
           ]),
           const SizedBox(height: 10),
           SectionTitle(context.t('About Auralis')),
-          _group([
+          _group(context, [
             _setting(
               context,
               Icons.graphic_eq_rounded,
@@ -200,7 +200,7 @@ class SettingsPage extends StatelessWidget {
           ]),
           const SizedBox(height: 10),
           SectionTitle(context.t('Developer')),
-          _group([
+          _group(context, [
             _setting(
               context,
               Icons.code_rounded,
@@ -216,7 +216,7 @@ class SettingsPage extends StatelessWidget {
     ),
   );
 
-  Widget _group(List<Widget> items) {
+  Widget _group(BuildContext context, List<Widget> items) {
     if (AuralisGlassAppearance.isLiquid(context)) {
       return liquid.GlassGroupedSection(
         margin: const EdgeInsets.symmetric(vertical: 6),
