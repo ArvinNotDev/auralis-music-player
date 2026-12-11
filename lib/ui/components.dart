@@ -3,7 +3,9 @@ import 'dart:math' as math;
 
 // ignore: deprecated_member_use
 import 'package:flutter/material.dart';
+import 'package:liquid_glass_widgets/liquid_glass_widgets.dart' as liquid;
 
+import '../app/glass_appearance.dart';
 import '../app/strings.dart';
 import '../music/track.dart';
 import 'liquid_glass.dart';
@@ -28,6 +30,76 @@ class AmbientBackground extends StatelessWidget {
   Widget build(BuildContext context) {
     final colors = context.colors;
     final base = colors.surfaceContainerLowest;
+    if (AuralisGlassAppearance.isLiquid(context)) {
+      return DecoratedBox(
+        decoration: BoxDecoration(
+          color: base,
+          gradient: LinearGradient(
+            begin: Alignment.topLeft,
+            end: Alignment.bottomRight,
+            colors: [
+              Color.alphaBlend(
+                colors.primary.withValues(
+                  alpha: colors.brightness == Brightness.light ? .13 : .22,
+                ),
+                base,
+              ),
+              Color.alphaBlend(
+                colors.secondary.withValues(
+                  alpha: colors.brightness == Brightness.light ? .08 : .13,
+                ),
+                base,
+              ),
+              base,
+            ],
+          ),
+        ),
+        child: Stack(
+          fit: StackFit.expand,
+          children: [
+            Positioned(
+              top: -150,
+              right: -110,
+              child: IgnorePointer(
+                child: Container(
+                  width: 330,
+                  height: 330,
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    gradient: RadialGradient(
+                      colors: [
+                        colors.primary.withValues(alpha: .20),
+                        colors.primary.withValues(alpha: 0),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+            ),
+            Positioned(
+              bottom: -180,
+              left: -130,
+              child: IgnorePointer(
+                child: Container(
+                  width: 390,
+                  height: 390,
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    gradient: RadialGradient(
+                      colors: [
+                        colors.secondary.withValues(alpha: .17),
+                        colors.secondary.withValues(alpha: 0),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+            ),
+            child,
+          ],
+        ),
+      );
+    }
     return DecoratedBox(
       decoration: BoxDecoration(
         gradient: LinearGradient(
@@ -384,77 +456,120 @@ Future<T?> sheet<T>(
   String title,
   WidgetBuilder content, {
   double fraction = .76,
-}) => showModalBottomSheet<T>(
-  context: context,
-  isScrollControlled: true,
-  useSafeArea: true,
-  barrierColor: Colors.black.withValues(alpha: .45),
-  sheetAnimationStyle: MediaQuery.disableAnimationsOf(context)
-      ? AnimationStyle.noAnimation
-      : const AnimationStyle(
-          duration: gentle,
-          reverseDuration: Duration(milliseconds: 190),
+}) {
+  if (AuralisGlassAppearance.isLiquid(context)) {
+    return liquid.GlassModalSheet.show<T>(
+      context: context,
+      halfSize: fraction,
+      initialState: liquid.GlassSheetState.half,
+      detents: const {
+        liquid.GlassSheetDetent.medium,
+        liquid.GlassSheetDetent.large,
+      },
+      surfaceStyle: liquid.GlassSurfaceStyle.glass,
+      builder: (context) => Padding(
+        padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(context).bottom),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Padding(
+              padding: const EdgeInsetsDirectional.fromSTEB(18, 4, 8, 0),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      title,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: context.type.titleLarge,
+                    ),
+                  ),
+                  LiquidIcon(
+                    tooltip: context.t('Done'),
+                    onPressed: () => Navigator.pop(context),
+                    icon: const Icon(Icons.close_rounded),
+                  ),
+                ],
+              ),
+            ),
+            Flexible(child: Builder(builder: content)),
+          ],
         ),
-  backgroundColor: Colors.transparent,
-  builder: (context) => Padding(
-    padding: EdgeInsets.fromLTRB(
-      10,
-      8,
-      10,
-      8 + MediaQuery.viewInsetsOf(context).bottom,
-    ),
-    child: SafeArea(
-      top: false,
-      child: Glass(
-        radius: 29,
-        child: ConstrainedBox(
-          constraints: BoxConstraints(
-            maxHeight:
-                (MediaQuery.sizeOf(context).height * fraction -
-                        MediaQuery.viewInsetsOf(context).bottom)
-                    .clamp(180.0, double.infinity)
-                    .toDouble(),
+      ),
+    );
+  }
+  return showModalBottomSheet<T>(
+    context: context,
+    isScrollControlled: true,
+    useSafeArea: true,
+    barrierColor: Colors.black.withValues(alpha: .45),
+    sheetAnimationStyle: MediaQuery.disableAnimationsOf(context)
+        ? AnimationStyle.noAnimation
+        : const AnimationStyle(
+            duration: gentle,
+            reverseDuration: Duration(milliseconds: 190),
           ),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              const SizedBox(height: 9),
-              Container(
-                width: 32,
-                height: 4,
-                decoration: BoxDecoration(
-                  color: context.colors.outline,
-                  borderRadius: BorderRadius.circular(4),
+    backgroundColor: Colors.transparent,
+    builder: (context) => Padding(
+      padding: EdgeInsets.fromLTRB(
+        10,
+        8,
+        10,
+        8 + MediaQuery.viewInsetsOf(context).bottom,
+      ),
+      child: SafeArea(
+        top: false,
+        child: Glass(
+          radius: 29,
+          child: ConstrainedBox(
+            constraints: BoxConstraints(
+              maxHeight:
+                  (MediaQuery.sizeOf(context).height * fraction -
+                          MediaQuery.viewInsetsOf(context).bottom)
+                      .clamp(180.0, double.infinity)
+                      .toDouble(),
+            ),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                const SizedBox(height: 9),
+                Container(
+                  width: 32,
+                  height: 4,
+                  decoration: BoxDecoration(
+                    color: context.colors.outline,
+                    borderRadius: BorderRadius.circular(4),
+                  ),
                 ),
-              ),
-              Padding(
-                padding: const EdgeInsetsDirectional.fromSTEB(18, 4, 8, 0),
-                child: Row(
-                  children: [
-                    Expanded(
-                      child: Text(
-                        title,
-                        maxLines: 2,
-                        overflow: TextOverflow.ellipsis,
-                        style: context.type.titleLarge,
+                Padding(
+                  padding: const EdgeInsetsDirectional.fromSTEB(18, 4, 8, 0),
+                  child: Row(
+                    children: [
+                      Expanded(
+                        child: Text(
+                          title,
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                          style: context.type.titleLarge,
+                        ),
                       ),
-                    ),
-                    LiquidIcon(
-                      tooltip: context.t('Done'),
-                      onPressed: () => Navigator.pop(context),
-                      icon: const Icon(Icons.close_rounded),
-                    ),
-                  ],
+                      LiquidIcon(
+                        tooltip: context.t('Done'),
+                        onPressed: () => Navigator.pop(context),
+                        icon: const Icon(Icons.close_rounded),
+                      ),
+                    ],
+                  ),
                 ),
-              ),
-              Flexible(child: Builder(builder: content)),
-            ],
+                Flexible(child: Builder(builder: content)),
+              ],
+            ),
           ),
         ),
       ),
     ),
-  ),
-);
+  );
+}
 
 Future<T?> options<T>(
   BuildContext context,
@@ -487,29 +602,61 @@ Future<bool> confirm(
   String title,
   String detail,
   String action,
-) async =>
-    (await showDialog<bool>(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: Text(title),
-        content: Text(detail),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context),
-            child: Text(context.t('Cancel')),
-          ),
-          LiquidAction(
-            secondary: true,
-            onPressed: () => Navigator.pop(context, true),
-            label: Text(action, style: TextStyle(color: context.colors.error)),
-          ),
-        ],
-      ),
-    )) ??
-    false;
+) async {
+  if (AuralisGlassAppearance.isLiquid(context)) {
+    return (await liquid.GlassDialog.show<bool>(
+          context: context,
+          title: title,
+          message: detail,
+          barrierDismissible: true,
+          actions: [
+            liquid.GlassDialogAction(
+              label: context.t('Cancel'),
+              onPressed: () =>
+                  Navigator.of(context, rootNavigator: true).pop(false),
+            ),
+            liquid.GlassDialogAction(
+              label: action,
+              isPrimary: true,
+              onPressed: () =>
+                  Navigator.of(context, rootNavigator: true).pop(true),
+            ),
+          ],
+        )) ??
+        false;
+  }
+  return (await showDialog<bool>(
+        context: context,
+        builder: (context) => AlertDialog(
+          title: Text(title),
+          content: Text(detail),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(context),
+              child: Text(context.t('Cancel')),
+            ),
+            LiquidAction(
+              secondary: true,
+              onPressed: () => Navigator.pop(context, true),
+              label: Text(action, style: TextStyle(color: context.colors.error)),
+            ),
+          ],
+        ),
+      )) ??
+      false;
+}
 
 void feedback(BuildContext context, String text) {
   if (!context.mounted) return;
+  if (AuralisGlassAppearance.isLiquid(context)) {
+    liquid.GlassToast.show(
+      context,
+      message: text,
+      type: liquid.GlassToastType.neutral,
+      position: liquid.GlassToastPosition.bottom,
+    );
+    return;
+  }
   ScaffoldMessenger.of(context)
     ..hideCurrentSnackBar()
     ..showSnackBar(
