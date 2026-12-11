@@ -317,6 +317,42 @@ class AppController extends ChangeNotifier {
     await load();
   }
 
+  Future<void> updateTrackMetadata(
+    Track track, {
+    required String title,
+    required String artist,
+    required String album,
+    String? albumArtist,
+    String? genre,
+    int? trackNumber,
+    String? artworkSourcePath,
+  }) async {
+    await library.updateTrackMetadata(
+      trackId: track.id,
+      title: title,
+      artist: artist,
+      album: album,
+      albumArtist: albumArtist,
+      genre: genre,
+      trackNumber: trackNumber,
+      artworkSourcePath: artworkSourcePath,
+    );
+
+    final refreshedTracks = await library.tracks();
+    final updatedTrack = refreshedTracks
+        .where((item) => item.id == track.id)
+        .firstOrNull;
+    if (updatedTrack == null) {
+      throw StateError('The edited track could not be reloaded.');
+    }
+
+    tracks = refreshedTracks;
+    favorites = await library.favorites();
+    playlistTracks = await library.playlistPreviews();
+    playback.updateTrackMetadata(updatedTrack);
+    notifyListeners();
+  }
+
   Future<String?> createPlaylist(String name) async {
     if (name.trim().isEmpty) return null;
     final id = DateTime.now().microsecondsSinceEpoch.toString();
