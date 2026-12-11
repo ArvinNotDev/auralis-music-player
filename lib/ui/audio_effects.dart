@@ -3,7 +3,9 @@ import 'dart:async';
 // ignore: deprecated_member_use
 import 'package:flutter/material.dart';
 import 'package:just_audio/just_audio.dart';
+import 'package:liquid_glass_widgets/liquid_glass_widgets.dart' as liquid;
 
+import '../app/glass_appearance.dart';
 import '../app/strings.dart';
 import '../music/app_controller.dart';
 import 'components.dart';
@@ -195,19 +197,42 @@ class _AudioEffectsPageState extends State<_AudioEffectsPage> {
           Glass(
             blur: false,
             elevation: false,
-            child: SwitchListTile.adaptive(
-              secondary: Icon(
-                Icons.graphic_eq_rounded,
-                color: context.colors.primary,
-              ),
-              title: Text(context.t('Equalizer')),
-              subtitle: Text(
-                context.t('Adjust the sound of the currently playing music.'),
-                style: context.muted,
-              ),
-              value: _isEnabled,
-              onChanged: _toggling ? null : _enabled,
-            ),
+            child: AuralisGlassAppearance.isLiquid(context)
+                ? MergeSemantics(
+                    child: ListTile(
+                      leading: Icon(
+                        Icons.graphic_eq_rounded,
+                        color: context.colors.primary,
+                      ),
+                      title: Text(context.t('Equalizer')),
+                      subtitle: Text(
+                        context.t(
+                          'Adjust the sound of the currently playing music.',
+                        ),
+                        style: context.muted,
+                      ),
+                      trailing: liquid.GlassSwitch(
+                        value: _isEnabled,
+                        onChanged: _toggling ? null : _enabled,
+                        semanticLabel: context.t('Equalizer'),
+                      ),
+                    ),
+                  )
+                : SwitchListTile.adaptive(
+                    secondary: Icon(
+                      Icons.graphic_eq_rounded,
+                      color: context.colors.primary,
+                    ),
+                    title: Text(context.t('Equalizer')),
+                    subtitle: Text(
+                      context.t(
+                        'Adjust the sound of the currently playing music.',
+                      ),
+                      style: context.muted,
+                    ),
+                    value: _isEnabled,
+                    onChanged: _toggling ? null : _enabled,
+                  ),
           ),
           const SizedBox(height: 16),
           SectionTitle(context.t('Presets')),
@@ -279,18 +304,32 @@ class _AudioEffectsPageState extends State<_AudioEffectsPage> {
               quarterTurns: 3,
               child: SizedBox(
                 width: 172,
-                child: Slider(
-                  value: gain.clamp(
-                    parameters.minDecibels,
-                    parameters.maxDecibels,
-                  ),
-                  min: parameters.minDecibels,
-                  max: parameters.maxDecibels,
-                  onChanged: _isEnabled
-                      ? (value) => _previewBand(index, value)
-                      : null,
-                  onChangeEnd: _isEnabled ? (_) => _commit() : null,
-                ),
+                child: AuralisGlassAppearance.isLiquid(context)
+                    ? liquid.GlassSlider(
+                        value: gain.clamp(
+                          parameters.minDecibels,
+                          parameters.maxDecibels,
+                        ),
+                        min: parameters.minDecibels,
+                        max: parameters.maxDecibels,
+                        activeColor: context.colors.primary,
+                        onChanged: _isEnabled
+                            ? (value) => _previewBand(index, value)
+                            : null,
+                        onChangeEnd: _isEnabled ? (_) => _commit() : null,
+                      )
+                    : Slider(
+                        value: gain.clamp(
+                          parameters.minDecibels,
+                          parameters.maxDecibels,
+                        ),
+                        min: parameters.minDecibels,
+                        max: parameters.maxDecibels,
+                        onChanged: _isEnabled
+                            ? (value) => _previewBand(index, value)
+                            : null,
+                        onChangeEnd: _isEnabled ? (_) => _commit() : null,
+                      ),
               ),
             ),
           ),
