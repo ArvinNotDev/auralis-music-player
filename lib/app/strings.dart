@@ -72,6 +72,9 @@ const _fa = <String, String>{
   'Glass blur': 'محوشدگی شیشه‌ای',
   'Turn off backdrop blur for a lighter interface.':
       'برای سبک‌تر شدن رابط، محوشدگی پس‌زمینه را خاموش کنید.',
+  'Interface style': 'سبک رابط',
+  'Frosted Glass': 'شیشه مات',
+  'Liquid Glass': 'شیشه مایع',
   'No matching tags were found in your music.':
       'برچسب مرتبطی در موسیقی شما پیدا نشد.',
   'Unknown folder': 'پوشهٔ ناشناس',
