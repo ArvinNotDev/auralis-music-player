@@ -12,6 +12,7 @@ class LiquidDock extends StatefulWidget {
     required this.onSelect,
     this.liquidGlass = false,
     this.bottomAccessory,
+    this.bottomAccessoryEnabled = true,
     super.key,
   });
 
@@ -20,6 +21,7 @@ class LiquidDock extends StatefulWidget {
   final ValueChanged<int> onSelect;
   final bool liquidGlass;
   final Widget? bottomAccessory;
+  final bool bottomAccessoryEnabled;
 
   @override
   State<LiquidDock> createState() => _LiquidDockState();
@@ -84,6 +86,7 @@ class _LiquidDockState extends State<LiquidDock>
         selectedIndex: widget.index,
         onTabSelected: widget.onSelect,
         bottomAccessory: widget.bottomAccessory,
+        bottomAccessoryEnabled: widget.bottomAccessoryEnabled,
         bottomAccessoryHeight: widget.bottomAccessory == null ? null : 54,
         bottomAccessorySpacing: 8,
         barHeight: 59,
