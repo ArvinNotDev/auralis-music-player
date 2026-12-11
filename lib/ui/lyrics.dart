@@ -4,7 +4,9 @@ import 'dart:convert';
 import 'package:audio_service/audio_service.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
+import 'package:liquid_glass_widgets/liquid_glass_widgets.dart' as liquid;
 
+import '../app/glass_appearance.dart';
 import '../app/strings.dart';
 import '../music/app_controller.dart';
 import '../music/lyrics.dart';
@@ -194,71 +196,81 @@ class _LyricsPanelState extends State<_LyricsPanel> {
         synced = utf8.decode(await readPickedFile(file, maxBytes: 512 * 1024));
         if (!mounted) return;
       }
-      final form = GlobalKey<FormState>();
-      final save = await showDialog<bool>(
-        context: context,
-        builder: (context) => AlertDialog(
-          title: Text(context.t('Edit lyrics')),
-          content: SizedBox(
-            width: 480,
-            child: SingleChildScrollView(
-              child: Form(
-                key: form,
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    TextFormField(
-                      initialValue: plain,
-                      onChanged: (value) => plain = value,
-                      minLines: 3,
-                      maxLines: 7,
-                      keyboardType: TextInputType.multiline,
-                      decoration: InputDecoration(
-                        labelText: context.t('Plain lyrics'),
-                        hintText: context.t('Paste or write the lyrics here'),
-                        alignLabelWithHint: true,
+      final bool? save;
+      if (AuralisGlassAppearance.isLiquid(context)) {
+        final result = await _editLiquidLyrics(plain, synced);
+        save = result.$1;
+        plain = result.$2;
+        synced = result.$3;
+      } else {
+        final form = GlobalKey<FormState>();
+        save = await showDialog<bool>(
+          context: context,
+          builder: (context) => AlertDialog(
+            title: Text(context.t('Edit lyrics')),
+            content: SizedBox(
+              width: 480,
+              child: SingleChildScrollView(
+                child: Form(
+                  key: form,
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      TextFormField(
+                        initialValue: plain,
+                        onChanged: (value) => plain = value,
+                        minLines: 3,
+                        maxLines: 7,
+                        keyboardType: TextInputType.multiline,
+                        decoration: InputDecoration(
+                          labelText: context.t('Plain lyrics'),
+                          hintText: context.t('Paste or write the lyrics here'),
+                          alignLabelWithHint: true,
+                        ),
                       ),
-                    ),
-                    const SizedBox(height: 12),
-                    TextFormField(
-                      initialValue: synced,
-                      onChanged: (value) => synced = value,
-                      minLines: 3,
-                      maxLines: 7,
-                      keyboardType: TextInputType.multiline,
-                      validator: (value) =>
-                          value != null &&
-                              value.trim().isNotEmpty &&
-                              parseLrc(value).isEmpty
-                          ? context.t('Add at least one valid LRC timestamp.')
-                          : null,
-                      decoration: InputDecoration(
-                        labelText: context.t('Synced LRC'),
-                        hintText: '[00:12.40] ♪',
-                        alignLabelWithHint: true,
-                        errorMaxLines: 2,
+                      const SizedBox(height: 12),
+                      TextFormField(
+                        initialValue: synced,
+                        onChanged: (value) => synced = value,
+                        minLines: 3,
+                        maxLines: 7,
+                        keyboardType: TextInputType.multiline,
+                        validator: (value) =>
+                            value != null &&
+                                value.trim().isNotEmpty &&
+                                parseLrc(value).isEmpty
+                            ? context.t(
+                                'Add at least one valid LRC timestamp.',
+                              )
+                            : null,
+                        decoration: InputDecoration(
+                          labelText: context.t('Synced LRC'),
+                          hintText: '[00:12.40] ♪',
+                          alignLabelWithHint: true,
+                          errorMaxLines: 2,
+                        ),
                       ),
-                    ),
-                  ],
+                    ],
+                  ),
                 ),
               ),
             ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.pop(context),
+                child: Text(context.t('Cancel')),
+              ),
+              FilledButton(
+                onPressed: () {
+                  if (form.currentState?.validate() == true)
+                    Navigator.pop(context, true);
+                },
+                child: Text(context.t('Save')),
+              ),
+            ],
           ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(context),
-              child: Text(context.t('Cancel')),
-            ),
-            FilledButton(
-              onPressed: () {
-                if (form.currentState?.validate() == true)
-                  Navigator.pop(context, true);
-              },
-              child: Text(context.t('Save')),
-            ),
-          ],
-        ),
-      );
+        );
+      }
       if (!mounted || save != true) return;
       final library = widget.app.library;
       final lyrics = LyricsRecord(
@@ -281,6 +293,78 @@ class _LyricsPanelState extends State<_LyricsPanel> {
       if (mounted) feedback(context, context.t('Lyrics could not be saved.'));
     } finally {
       if (mounted) setState(() => _editing = false);
+    }
+  }
+
+  Future<(bool, String, String)> _editLiquidLyrics(
+    String plain,
+    String synced,
+  ) async {
+    final plainController = TextEditingController(text: plain);
+    final syncedController = TextEditingController(text: synced);
+    try {
+      final saved = await liquid.GlassDialog.show<bool>(
+        context: context,
+        title: context.t('Edit lyrics'),
+        barrierDismissible: true,
+        content: SizedBox(
+          width: 480,
+          child: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                liquid.GlassTextField(
+                  controller: plainController,
+                  placeholder: context.t('Paste or write the lyrics here'),
+                  minLines: 3,
+                  maxLines: 7,
+                  keyboardType: TextInputType.multiline,
+                  surfaceStyle: liquid.GlassSurfaceStyle.solid,
+                ),
+                const SizedBox(height: 12),
+                liquid.GlassTextField(
+                  controller: syncedController,
+                  placeholder: context.t('Synced LRC'),
+                  minLines: 3,
+                  maxLines: 7,
+                  keyboardType: TextInputType.multiline,
+                  surfaceStyle: liquid.GlassSurfaceStyle.solid,
+                ),
+              ],
+            ),
+          ),
+        ),
+        actions: [
+          liquid.GlassDialogAction(
+            label: context.t('Cancel'),
+            onPressed: () =>
+                Navigator.of(context, rootNavigator: true).pop(false),
+          ),
+          liquid.GlassDialogAction(
+            label: context.t('Save'),
+            isPrimary: true,
+            onPressed: () {
+              final value = syncedController.text.trim();
+              if (value.isNotEmpty && parseLrc(value).isEmpty) {
+                feedback(
+                  context,
+                  context.t('Add at least one valid LRC timestamp.'),
+                );
+                return;
+              }
+              Navigator.of(context, rootNavigator: true).pop(true);
+            },
+          ),
+        ],
+      );
+      return (
+        saved == true,
+        plainController.text,
+        syncedController.text,
+      );
+    } finally {
+      plainController.dispose();
+      syncedController.dispose();
     }
   }
 
