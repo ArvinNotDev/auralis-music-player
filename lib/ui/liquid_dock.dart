@@ -71,7 +71,6 @@ class _LiquidDockState extends State<LiquidDock>
     super.dispose();
   }
 
-  @override
   Widget _buildLiquid(BuildContext context) =>
       liquid.GlassTabBar.bottom(
         tabs: [
