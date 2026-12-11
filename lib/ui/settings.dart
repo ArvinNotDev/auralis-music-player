@@ -219,6 +219,7 @@ class SettingsPage extends StatelessWidget {
   Widget _group(List<Widget> items) {
     if (AuralisGlassAppearance.isLiquid(context)) {
       return liquid.GlassGroupedSection(
+        margin: const EdgeInsets.symmetric(vertical: 6),
         surfaceStyle: liquid.GlassSurfaceStyle.solid,
         children: items,
       );
