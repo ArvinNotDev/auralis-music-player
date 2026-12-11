@@ -392,32 +392,66 @@ class _LyricsPanelState extends State<_LyricsPanel> {
                   ),
                 ),
                 if (_lines.isNotEmpty && current)
-                  IconButton(
+                  LiquidIcon(
                     tooltip: context.t('Follow playback'),
                     isSelected: _follow,
+                    selectedIcon: const Icon(Icons.my_location_rounded),
+                    color: _follow ? context.colors.primary : null,
                     onPressed: _follow ? null : _resumeFollowing,
                     icon: const Icon(Icons.my_location_rounded),
                   ),
-                IconButton(
+                LiquidIcon(
                   tooltip: context.t('Find lyrics online'),
                   onPressed: _busy ? null : () => _load(),
                   icon: const Icon(Icons.travel_explore_rounded),
                 ),
-                PopupMenuButton<bool>(
-                  tooltip: context.t('Edit lyrics'),
-                  enabled: !_busy,
-                  onSelected: (importFile) => _edit(importFile: importFile),
-                  itemBuilder: (context) => [
-                    PopupMenuItem(
-                      value: false,
-                      child: Text(context.t('Edit lyrics')),
-                    ),
-                    PopupMenuItem(
-                      value: true,
-                      child: Text(context.t('Import LRC file')),
-                    ),
-                  ],
-                ),
+                AuralisGlassAppearance.isLiquid(context)
+                    ? LiquidIcon(
+                        tooltip: context.t('Edit lyrics'),
+                        onPressed: _busy
+                            ? null
+                            : () async {
+                                final importFile = await options<bool>(
+                                  context,
+                                  context.t('Edit lyrics'),
+                                  [
+                                    (
+                                      value: false,
+                                      label: context.t('Edit lyrics'),
+                                      icon: Icons.edit_outlined,
+                                      selected: false,
+                                    ),
+                                    (
+                                      value: true,
+                                      label: context.t('Import LRC file'),
+                                      icon: Icons.file_open_outlined,
+                                      selected: false,
+                                    ),
+                                  ],
+                                );
+                                if (!context.mounted || importFile == null) {
+                                  return;
+                                }
+                                await _edit(importFile: importFile);
+                              },
+                        icon: const Icon(Icons.more_vert_rounded),
+                      )
+                    : PopupMenuButton<bool>(
+                        tooltip: context.t('Edit lyrics'),
+                        enabled: !_busy,
+                        onSelected: (importFile) =>
+                            _edit(importFile: importFile),
+                        itemBuilder: (context) => [
+                          PopupMenuItem(
+                            value: false,
+                            child: Text(context.t('Edit lyrics')),
+                          ),
+                          PopupMenuItem(
+                            value: true,
+                            child: Text(context.t('Import LRC file')),
+                          ),
+                        ],
+                      ),
               ],
             ),
             Align(
@@ -577,11 +611,17 @@ class _LyricsPanelState extends State<_LyricsPanel> {
             detail: context.t(
               'Add lyrics yourself, or search again when you are online.',
             ),
-            action: TextButton.icon(
-              onPressed: _busy ? null : () => _edit(),
-              icon: const Icon(Icons.edit_rounded),
-              label: Text(context.t('Add lyrics')),
-            ),
+            action: AuralisGlassAppearance.isLiquid(context)
+                ? LiquidAction.icon(
+                    onPressed: _busy ? null : () => _edit(),
+                    icon: const Icon(Icons.edit_rounded),
+                    label: Text(context.t('Add lyrics')),
+                  )
+                : TextButton.icon(
+                    onPressed: _busy ? null : () => _edit(),
+                    icon: const Icon(Icons.edit_rounded),
+                    label: Text(context.t('Add lyrics')),
+                  ),
           ),
       ],
     );
