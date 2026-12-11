@@ -667,7 +667,9 @@ class _SettingsActionState extends State<_SettingsAction> {
     onPressed: _activate,
     icon: AnimatedRotation(
       turns: _turns,
-      duration: const Duration(milliseconds: 380),
+      duration: MediaQuery.disableAnimationsOf(context)
+          ? Duration.zero
+          : const Duration(milliseconds: 380),
       curve: Curves.easeOutBack,
       child: const Icon(Icons.settings_outlined),
     ),
