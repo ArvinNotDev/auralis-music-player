@@ -66,7 +66,7 @@ with Dart 3.14 or newer.
 
 ## Build and run
 
-Use Flutter stable with Dart 3.14 or newer and an Android SDK. Public Dart
+Use Flutter 3.41 or newer, Dart 3.14 or newer, and an Android SDK. Public Dart
 packages resolve from the official `https://pub.dev` registry.
 
 ```sh
