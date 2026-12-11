@@ -3,7 +3,9 @@ import 'package:flutter/foundation.dart';
 // ignore: deprecated_member_use
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:liquid_glass_widgets/liquid_glass_widgets.dart' as liquid;
 
+import '../app/glass_appearance.dart';
 import 'theme_customizer.dart';
 import '../app/strings.dart';
 import '../music/app_controller.dart';
@@ -113,15 +115,35 @@ class SettingsPage extends StatelessWidget {
               () => _glassMode(context),
             ),
             if (!app.liquidGlassMode)
-              SwitchListTile(
-                secondary: const Icon(Icons.blur_on_rounded),
-                title: Text(context.t('Glass blur')),
-                subtitle: Text(
-                  context.t('Turn off backdrop blur for a lighter interface.'),
+              MergeSemantics(
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: ListTile(
+                        leading: const Icon(Icons.blur_on_rounded),
+                        title: Text(context.t('Glass blur')),
+                        subtitle: Text(
+                          context.t(
+                            'Turn off backdrop blur for a lighter interface.',
+                          ),
+                          style: context.muted,
+                        ),
+                      ),
+                    ),
+                    Padding(
+                      padding: const EdgeInsetsDirectional.only(end: 18),
+                      child: app.liquidGlassMode
+                          ? const SizedBox.shrink()
+                          : Switch.adaptive(
+                              value: app.glassEffects,
+                              onChanged: (enabled) => attempt(
+                                context,
+                                () => app.setGlassEffects(enabled),
+                              ),
+                            ),
+                    ),
+                  ],
                 ),
-                value: app.glassEffects,
-                onChanged: (enabled) =>
-                    attempt(context, () => app.setGlassEffects(enabled)),
               ),
             _setting(
               context,
@@ -220,19 +242,30 @@ class SettingsPage extends StatelessWidget {
     ),
   );
 
-  Widget _group(List<Widget> items) => Glass(
-    radius: 23,
-    blur: false,
-    elevation: false,
-    child: Column(
-      children: [
-        for (final (index, item) in items.indexed) ...[
-          if (index != 0) const Divider(indent: 18, endIndent: 18),
-          item,
+  Widget _group(List<Widget> items) {
+    if (AuralisGlassAppearance.isLiquid(context)) {
+      return liquid.GlassGroupedSection(
+        surfaceStyle: liquid.GlassSurfaceStyle.solid,
+        children: [
+          for (final item in items)
+            if (item is! Divider) item,
         ],
-      ],
-    ),
-  );
+      );
+    }
+    return Glass(
+      radius: 23,
+      blur: false,
+      elevation: false,
+      child: Column(
+        children: [
+          for (final (index, item) in items.indexed) ...[
+            if (index != 0) const Divider(indent: 18, endIndent: 18),
+            item,
+          ],
+        ],
+      ),
+    );
+  }
 
   Widget _setting(
     BuildContext context,
