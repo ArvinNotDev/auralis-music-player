@@ -1214,14 +1214,16 @@ class _MarqueeMotionState extends State<_MarqueeMotion>
             child: AnimatedBuilder(
               animation: _progress,
               child: RepaintBoundary(
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  textDirection: TextDirection.ltr,
-                  children: [
-                    _textCopy(),
-                    const SizedBox(width: _gap),
-                    ExcludeSemantics(child: _textCopy()),
-                  ],
+                child: ExcludeSemantics(
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    textDirection: TextDirection.ltr,
+                    children: [
+                      _textCopy(),
+                      const SizedBox(width: _gap),
+                      _textCopy(),
+                    ],
+                  ),
                 ),
               ),
               builder: (context, child) => Transform.translate(
