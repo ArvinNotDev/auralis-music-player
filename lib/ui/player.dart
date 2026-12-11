@@ -1130,21 +1130,9 @@ class _PlayerOptionsMenu extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final menuItems = <({String value, String label, IconData icon})>[
-      (
-        value: 'queue',
-        label: 'Queue',
-        icon: Icons.queue_music_rounded,
-      ),
-      (
-        value: 'effects',
-        label: 'Audio effects',
-        icon: Icons.equalizer_rounded,
-      ),
-      (
-        value: 'speed',
-        label: 'Playback speed',
-        icon: Icons.speed_rounded,
-      ),
+      (value: 'queue', label: 'Queue', icon: Icons.queue_music_rounded),
+      (value: 'effects', label: 'Audio effects', icon: Icons.equalizer_rounded),
+      (value: 'speed', label: 'Playback speed', icon: Icons.speed_rounded),
       if (item != null)
         (
           value: 'editMetadata',
@@ -1226,10 +1214,7 @@ class _PlayerOptionsMenu extends StatelessWidget {
         for (final entry in menuItems)
           PopupMenuItem(
             value: entry.value,
-            child: _MenuOption(
-              icon: entry.icon,
-              label: entry.label,
-            ),
+            child: _MenuOption(icon: entry.icon, label: entry.label),
           ),
       ],
     );
