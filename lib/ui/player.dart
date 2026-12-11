@@ -128,7 +128,7 @@ class _MiniPlayerState extends State<MiniPlayer> {
   void _updateVerticalDrag(DragUpdateDetails details) {
     _verticalOffset = (_verticalOffset + details.delta.dy).clamp(
       -220.0,
-      28.0,
+      220.0,
     );
   }
 
