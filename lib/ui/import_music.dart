@@ -1,6 +1,8 @@
 // ignore: deprecated_member_use
 import 'package:flutter/material.dart';
+import 'package:liquid_glass_widgets/liquid_glass_widgets.dart' as liquid;
 
+import '../app/glass_appearance.dart';
 import '../app/strings.dart';
 import '../music/app_controller.dart';
 import '../music/device_discovery.dart';
@@ -59,31 +61,51 @@ class _ImportPageState extends State<_ImportPage> {
             _DeviceScan(app: widget.app),
             const SizedBox(height: 18),
             SectionTitle(context.t('Manual import')),
-            Card(
-              child: Column(
-                children: [
-                  ListTile(
-                    leading: const Icon(Icons.audio_file_outlined),
-                    title: Text(context.t('Choose files')),
-                    subtitle: Text(
-                      context.t('Choose one or more audio files.'),
+            AuralisGlassAppearance.isLiquid(context)
+                ? liquid.GlassGroupedSection(
+                    surfaceStyle: liquid.GlassSurfaceStyle.solid,
+                    children: [
+                      liquid.GlassListTile(
+                        leading: const Icon(Icons.audio_file_outlined),
+                        title: Text(context.t('Choose files')),
+                        subtitle: Text(context.t('Choose one or more audio files.')),
+                        onTap: busy ? null : () => _import(folder: false),
+                      ),
+                      liquid.GlassListTile(
+                        leading: const Icon(Icons.folder_open_rounded),
+                        title: Text(context.t('Choose a folder')),
+                        subtitle: Text(
+                          context.t('Include audio files in its subfolders.'),
+                        ),
+                        onTap: busy ? null : () => _import(folder: true),
+                      ),
+                    ],
+                  )
+                : Card(
+                    child: Column(
+                      children: [
+                        ListTile(
+                          leading: const Icon(Icons.audio_file_outlined),
+                          title: Text(context.t('Choose files')),
+                          subtitle: Text(
+                            context.t('Choose one or more audio files.'),
+                          ),
+                          enabled: !busy,
+                          onTap: busy ? null : () => _import(folder: false),
+                        ),
+                        const Divider(indent: 16, endIndent: 16),
+                        ListTile(
+                          leading: const Icon(Icons.folder_open_rounded),
+                          title: Text(context.t('Choose a folder')),
+                          subtitle: Text(
+                            context.t('Include audio files in its subfolders.'),
+                          ),
+                          enabled: !busy,
+                          onTap: busy ? null : () => _import(folder: true),
+                        ),
+                      ],
                     ),
-                    enabled: !busy,
-                    onTap: busy ? null : () => _import(folder: false),
                   ),
-                  const Divider(indent: 16, endIndent: 16),
-                  ListTile(
-                    leading: const Icon(Icons.folder_open_rounded),
-                    title: Text(context.t('Choose a folder')),
-                    subtitle: Text(
-                      context.t('Include audio files in its subfolders.'),
-                    ),
-                    enabled: !busy,
-                    onTap: busy ? null : () => _import(folder: true),
-                  ),
-                ],
-              ),
-            ),
             const SizedBox(height: 15),
             AnimatedSwitcher(
               duration: MediaQuery.disableAnimationsOf(context)
@@ -102,7 +124,13 @@ class _ImportPageState extends State<_ImportPage> {
                               style: context.type.titleMedium,
                             ),
                             const SizedBox(height: 12),
-                            const LinearProgressIndicator(),
+                            AuralisGlassAppearance.isLiquid(context)
+                                ? const liquid.GlassProgressIndicator.linear(
+                                    height: 3,
+                                    useOwnLayer: true,
+                                    quality: liquid.GlassQuality.standard,
+                                  )
+                                : const LinearProgressIndicator(),
                           ],
                         ),
                       ),
@@ -196,10 +224,17 @@ class _DeviceScan extends StatelessWidget {
             ),
             if (scan.scanning) ...[
               const SizedBox(height: 14),
-              LinearProgressIndicator(
-                minHeight: 3,
-                semanticsLabel: context.t('Scanning device library…'),
-              ),
+              AuralisGlassAppearance.isLiquid(context)
+                  ? liquid.GlassProgressIndicator.linear(
+                      height: 3,
+                      useOwnLayer: true,
+                      quality: liquid.GlassQuality.standard,
+                      semanticLabel: context.t('Scanning device library…'),
+                    )
+                  : LinearProgressIndicator(
+                      minHeight: 3,
+                      semanticsLabel: context.t('Scanning device library…'),
+                    ),
               const SizedBox(height: 8),
               Text(
                 '${context.t('Records checked')}: ${context.digits(scan.examined)}',
