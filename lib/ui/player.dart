@@ -360,9 +360,7 @@ class _MiniPlayerState extends State<MiniPlayer> {
                                               SizedBox.square(
                                                 key: _artworkKey,
                                                 dimension: 44,
-                                                child: ValueListenableBuilder<
-                                                  bool
-                                                >(
+                                                child: ValueListenableBuilder<bool>(
                                                   valueListenable:
                                                       _artworkFlightActive,
                                                   child: Hero(
