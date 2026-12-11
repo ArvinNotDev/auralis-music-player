@@ -164,7 +164,10 @@ class _MaterialShellState extends State<_MaterialShell>
                 : SystemUiOverlayStyle.light)
             .copyWith(
               statusBarColor: Colors.transparent,
+              statusBarIconBrightness: Brightness.light,
+              statusBarBrightness: Brightness.dark,
               systemNavigationBarColor: Colors.transparent,
+              systemNavigationBarIconBrightness: Brightness.light,
               systemNavigationBarContrastEnforced: false,
               systemStatusBarContrastEnforced: false,
               systemNavigationBarDividerColor: Colors.transparent,
@@ -344,6 +347,48 @@ class _AuralisShellState extends State<AuralisShell>
                             );
                           })
                           .toList(growable: false),
+                ),
+                PositionedDirectional(
+                  top: 0,
+                  start: 0,
+                  end: 0,
+                  height: MediaQuery.paddingOf(context).top + 62,
+                  child: IgnorePointer(
+                    child: DecoratedBox(
+                      decoration: BoxDecoration(
+                        gradient: LinearGradient(
+                          begin: Alignment.topCenter,
+                          end: Alignment.bottomCenter,
+                          colors: [
+                            Colors.black.withValues(alpha: .48),
+                            Colors.transparent,
+                          ],
+                          stops: const [0, 1],
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+                PositionedDirectional(
+                  bottom: 0,
+                  start: 0,
+                  end: 0,
+                  height: MediaQuery.paddingOf(context).bottom + 122,
+                  child: IgnorePointer(
+                    child: DecoratedBox(
+                      decoration: BoxDecoration(
+                        gradient: LinearGradient(
+                          begin: Alignment.topCenter,
+                          end: Alignment.bottomCenter,
+                          colors: [
+                            Colors.transparent,
+                            Colors.black.withValues(alpha: .58),
+                          ],
+                          stops: const [0, 1],
+                        ),
+                      ),
+                    ),
+                  ),
                 ),
                 PositionedDirectional(
                   top: MediaQuery.paddingOf(context).top,
