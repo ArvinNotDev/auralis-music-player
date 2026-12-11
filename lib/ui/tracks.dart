@@ -1,7 +1,9 @@
 import 'package:audio_service/audio_service.dart';
 // ignore: deprecated_member_use
 import 'package:flutter/material.dart';
+import 'package:liquid_glass_widgets/liquid_glass_widgets.dart' as liquid;
 
+import '../app/glass_appearance.dart';
 import '../app/strings.dart';
 import '../music/app_controller.dart';
 import '../music/track.dart';
@@ -287,11 +289,60 @@ Future<void> choosePlaylist(
   }
 }
 
-Future<String?> playlistName(BuildContext context, {String? initial}) =>
-    showDialog<String>(
-      context: context,
-      builder: (_) => _PlaylistNameDialog(initial: initial),
+Future<String?> playlistName(BuildContext context, {String? initial}) {
+  if (AuralisGlassAppearance.isLiquid(context)) {
+    final input = TextEditingController(text: initial);
+    final title = context.t(
+      initial == null ? 'New playlist' : 'Rename playlist',
     );
+    Future<void> save() async {
+      final name = input.text.trim();
+      if (name.isEmpty) {
+        feedback(context, context.t('Enter a name for this playlist.'));
+        return;
+      }
+      Navigator.of(context, rootNavigator: true).pop(name);
+    }
+
+    return liquid.GlassDialog.show<String>(
+      context: context,
+      title: title,
+      barrierDismissible: true,
+      content: Padding(
+        padding: const EdgeInsets.only(top: 12),
+        child: liquid.GlassTextField(
+          controller: input,
+          placeholder: context.t('Playlist name'),
+          maxLength: 90,
+          autofocus: true,
+          textInputAction: TextInputAction.done,
+          onSubmitted: (_) => save(),
+          textStyle: context.type.bodyLarge?.copyWith(
+            color: context.colors.onSurface,
+          ),
+          placeholderStyle: context.muted,
+          surfaceStyle: liquid.GlassSurfaceStyle.solid,
+        ),
+      ),
+      actions: [
+        liquid.GlassDialogAction(
+          label: context.t('Cancel'),
+          onPressed: () =>
+              Navigator.of(context, rootNavigator: true).pop(),
+        ),
+        liquid.GlassDialogAction(
+          label: context.t(initial == null ? 'Create' : 'Save'),
+          isPrimary: true,
+          onPressed: save,
+        ),
+      ],
+    ).whenComplete(input.dispose);
+  }
+  return showDialog<String>(
+    context: context,
+    builder: (_) => _PlaylistNameDialog(initial: initial),
+  );
+}
 
 class _PlaylistNameDialog extends StatefulWidget {
   const _PlaylistNameDialog({this.initial});
