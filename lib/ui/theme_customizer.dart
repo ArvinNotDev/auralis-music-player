@@ -930,22 +930,49 @@ class _ColorPickerContentsState extends State<_ColorPickerContents> {
           ),
         ),
         const SizedBox(height: 13),
-        TextField(
-          controller: _hexController,
-          maxLength: 6,
-          textCapitalization: TextCapitalization.characters,
-          keyboardType: TextInputType.visiblePassword,
-          inputFormatters: [
-            FilteringTextInputFormatter.allow(RegExp('[0-9a-fA-F]')),
-            LengthLimitingTextInputFormatter(6),
-          ],
-          decoration: InputDecoration(
-            labelText: context.t('HEX color'),
-            prefixText: '#',
-            counterText: '',
+        if (AuralisGlassAppearance.isLiquid(context)) ...[
+          Text(
+            context.t('HEX color'),
+            style: context.type.labelLarge,
           ),
-          onChanged: _setFromHex,
-        ),
+          const SizedBox(height: 5),
+          liquid.GlassTextField(
+            controller: _hexController,
+            placeholder: 'RRGGBB',
+            prefixIcon: const Text('#'),
+            maxLength: 6,
+            textCapitalization: TextCapitalization.characters,
+            keyboardType: TextInputType.visiblePassword,
+            inputFormatters: [
+              FilteringTextInputFormatter.allow(RegExp('[0-9a-fA-F]')),
+              LengthLimitingTextInputFormatter(6),
+            ],
+            onChanged: _setFromHex,
+            useOwnLayer: true,
+            quality: liquid.GlassQuality.standard,
+            surfaceStyle: liquid.GlassSurfaceStyle.glass,
+            textStyle: context.type.bodyLarge?.copyWith(
+              color: context.colors.onSurface,
+            ),
+            placeholderStyle: context.muted,
+          ),
+        ] else
+          TextField(
+            controller: _hexController,
+            maxLength: 6,
+            textCapitalization: TextCapitalization.characters,
+            keyboardType: TextInputType.visiblePassword,
+            inputFormatters: [
+              FilteringTextInputFormatter.allow(RegExp('[0-9a-fA-F]')),
+              LengthLimitingTextInputFormatter(6),
+            ],
+            decoration: InputDecoration(
+              labelText: context.t('HEX color'),
+              prefixText: '#',
+              counterText: '',
+            ),
+            onChanged: _setFromHex,
+          ),
         const SizedBox(height: 8),
         _ColorSlider(
           label: 'Hue',
@@ -969,10 +996,19 @@ class _ColorPickerContentsState extends State<_ColorPickerContents> {
           onChanged: (value) => _setFromHsv(_hsv.withValue(value)),
         ),
         const SizedBox(height: 8),
-        FilledButton(
-          onPressed: _hexValid ? () => Navigator.of(context).pop(_color) : null,
-          child: Text(context.t('Use this color')),
-        ),
+        AuralisGlassAppearance.isLiquid(context)
+            ? LiquidAction(
+                onPressed: _hexValid
+                    ? () => Navigator.of(context).pop(_color)
+                    : null,
+                label: Text(context.t('Use this color')),
+              )
+            : FilledButton(
+                onPressed: _hexValid
+                    ? () => Navigator.of(context).pop(_color)
+                    : null,
+                child: Text(context.t('Use this color')),
+              ),
       ],
     ),
   );
@@ -1006,12 +1042,21 @@ class _ColorSlider extends StatelessWidget {
           ),
         ],
       ),
-      Slider(
-        value: value.clamp(min, max).toDouble(),
-        min: min,
-        max: max,
-        onChanged: onChanged,
-      ),
+      AuralisGlassAppearance.isLiquid(context)
+          ? liquid.GlassSlider(
+              value: value.clamp(min, max).toDouble(),
+              min: min,
+              max: max,
+              activeColor: context.colors.primary,
+              quality: liquid.GlassQuality.standard,
+              onChanged: onChanged,
+            )
+          : Slider(
+              value: value.clamp(min, max).toDouble(),
+              min: min,
+              max: max,
+              onChanged: onChanged,
+            ),
     ],
   );
 }
