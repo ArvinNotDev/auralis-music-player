@@ -452,7 +452,7 @@ class _AnimatedRecentShelfState extends State<_AnimatedRecentShelf> {
                 .toDouble();
     return SizeTransition(
       axis: Axis.horizontal,
-      axisAlignment: rtl ? 1 : -1,
+      axisAlignment: rtl ? 1.0 : -1.0,
       sizeFactor: animation,
       child: FadeTransition(
         opacity: animation,
