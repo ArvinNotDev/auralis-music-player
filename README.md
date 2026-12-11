@@ -41,6 +41,26 @@ views, persistent folder permissions, lyrics, equalizer, sleep timer, listening
 statistics, and Persian localization are not implemented yet. Android playback
 and file access still need device-level verification.
 
+## Interface appearance
+
+Auralis includes two independently selectable interface appearances:
+
+- **Frosted Glass** is the default and preserves the original lightweight, restrained blur design.
+- **Liquid Glass** uses the upstream
+  [liquid_glass_widgets](https://github.com/sdegenaar/liquid_glass_widgets)
+  components for floating navigation, playback controls, buttons, switches,
+  sliders, search, sheets, dialogs, and feedback. Dense scrolling content uses
+  solid surfaces to keep rendering costs controlled.
+
+The selected appearance is stored locally and can be changed at any time in
+**Settings → Appearance → Interface style**. The original Frosted Glass mode
+remains available without removing the Liquid Glass dependency.
+
+The Liquid Glass dependency is pinned to upstream commit
+`7d65fef452126989c92968b69f2b3498a044b113` to keep builds reproducible.
+This package requires Flutter 3.41 or newer; Auralis itself uses Flutter stable
+with Dart 3.14 or newer.
+
 ## Build and run
 
 Use Flutter stable with Dart 3.14 or newer and an Android SDK. Public Dart
