@@ -387,11 +387,12 @@ Future<AppController> initializeApp() async {
   final handler = await AudioService.init(
     builder: AuralisPlaybackHandler.new,
     config: AudioServiceConfig(
-      androidNotificationChannelId: 'dev.auralis.music.playback',
+      androidNotificationChannelId: 'dev.auralis.music.playback.v2',
       androidNotificationChannelName: 'Auralis playback',
       androidNotificationChannelDescription:
           'Music playback controls and current track information',
       notificationColor: notificationAccent,
+      androidNotificationIcon: 'drawable/auralis_notification',
       // Keep the foreground service and its notification visible when paused.
       // audio_service requires ongoing=true to be paired with stop-on-pause.
       androidNotificationOngoing: false,

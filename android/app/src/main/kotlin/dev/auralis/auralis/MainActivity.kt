@@ -1,16 +1,60 @@
 package dev.auralis.auralis
 
+import android.Manifest
+import android.content.pm.PackageManager
+import android.os.Build
 import com.ryanheise.audioservice.AudioServiceActivity
 import dev.auralis.discovery.AuralisMediaDiscovery
 import io.flutter.embedding.engine.FlutterEngine
+import io.flutter.plugin.common.MethodChannel
 
 class MainActivity : AudioServiceActivity() {
     private var mediaDiscovery: AuralisMediaDiscovery? = null
+    private var notificationPermissionResult: MethodChannel.Result? = null
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
         mediaDiscovery?.close()
         mediaDiscovery = AuralisMediaDiscovery(this, flutterEngine.dartExecutor.binaryMessenger)
+
+        MethodChannel(
+            flutterEngine.dartExecutor.binaryMessenger,
+            NOTIFICATION_CHANNEL,
+        ).setMethodCallHandler { call, result ->
+            when (call.method) {
+                "requestPermission" -> requestNotificationPermission(result)
+                else -> result.notImplemented()
+            }
+        }
+    }
+
+    private fun requestNotificationPermission(result: MethodChannel.Result) {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) {
+            result.success(true)
+            return
+        }
+
+        if (checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) ==
+            PackageManager.PERMISSION_GRANTED
+        ) {
+            result.success(true)
+            return
+        }
+
+        if (notificationPermissionResult != null) {
+            result.error(
+                "request_in_progress",
+                "A notification permission request is already in progress.",
+                null,
+            )
+            return
+        }
+
+        notificationPermissionResult = result
+        requestPermissions(
+            arrayOf(Manifest.permission.POST_NOTIFICATIONS),
+            NOTIFICATION_PERMISSION_REQUEST_CODE,
+        )
     }
 
     override fun cleanUpFlutterEngine(flutterEngine: FlutterEngine) {
@@ -25,6 +69,18 @@ class MainActivity : AudioServiceActivity() {
         grantResults: IntArray,
     ) {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults)
+
+        if (requestCode == NOTIFICATION_PERMISSION_REQUEST_CODE) {
+            val granted = grantResults.firstOrNull() == PackageManager.PERMISSION_GRANTED
+            notificationPermissionResult?.success(granted)
+            notificationPermissionResult = null
+        }
+
         mediaDiscovery?.onRequestPermissionsResult(requestCode)
+    }
+
+    private companion object {
+        const val NOTIFICATION_CHANNEL = "dev.auralis.auralis/notifications"
+        const val NOTIFICATION_PERMISSION_REQUEST_CODE = 4107
     }
 }

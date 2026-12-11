@@ -1,4 +1,5 @@
 // ignore: deprecated_member_use
+import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
@@ -15,6 +16,22 @@ import 'ui/player.dart';
 import 'ui/playlists.dart';
 import 'ui/search.dart';
 import 'ui/settings.dart';
+
+const MethodChannel _notificationPermissionChannel = MethodChannel(
+  'dev.auralis.auralis/notifications',
+);
+
+Future<void> _requestNotificationPermission() async {
+  try {
+    await _notificationPermissionChannel.invokeMethod<bool>(
+      'requestPermission',
+    );
+  } on PlatformException catch (error) {
+    debugPrint('Notification permission request failed: ${error.message}');
+  } on MissingPluginException {
+    // The Android permission bridge is unavailable on other platforms.
+  }
+}
 
 void main() {
   WidgetsFlutterBinding.ensureInitialized();
@@ -214,7 +231,10 @@ class _AuralisShellState extends State<AuralisShell>
     super.initState();
     WidgetsBinding.instance.addObserver(this);
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted) app.discovery.resume();
+      if (mounted) {
+        app.discovery.resume();
+        unawaited(_requestNotificationPermission());
+      }
     });
   }
 
