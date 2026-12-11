@@ -188,7 +188,16 @@ class _LibraryPageState extends State<LibraryPage> {
                         ),
                         child: Row(
                           children: [
-                            for (final item in CollectionTab.values.take(7))
+                            for (final item in [
+                              CollectionTab.songs,
+                              CollectionTab.albums,
+                              CollectionTab.favorites,
+                              CollectionTab.artists,
+                              CollectionTab.albumArtists,
+                              CollectionTab.genres,
+                              CollectionTab.folders,
+                              CollectionTab.playlists,
+                            ])
                               Padding(
                                 padding: const EdgeInsetsDirectional.only(
                                   end: 7,
