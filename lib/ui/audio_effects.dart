@@ -213,6 +213,7 @@ class _AudioEffectsPageState extends State<_AudioEffectsPage> {
                       ),
                       trailing: liquid.GlassSwitch(
                         value: _isEnabled,
+                        activeColor: context.colors.primary,
                         onChanged: _toggling ? null : _enabled,
                         semanticLabel: context.t('Equalizer'),
                       ),
