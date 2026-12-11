@@ -115,35 +115,15 @@ class SettingsPage extends StatelessWidget {
               () => _glassMode(context),
             ),
             if (!app.liquidGlassMode)
-              MergeSemantics(
-                child: Row(
-                  children: [
-                    Expanded(
-                      child: ListTile(
-                        leading: const Icon(Icons.blur_on_rounded),
-                        title: Text(context.t('Glass blur')),
-                        subtitle: Text(
-                          context.t(
-                            'Turn off backdrop blur for a lighter interface.',
-                          ),
-                          style: context.muted,
-                        ),
-                      ),
-                    ),
-                    Padding(
-                      padding: const EdgeInsetsDirectional.only(end: 18),
-                      child: app.liquidGlassMode
-                          ? const SizedBox.shrink()
-                          : Switch.adaptive(
-                              value: app.glassEffects,
-                              onChanged: (enabled) => attempt(
-                                context,
-                                () => app.setGlassEffects(enabled),
-                              ),
-                            ),
-                    ),
-                  ],
+              SwitchListTile(
+                secondary: const Icon(Icons.blur_on_rounded),
+                title: Text(context.t('Glass blur')),
+                subtitle: Text(
+                  context.t('Turn off backdrop blur for a lighter interface.'),
                 ),
+                value: app.glassEffects,
+                onChanged: (enabled) =>
+                    attempt(context, () => app.setGlassEffects(enabled)),
               ),
             _setting(
               context,
