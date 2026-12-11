@@ -220,15 +220,15 @@ class _QuickPageScrollPhysics extends PageScrollPhysics {
   @override
   SpringDescription get spring => const SpringDescription(
     mass: .5,
-    stiffness: 320,
-    damping: 42,
+    stiffness: 400,
+    damping: 23,
   );
 
   @override
-  double get minFlingDistance => 14;
+  double get minFlingDistance => 10;
 
   @override
-  double get minFlingVelocity => 120;
+  double get minFlingVelocity => 100;
 }
 
 enum _Destination {

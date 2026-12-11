@@ -218,7 +218,6 @@ const _fa = <String, String>{
   'The audio file will be permanently deleted from this device and removed from your Auralis library and playlists.':
       'فایل صوتی برای همیشه از دستگاه حذف و از کتابخانه و فهرست‌های آرالیس پاک می‌شود.',
   'Track deleted': 'آهنگ حذف شد',
-  'Track title': 'عنوان آهنگ',
   'File name': 'نام فایل',
   'Availability': 'وضعیت دسترسی',
   'Available': 'در دسترس',

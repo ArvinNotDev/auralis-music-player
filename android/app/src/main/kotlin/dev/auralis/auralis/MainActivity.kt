@@ -246,11 +246,6 @@ class MainActivity : AudioServiceActivity() {
             put(MediaStore.Audio.Media.DISPLAY_NAME, safeName)
             put(MediaStore.Audio.Media.MIME_TYPE, mime)
             put(MediaStore.Audio.Media.RELATIVE_PATH, "$folder/Auralis")
-            put(MediaStore.Audio.Media.IS_RINGTONE, if (ringtone) 1 else 0)
-            put(MediaStore.Audio.Media.IS_NOTIFICATION, if (ringtone) 0 else 1)
-            put(MediaStore.Audio.Media.IS_ALARM, 0)
-            put(MediaStore.Audio.Media.IS_MUSIC, 0)
-            put(MediaStore.Audio.Media.IS_PODCAST, 0)
             put(MediaStore.MediaColumns.IS_PENDING, 1)
         }
         val collection = MediaStore.Audio.Media.getContentUri(
