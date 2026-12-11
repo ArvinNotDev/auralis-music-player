@@ -2,6 +2,9 @@ import 'dart:ui' as ui;
 
 // ignore: deprecated_member_use
 import 'package:flutter/material.dart';
+import 'package:liquid_glass_widgets/liquid_glass_widgets.dart' as liquid;
+
+import '../app/glass_appearance.dart';
 
 /// Lightweight edge treatment shared by artwork fallbacks and frosted chrome.
 /// It avoids animated refraction and multi-pass light simulation.
@@ -82,6 +85,34 @@ class Glass extends StatelessWidget {
   Widget build(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
     final light = colors.brightness == Brightness.light;
+    if (AuralisGlassAppearance.isLiquid(context)) {
+      final shape = liquid.LiquidRoundedSuperellipse(
+        borderRadius: radius,
+      );
+      if (!blur) {
+        final solidColor = accented
+            ? Color.alphaBlend(
+                colors.primary.withValues(alpha: light ? .10 : .15),
+                colors.surfaceContainerHigh,
+              )
+            : null;
+        return liquid.GlassContainer.card(
+          padding: EdgeInsets.zero,
+          shape: shape,
+          surfaceStyle: liquid.GlassSurfaceStyle.solid,
+          color: solidColor,
+          child: child,
+        );
+      }
+      return liquid.GlassContainer(
+        useOwnLayer: true,
+        quality: liquid.GlassQuality.standard,
+        shape: shape,
+        clipBehavior: Clip.antiAlias,
+        allowElevation: elevation,
+        child: child,
+      );
+    }
     final shape = BorderRadius.circular(radius);
     final useBlur = blur && GlassQuality.of(context);
     final tint = accented
@@ -161,22 +192,47 @@ class _LiquidPressState extends State<LiquidPress> {
   }
 
   @override
-  Widget build(BuildContext context) => GestureDetector(
-    behavior: HitTestBehavior.opaque,
-    onTap: widget.onTap,
-    onLongPress: widget.onLongPress,
-    onTapDown: widget.onTap == null ? null : (_) => _setPressed(true),
-    onTapUp: widget.onTap == null ? null : (_) => _setPressed(false),
-    onTapCancel: () => _setPressed(false),
-    child: AnimatedScale(
-      scale: _pressed ? 1 - widget.strength : 1,
-      duration: MediaQuery.disableAnimationsOf(context)
-          ? Duration.zero
-          : const Duration(milliseconds: 105),
-      curve: Curves.easeOutCubic,
-      child: widget.child,
-    ),
-  );
+  Widget build(BuildContext context) {
+    if (AuralisGlassAppearance.isLiquid(context)) {
+      final button = liquid.GlassButton.custom(
+        onTap: widget.onTap ?? () {},
+        enabled: widget.onTap != null,
+        width: null,
+        height: null,
+        shape: liquid.LiquidRoundedSuperellipse(
+          borderRadius: widget.radius,
+        ),
+        useOwnLayer: true,
+        quality: liquid.GlassQuality.standard,
+        style: liquid.GlassButtonStyle.transparent,
+        interactionScale: 1 - widget.strength,
+        stretch: .12,
+        child: widget.child,
+      );
+      return widget.onLongPress == null
+          ? button
+          : GestureDetector(
+              onLongPress: widget.onLongPress,
+              child: button,
+            );
+    }
+    return GestureDetector(
+      behavior: HitTestBehavior.opaque,
+      onTap: widget.onTap,
+      onLongPress: widget.onLongPress,
+      onTapDown: widget.onTap == null ? null : (_) => _setPressed(true),
+      onTapUp: widget.onTap == null ? null : (_) => _setPressed(false),
+      onTapCancel: () => _setPressed(false),
+      child: AnimatedScale(
+        scale: _pressed ? 1 - widget.strength : 1,
+        duration: MediaQuery.disableAnimationsOf(context)
+            ? Duration.zero
+            : const Duration(milliseconds: 105),
+        curve: Curves.easeOutCubic,
+        child: widget.child,
+      ),
+    );
+  }
 }
 
 class LiquidIcon extends StatelessWidget {
@@ -220,6 +276,60 @@ class LiquidIcon extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
+    if (AuralisGlassAppearance.isLiquid(context)) {
+      final glyph = IconTheme.merge(
+        data: IconThemeData(
+          size: iconSize,
+          color: onPressed == null
+              ? colors.onSurface.withValues(alpha: .38)
+              : color ?? (prominent ? colors.onPrimary : colors.onSurface),
+        ),
+        child: AnimatedSwitcher(
+          duration: MediaQuery.disableAnimationsOf(context)
+              ? Duration.zero
+              : const Duration(milliseconds: 145),
+          switchInCurve: Curves.easeOutCubic,
+          switchOutCurve: Curves.easeInCubic,
+          transitionBuilder: (child, animation) => FadeTransition(
+            opacity: animation,
+            child: ScaleTransition(
+              scale: Tween(begin: .92, end: 1.0).animate(animation),
+              child: child,
+            ),
+          ),
+          child: KeyedSubtree(
+            key: ValueKey(isSelected),
+            child: isSelected == true ? selectedIcon ?? icon : icon,
+          ),
+        ),
+      );
+      return Tooltip(
+        message: tooltip,
+        child: Semantics(
+          button: true,
+          selected: isSelected,
+          enabled: onPressed != null,
+          child: liquid.GlassIconButton(
+            icon: glyph,
+            onPressed: onPressed,
+            size: size,
+            iconSize: iconSize,
+            iconColor: color,
+            style: prominent
+                ? liquid.GlassButtonStyle.prominent
+                : lens
+                    ? liquid.GlassButtonStyle.clear
+                    : liquid.GlassButtonStyle.filled,
+            tintColor: lens || prominent ? colors.primary : null,
+            glowColor: colors.primary,
+            useOwnLayer: true,
+            quality: liquid.GlassQuality.standard,
+            interactionScale: size >= 60 ? .95 : .975,
+            semanticLabel: tooltip,
+          ),
+        ),
+      );
+    }
     final glyph = SizedBox.square(
       dimension: size,
       child: Center(
@@ -320,6 +430,58 @@ class LiquidAction extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
+    if (AuralisGlassAppearance.isLiquid(context)) {
+      final foreground = onPressed == null
+          ? colors.onSurface.withValues(alpha: .44)
+          : secondary
+              ? colors.onSurface
+              : colors.onPrimary;
+      return liquid.GlassButton.custom(
+        onTap: onPressed ?? () {},
+        enabled: onPressed != null,
+        width: null,
+        height: null,
+        shape: const liquid.LiquidRoundedSuperellipse(borderRadius: 17),
+        useOwnLayer: true,
+        quality: liquid.GlassQuality.standard,
+        style: secondary
+            ? liquid.GlassButtonStyle.filled
+            : liquid.GlassButtonStyle.prominent,
+        tintColor: colors.primary,
+        interactionScale: .985,
+        stretch: .14,
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(minHeight: 50),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 9),
+            child: Center(
+              child: DefaultTextStyle.merge(
+                textAlign: TextAlign.center,
+                style: TextStyle(
+                  color: foreground,
+                  fontWeight: FontWeight.w700,
+                ),
+                child: icon == null
+                    ? label
+                    : Row(
+                        mainAxisSize: MainAxisSize.min,
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        crossAxisAlignment: CrossAxisAlignment.center,
+                        children: [
+                          IconTheme(
+                            data: IconThemeData(color: foreground, size: 19),
+                            child: icon!,
+                          ),
+                          const SizedBox(width: 8),
+                          label,
+                        ],
+                      ),
+              ),
+            ),
+          ),
+        ),
+      );
+    }
     final foreground = onPressed == null
         ? colors.onSurface.withValues(alpha: .44)
         : secondary
