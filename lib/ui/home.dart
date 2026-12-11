@@ -351,6 +351,9 @@ class _AnimatedRecentShelfState extends State<_AnimatedRecentShelf> {
       final next = widget.tracks.take(12).toList();
       final targetIds = next.map((track) => track.id).toSet();
       final list = _listKey.currentState;
+      final duration = MediaQuery.disableAnimationsOf(context)
+          ? Duration.zero
+          : _motionDuration;
       if (list == null) {
         setState(() => _items = next);
         return;
@@ -368,7 +371,7 @@ class _AnimatedRecentShelfState extends State<_AnimatedRecentShelf> {
             isPlaying: false,
             removing: true,
           ),
-          duration: _motionDuration,
+          duration: duration,
         );
       }
 
@@ -392,7 +395,7 @@ class _AnimatedRecentShelfState extends State<_AnimatedRecentShelf> {
               isPlaying: false,
               removing: true,
             ),
-            duration: _motionDuration,
+            duration: duration,
           );
         }
 
@@ -412,7 +415,7 @@ class _AnimatedRecentShelfState extends State<_AnimatedRecentShelf> {
               isPlaying: false,
               removing: true,
             ),
-            duration: _motionDuration,
+            duration: duration,
           );
         }
       }
