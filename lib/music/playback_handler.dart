@@ -329,6 +329,21 @@ class AuralisPlaybackHandler extends BaseAudioHandler
     mediaItem.add(null);
   }
 
+  void updateTrackMetadata(Track track) {
+    final index = _tracks.indexWhere((item) => item.id == track.id);
+    if (index < 0) return;
+
+    final updatedTracks = [..._tracks];
+    updatedTracks[index] = track;
+    _tracks = List.unmodifiable(updatedTracks);
+
+    final updatedQueue = _tracks.map(_mediaItem).toList(growable: false);
+    queue.add(updatedQueue);
+    if (_player.currentIndex == index) {
+      mediaItem.add(updatedQueue[index]);
+    }
+  }
+
   @override
   Future<void> setShuffleMode(AudioServiceShuffleMode shuffleMode) async {
     final enabled = shuffleMode != AudioServiceShuffleMode.none;
