@@ -192,47 +192,22 @@ class _LiquidPressState extends State<LiquidPress> {
   }
 
   @override
-  Widget build(BuildContext context) {
-    if (AuralisGlassAppearance.isLiquid(context)) {
-      final button = liquid.GlassButton.custom(
-        onTap: widget.onTap ?? () {},
-        enabled: widget.onTap != null,
-        width: null,
-        height: null,
-        shape: liquid.LiquidRoundedSuperellipse(
-          borderRadius: widget.radius,
-        ),
-        useOwnLayer: true,
-        quality: liquid.GlassQuality.standard,
-        style: liquid.GlassButtonStyle.transparent,
-        interactionScale: 1 - widget.strength,
-        stretch: .12,
-        child: widget.child,
-      );
-      return widget.onLongPress == null
-          ? button
-          : GestureDetector(
-              onLongPress: widget.onLongPress,
-              child: button,
-            );
-    }
-    return GestureDetector(
-      behavior: HitTestBehavior.opaque,
-      onTap: widget.onTap,
-      onLongPress: widget.onLongPress,
-      onTapDown: widget.onTap == null ? null : (_) => _setPressed(true),
-      onTapUp: widget.onTap == null ? null : (_) => _setPressed(false),
-      onTapCancel: () => _setPressed(false),
-      child: AnimatedScale(
-        scale: _pressed ? 1 - widget.strength : 1,
-        duration: MediaQuery.disableAnimationsOf(context)
-            ? Duration.zero
-            : const Duration(milliseconds: 105),
-        curve: Curves.easeOutCubic,
-        child: widget.child,
-      ),
-    );
-  }
+  Widget build(BuildContext context) => GestureDetector(
+    behavior: HitTestBehavior.opaque,
+    onTap: widget.onTap,
+    onLongPress: widget.onLongPress,
+    onTapDown: widget.onTap == null ? null : (_) => _setPressed(true),
+    onTapUp: widget.onTap == null ? null : (_) => _setPressed(false),
+    onTapCancel: () => _setPressed(false),
+    child: AnimatedScale(
+      scale: _pressed ? 1 - widget.strength : 1,
+      duration: MediaQuery.disableAnimationsOf(context)
+          ? Duration.zero
+          : const Duration(milliseconds: 105),
+      curve: Curves.easeOutCubic,
+      child: widget.child,
+    ),
+  );
 }
 
 class LiquidIcon extends StatelessWidget {
