@@ -31,7 +31,9 @@ Future<void> openLyrics(
       top: false,
       minimum: const EdgeInsets.fromLTRB(10, 8, 10, 8),
       child: Glass(
-        radius: 29,
+        radius: 34,
+        blur: true,
+        elevation: true,
         child: _LyricsPanel(app: app, item: item, scrollController: controller),
       ),
     ),
