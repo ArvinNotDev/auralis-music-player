@@ -153,12 +153,19 @@ class _LibraryPageState extends State<LibraryPage> {
             child: Padding(
               padding: const EdgeInsets.fromLTRB(11, 5, 11, 8),
               child: SizeChangedLayoutNotifier(
-                child: Glass(
+                child: Stack(
                   key: _headerKey,
-                  radius: 25,
-                  blur: true,
-                  elevation: false,
-                  child: Column(
+                  fit: StackFit.passthrough,
+                  children: [
+                    Positioned.fill(
+                      child: Glass(
+                        radius: 25,
+                        blur: true,
+                        elevation: false,
+                        child: const SizedBox.expand(),
+                      ),
+                    ),
+                    Column(
                     mainAxisSize: MainAxisSize.min,
                     children: [
                       PageHeader(
@@ -224,6 +231,7 @@ class _LibraryPageState extends State<LibraryPage> {
                       ),
                     ],
                   ),
+                  ],
                 ),
               ),
             ),
