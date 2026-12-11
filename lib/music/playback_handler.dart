@@ -232,7 +232,9 @@ class AuralisPlaybackHandler extends BaseAudioHandler
   Future<void> skipToNext() async {
     if (_player.hasNext) {
       await _player.seekToNext();
-    } else if (_repeat == AudioServiceRepeatMode.all && _tracks.isNotEmpty) {
+    } else if ((_repeat == AudioServiceRepeatMode.all ||
+                _repeat == AudioServiceRepeatMode.group) &&
+            _tracks.isNotEmpty) {
       await _player.seek(Duration.zero, index: 0);
       await play();
     }
@@ -385,7 +387,13 @@ class AuralisPlaybackHandler extends BaseAudioHandler
     playbackState.add(
       playbackState.value.copyWith(
         controls: controls,
-        systemActions: const {MediaAction.seek},
+        // Android 13+ derives media action slots from PlaybackState, not
+        // from the legacy MediaStyle notification action list.
+        systemActions: const {
+          MediaAction.seek,
+          MediaAction.skipToPrevious,
+          MediaAction.skipToNext,
+        },
         androidCompactActionIndices: const [0, 1, 2],
         processingState: switch (_player.processingState) {
           ProcessingState.idle => AudioProcessingState.idle,
