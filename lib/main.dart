@@ -221,10 +221,11 @@ class _MaterialShellState extends State<_MaterialShell>
       ),
       home: widget.home,
     );
-    if (!widget.liquidGlass) return materialApp;
     return liquid.LiquidGlassWidgets.wrap(
       child: materialApp,
-      theme: const liquid.GlassThemeData.ios27(),
+      theme: widget.liquidGlass
+          ? const liquid.GlassThemeData.ios27()
+          : const liquid.GlassThemeData.minimal(),
       brightnessResolver: Theme.maybeBrightnessOf,
     );
   }
@@ -482,19 +483,25 @@ class _AuralisShellState extends State<AuralisShell>
                     end: 12,
                     bottom: MediaQuery.paddingOf(context).bottom + 8,
                     child: app.liquidGlassMode
-                        ? LiquidDock(
-                            liquidGlass: true,
-                            bottomAccessory: MiniPlayer(app: app),
-                            index: _destination.index,
-                            items: [
-                              for (final item in destinations)
-                                (
-                                  label: context.t(item.label),
-                                  icon: item.icon,
-                                  activeIcon: item.activeIcon,
-                                ),
-                            ],
-                            onSelect: (index) => _select(destinations[index]),
+                        ? StreamBuilder(
+                            stream: app.playback.mediaItem,
+                            initialData: app.playback.mediaItem.value,
+                            builder: (context, snapshot) => LiquidDock(
+                              liquidGlass: true,
+                              bottomAccessoryEnabled: snapshot.data != null,
+                              bottomAccessory: MiniPlayer(app: app),
+                              index: _destination.index,
+                              items: [
+                                for (final item in destinations)
+                                  (
+                                    label: context.t(item.label),
+                                    icon: item.icon,
+                                    activeIcon: item.activeIcon,
+                                  ),
+                              ],
+                              onSelect: (index) =>
+                                  _select(destinations[index]),
+                            ),
                           )
                         : Column(
                             mainAxisSize: MainAxisSize.min,
