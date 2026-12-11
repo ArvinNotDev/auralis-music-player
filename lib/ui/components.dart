@@ -690,12 +690,34 @@ class DetailPage extends StatelessWidget {
   final List<Widget> actions;
   final Widget child;
   @override
-  Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(
-      leading: BackButton(color: context.colors.onSurface),
-      title: Text(title, maxLines: 1, overflow: TextOverflow.ellipsis),
-      actions: actions,
-    ),
-    body: SafeArea(top: false, child: child),
-  );
+  Widget build(BuildContext context) {
+    final liquidMode = AuralisGlassAppearance.isLiquid(context);
+    return Scaffold(
+      backgroundColor: liquidMode ? Colors.transparent : null,
+      appBar: liquidMode
+          ? liquid.GlassAppBar(
+              title: Text(title, maxLines: 1, overflow: TextOverflow.ellipsis),
+              leading: liquid.GlassIconButton(
+                icon: const Icon(Icons.arrow_back_rounded),
+                onPressed: () => Navigator.of(context).maybePop(),
+                size: 44,
+                iconSize: 22,
+                useOwnLayer: true,
+                quality: liquid.GlassQuality.standard,
+                semanticLabel: context.t('Back'),
+              ),
+              actions: actions,
+              centerTitle: false,
+              surfaceStyle: liquid.GlassAppBarSurfaceStyle.fullBlur,
+              backdropTint: context.colors.surface.withValues(alpha: .35),
+              backdropBlurSigma: 13,
+            )
+          : AppBar(
+              leading: BackButton(color: context.colors.onSurface),
+              title: Text(title, maxLines: 1, overflow: TextOverflow.ellipsis),
+              actions: actions,
+            ),
+      body: SafeArea(top: false, child: child),
+    );
+  }
 }
