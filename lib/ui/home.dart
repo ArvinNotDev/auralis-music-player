@@ -1,3 +1,4 @@
+import 'package:audio_service/audio_service.dart';
 // ignore: deprecated_member_use
 import 'package:flutter/material.dart';
 
@@ -57,11 +58,7 @@ class HomePage extends StatelessWidget {
           greeting,
           eyebrow: context.t('Auralis'),
           actions: [
-            LiquidIcon.filledTonal(
-              tooltip: context.t('Settings'),
-              onPressed: onSettings,
-              icon: const Icon(Icons.settings_outlined),
-            ),
+            _SettingsAction(onPressed: onSettings),
             const SizedBox(width: 8),
           ],
         ),
@@ -795,4 +792,34 @@ class _RecentTrackCard extends StatelessWidget {
       ),
     );
   }
+}
+
+class _SettingsAction extends StatefulWidget {
+  const _SettingsAction({required this.onPressed});
+
+  final VoidCallback onPressed;
+
+  @override
+  State<_SettingsAction> createState() => _SettingsActionState();
+}
+
+class _SettingsActionState extends State<_SettingsAction> {
+  double _turns = 0;
+
+  void _activate() {
+    setState(() => _turns = (_turns + .14) % 1);
+    widget.onPressed();
+  }
+
+  @override
+  Widget build(BuildContext context) => LiquidIcon.filledTonal(
+    tooltip: context.t('Settings'),
+    onPressed: _activate,
+    icon: AnimatedRotation(
+      turns: _turns,
+      duration: const Duration(milliseconds: 380),
+      curve: Curves.easeOutBack,
+      child: const Icon(Icons.settings_outlined),
+    ),
+  );
 }
