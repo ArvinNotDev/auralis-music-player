@@ -115,7 +115,7 @@ class _EditMetadataPanelState extends State<_EditMetadataPanel> {
         feedback(context, context.t('Track metadata updated.'));
         Navigator.pop(context);
       }
-    } on Exception {
+    } on Object {
       if (mounted) {
         feedback(context, context.t('Track metadata could not be saved.'));
       }
@@ -248,7 +248,8 @@ class _EditMetadataPanelState extends State<_EditMetadataPanel> {
             ),
             validator: (value) {
               final text = value?.trim() ?? '';
-              if (text.isEmpty || int.tryParse(text) != null) return null;
+              final number = int.tryParse(text);
+              if (text.isEmpty || (number != null && number > 0)) return null;
               return context.t('Enter a valid track number.');
             },
           ),
