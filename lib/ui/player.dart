@@ -498,10 +498,17 @@ class _PlayerState extends State<_Player> {
                                   detail: context.t(
                                     'Pick a song from your library to start listening.',
                                   ),
-                                  action: FilledButton(
-                                    onPressed: () => Navigator.pop(context),
-                                    child: Text(context.t('Back')),
-                                  ),
+                                  action: AuralisGlassAppearance.isLiquid(context)
+                                      ? LiquidAction(
+                                          onPressed: () =>
+                                              Navigator.pop(context),
+                                          label: Text(context.t('Back')),
+                                        )
+                                      : FilledButton(
+                                          onPressed: () =>
+                                              Navigator.pop(context),
+                                          child: Text(context.t('Back')),
+                                        ),
                                 ),
                               ],
                             );
@@ -1121,10 +1128,38 @@ class _PlayerOptionsMenu extends StatelessWidget {
   final MediaItem? item;
 
   @override
-  Widget build(BuildContext context) => PopupMenuButton<String>(
-    tooltip: context.t('More options'),
-    icon: const Icon(Icons.more_vert_rounded),
-    onSelected: (value) {
+  Widget build(BuildContext context) {
+    final menuItems = <({String value, String label, IconData icon})>[
+      (
+        value: 'queue',
+        label: 'Queue',
+        icon: Icons.queue_music_rounded,
+      ),
+      (
+        value: 'effects',
+        label: 'Audio effects',
+        icon: Icons.equalizer_rounded,
+      ),
+      (
+        value: 'speed',
+        label: 'Playback speed',
+        icon: Icons.speed_rounded,
+      ),
+      if (item != null)
+        (
+          value: 'editMetadata',
+          label: 'Edit metadata',
+          icon: Icons.edit_note_rounded,
+        ),
+      if (item != null)
+        (
+          value: 'track',
+          label: 'Track options',
+          icon: Icons.more_horiz_rounded,
+        ),
+    ];
+
+    void select(String value) {
       switch (value) {
         case 'queue':
           openQueue(context, app);
@@ -1157,41 +1192,48 @@ class _PlayerOptionsMenu extends StatelessWidget {
                   .firstOrNull;
           if (track != null) trackMenu(context, app, track);
       }
-    },
-    itemBuilder: (context) => [
-      PopupMenuItem(
-        value: 'queue',
-        child: _MenuOption(icon: Icons.queue_music_rounded, label: 'Queue'),
-      ),
-      PopupMenuItem(
-        value: 'effects',
-        child: _MenuOption(
-          icon: Icons.equalizer_rounded,
-          label: 'Audio effects',
-        ),
-      ),
-      PopupMenuItem(
-        value: 'speed',
-        child: _MenuOption(icon: Icons.speed_rounded, label: 'Playback speed'),
-      ),
-      if (item != null)
-        PopupMenuItem(
-          value: 'editMetadata',
-          child: _MenuOption(
-            icon: Icons.edit_note_rounded,
-            label: 'Edit metadata',
+    }
+
+    if (AuralisGlassAppearance.isLiquid(context)) {
+      return LiquidIcon(
+        tooltip: context.t('More options'),
+        icon: const Icon(Icons.more_vert_rounded),
+        onPressed: () async {
+          final value = await options<String>(
+            context,
+            context.t('More options'),
+            [
+              for (final entry in menuItems)
+                (
+                  value: entry.value,
+                  label: context.t(entry.label),
+                  icon: entry.icon,
+                  selected: false,
+                ),
+            ],
+          );
+          if (!context.mounted || value == null) return;
+          select(value);
+        },
+      );
+    }
+
+    return PopupMenuButton<String>(
+      tooltip: context.t('More options'),
+      icon: const Icon(Icons.more_vert_rounded),
+      onSelected: select,
+      itemBuilder: (context) => [
+        for (final entry in menuItems)
+          PopupMenuItem(
+            value: entry.value,
+            child: _MenuOption(
+              icon: entry.icon,
+              label: entry.label,
+            ),
           ),
-        ),
-      if (item != null)
-        PopupMenuItem(
-          value: 'track',
-          child: _MenuOption(
-            icon: Icons.more_horiz_rounded,
-            label: 'Track options',
-          ),
-        ),
-    ],
-  );
+      ],
+    );
+  }
 }
 
 class _MenuOption extends StatelessWidget {
