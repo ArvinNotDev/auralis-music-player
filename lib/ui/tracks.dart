@@ -29,8 +29,12 @@ class TrackRow extends StatelessWidget {
   Widget build(BuildContext context) => StreamBuilder<MediaItem?>(
     stream: app.playback.mediaItem,
     initialData: app.playback.mediaItem.value,
-    builder: (context, snapshot) {
+    builder: (context, snapshot) => StreamBuilder<bool>(
+      stream: app.playback.player.playingStream,
+      initialData: app.playback.player.playing,
+      builder: (context, playingSnapshot) {
       final active = snapshot.data?.id == track.id;
+      final isPlaying = active && playingSnapshot.data == true;
       return Material(
         color: context.colors.surface,
         borderRadius: BorderRadius.circular(14),
@@ -42,7 +46,30 @@ class TrackRow extends StatelessWidget {
           selectedTileColor: context.colors.primary.withValues(alpha: .075),
           leading: SizedBox.square(
             dimension: 44,
-            child: Artwork(path: track.artworkPath, decodeSize: 144),
+            child: Stack(
+              fit: StackFit.expand,
+              children: [
+                Artwork(path: track.artworkPath, decodeSize: 144),
+                if (isPlaying)
+                  PositionedDirectional(
+                    end: 3,
+                    bottom: 3,
+                    child: DecoratedBox(
+                      decoration: BoxDecoration(
+                        color: Colors.black.withValues(alpha: .62),
+                        borderRadius: BorderRadius.circular(7),
+                      ),
+                      child: Padding(
+                        padding: const EdgeInsets.all(4),
+                        child: NowPlayingEqualizer(
+                          height: 13,
+                          color: Colors.white,
+                        ),
+                      ),
+                    ),
+                  ),
+              ],
+            ),
           ),
           title: Text(
             track.title,
@@ -105,7 +132,8 @@ class TrackRow extends StatelessWidget {
           ),
         ),
       );
-    },
+      },
+    ),
   );
 }
 
