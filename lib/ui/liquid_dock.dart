@@ -1,6 +1,7 @@
 // ignore: deprecated_member_use
 import 'package:flutter/material.dart';
 import 'package:flutter/physics.dart';
+import 'package:liquid_glass_widgets/liquid_glass_widgets.dart' as liquid;
 
 import 'liquid_glass.dart';
 
@@ -9,12 +10,16 @@ class LiquidDock extends StatefulWidget {
     required this.index,
     required this.items,
     required this.onSelect,
+    this.liquidGlass = false,
+    this.bottomAccessory,
     super.key,
   });
 
   final int index;
   final List<({String label, IconData icon, IconData activeIcon})> items;
   final ValueChanged<int> onSelect;
+  final bool liquidGlass;
+  final Widget? bottomAccessory;
 
   @override
   State<LiquidDock> createState() => _LiquidDockState();
@@ -67,7 +72,37 @@ class _LiquidDockState extends State<LiquidDock>
   }
 
   @override
+  Widget _buildLiquid(BuildContext context) =>
+      liquid.GlassTabBar.bottom(
+        tabs: [
+          for (final item in widget.items)
+            liquid.GlassTab(
+              label: item.label,
+              icon: Icon(item.icon),
+              activeIcon: Icon(item.activeIcon),
+            ),
+        ],
+        selectedIndex: widget.index,
+        onTabSelected: widget.onSelect,
+        bottomAccessory: widget.bottomAccessory,
+        bottomAccessoryHeight: widget.bottomAccessory == null ? null : 54,
+        bottomAccessorySpacing: 8,
+        barHeight: 59,
+        horizontalPadding: 12,
+        verticalPadding: 8,
+        spacing: 7,
+        iconSize: 22,
+        labelFontSize: 10,
+        quality: liquid.GlassQuality.premium,
+        backgroundQuality: liquid.GlassQuality.standard,
+        groupBackdrop: true,
+        indicatorPinchStrength: 0.28,
+        interactionBehavior: liquid.GlassInteractionBehavior.full,
+      );
+
+  @override
   Widget build(BuildContext context) {
+    if (widget.liquidGlass) return _buildLiquid(context);
     final colors = Theme.of(context).colorScheme;
     final reduced = MediaQuery.disableAnimationsOf(context);
     final height =
