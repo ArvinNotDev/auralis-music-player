@@ -67,7 +67,7 @@ class _NowPlayingEqualizerState extends State<NowPlayingEqualizer>
     with SingleTickerProviderStateMixin {
   late final AnimationController _motion = AnimationController(
     vsync: this,
-    duration: const Duration(milliseconds: 760),
+    duration: const Duration(milliseconds: 1180),
   )..repeat();
 
   @override

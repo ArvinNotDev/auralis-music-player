@@ -24,8 +24,8 @@ class _LiquidDockState extends State<LiquidDock>
     with SingleTickerProviderStateMixin {
   static const _spring = SpringDescription(
     mass: 1,
-    stiffness: 340,
-    damping: 31,
+    stiffness: 300,
+    damping: 19,
   );
   late final _motion = AnimationController.unbounded(
     vsync: this,
@@ -94,13 +94,16 @@ class _LiquidDockState extends State<LiquidDock>
                             : _motion.value;
                         final speed = reduced
                             ? 0.0
-                            : (_motion.velocity.abs() / 24).clamp(0.0, 1.0);
-                        final width = slot * (.86 + .05 * speed);
-                        final inset = 2 + 1.5 * speed;
+                            : (_motion.velocity.abs() / 28).clamp(0.0, 1.0);
+                        final width = slot * (.84 + .18 * speed);
+                        final inset = 2 + 2.4 * speed;
                         final radius = height / 2;
                         final light = colors.brightness == Brightness.light;
-                        final start = ((position + .5) * slot - width / 2)
-                            .clamp(0.0, bounds.maxWidth - width);
+                        final drift =
+                            _motion.velocity.sign * slot * .035 * speed;
+                        final start =
+                            ((position + .5) * slot - width / 2 + drift)
+                                .clamp(0.0, bounds.maxWidth - width);
                         return Stack(
                           children: [
                             PositionedDirectional(

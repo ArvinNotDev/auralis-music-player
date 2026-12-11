@@ -290,6 +290,21 @@ const _fa = <String, String>{
   'Warm ivory and muted teal.': 'عاجی گرم و سبزآبی ملایم.',
   'Sunset': 'غروب',
   'Warm aubergine with coral and amber.': 'بادمجانی گرم با مرجانی و کهربایی.',
+  'Spotify': 'اسپاتیفای',
+  'Deep black surfaces with fresh Spotify-inspired green.':
+      'سطوح مشکی عمیق با سبز درخشان الهام‌گرفته از اسپاتیفای.',
+  'SoundCloud': 'ساوندکلاود',
+  'Dark charcoal with vivid SoundCloud-inspired orange.':
+      'زغالی تیره با نارنجی زنده و الهام‌گرفته از ساوندکلاود.',
+  'Aurora': 'شفق قطبی',
+  'Midnight blue with glowing teal and periwinkle.':
+      'آبی نیمه‌شب با سبزآبی درخشان و آبی پری‌وینکل.',
+  'Forest': 'جنگل',
+  'Quiet evergreen tones with soft moss highlights.':
+      'رنگ‌های سبز همیشه‌سبز با درخشش ملایم خزه‌ای.',
+  'Rose Quartz': 'رز کوارتز',
+  'Deep rose with blush pink and lavender accents.':
+      'رز تیره با صورتی ملایم و تأکیدهای اسطوخودوسی.',
   'Language': 'زبان',
   'Device language': 'زبان دستگاه',
   'English': 'انگلیسی',

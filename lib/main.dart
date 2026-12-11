@@ -277,30 +277,97 @@ class _AuralisShellState extends State<AuralisShell>
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
+    _pageController.dispose();
     for (final controller in _tabScrollControllers) {
       controller.dispose();
     }
     super.dispose();
   }
 
+  late final PageController _pageController = PageController();
   late final List<ScrollController> _tabScrollControllers = List.generate(
     _Destination.values.length,
     (_) => ScrollController(),
     growable: false,
   );
 
+  int _navigationRevision = 0;
+  bool _programmaticPageChange = false;
   _Destination _destination = _Destination.home;
   CollectionTab _collection = CollectionTab.songs;
   AppController get app => widget.controller;
 
-  void _select(_Destination destination) {
+  void _select(
+    _Destination destination, {
+    CollectionTab? collection,
+    bool scrollToTop = true,
+  }) {
     _lastBackAt = null;
     FocusManager.instance.primaryFocus?.unfocus();
-    if (_destination == destination) {
-      _scrollToTop(destination);
+
+    final currentPage = _pageController.hasClients
+        ? _pageController.page
+        : _destination.index.toDouble();
+    if (_destination == destination &&
+        (currentPage == null ||
+            (currentPage - destination.index).abs() < .01)) {
+      if (collection != null && collection != _collection) {
+        setState(() => _collection = collection);
+      }
+      if (scrollToTop) _scrollToTop(destination);
       return;
     }
+
+    final revision = ++_navigationRevision;
+    _programmaticPageChange = true;
+    setState(() {
+      _destination = destination;
+      if (collection != null) _collection = collection;
+    });
+
+    if (!_pageController.hasClients) {
+      _programmaticPageChange = false;
+      return;
+    }
+    unawaited(_animateToPage(destination, revision));
+  }
+
+  Future<void> _animateToPage(
+    _Destination destination,
+    int revision,
+  ) async {
+    try {
+      await _pageController.animateToPage(
+        destination.index,
+        duration: MediaQuery.disableAnimationsOf(context)
+            ? Duration.zero
+            : const Duration(milliseconds: 380),
+        curve: Curves.easeInOutCubic,
+      );
+    } finally {
+      if (mounted && revision == _navigationRevision) {
+        _programmaticPageChange = false;
+      }
+    }
+  }
+
+  void _handlePageChanged(int index) {
+    if (_programmaticPageChange) return;
+    final destination = _Destination.values[index];
+    if (_destination == destination) return;
+    _lastBackAt = null;
+    FocusManager.instance.primaryFocus?.unfocus();
     setState(() => _destination = destination);
+  }
+
+  bool _handlePageScrollNotification(ScrollStartNotification notification) {
+    if (notification.depth == 0 &&
+        notification.dragDetails != null &&
+        _programmaticPageChange) {
+      _navigationRevision++;
+      _programmaticPageChange = false;
+    }
+    return false;
   }
 
   void _scrollToTop(_Destination destination) {
@@ -318,27 +385,41 @@ class _AuralisShellState extends State<AuralisShell>
     );
   }
 
-  void _openCollection(CollectionTab tab) {
-    _lastBackAt = null;
-    FocusManager.instance.primaryFocus?.unfocus();
-    setState(() {
-      _collection = tab;
-      _destination = _Destination.library;
-    });
-  }
+  void _openCollection(CollectionTab tab) => _select(
+    _Destination.library,
+    collection: tab,
+    scrollToTop: false,
+  );
 
   @override
   Widget build(BuildContext context) {
     final keyboard = MediaQuery.viewInsetsOf(context).bottom > 0;
     final destinations = _Destination.values;
+    final pages = <Widget>[
+      HomePage(
+        app: app,
+        onOpen: _openCollection,
+        onImport: () => openImport(context, app),
+        onPlaylists: () => _select(_Destination.playlists),
+        onSettings: () => openSettings(context, app),
+      ),
+      LibraryPage(
+        app: app,
+        tab: _collection,
+        onTab: (tab) => setState(() => _collection = tab),
+        onImport: () => openImport(context, app),
+        onSearch: () => _select(_Destination.search),
+      ),
+      SearchPage(app: app),
+      PlaylistOverview(app: app, showHeader: true),
+    ];
     return PopScope<Object?>(
       canPop: false,
       onPopInvokedWithResult: (didPop, _) {
         if (didPop) return;
         FocusManager.instance.primaryFocus?.unfocus();
         if (_destination != _Destination.home) {
-          _lastBackAt = null;
-          setState(() => _destination = _Destination.home);
+          _select(_Destination.home, scrollToTop: false);
           return;
         }
         final now = DateTime.now();
@@ -363,129 +444,106 @@ class _AuralisShellState extends State<AuralisShell>
           fit: StackFit.expand,
           clipBehavior: Clip.none,
           children: [
-            Stack(
-              fit: StackFit.expand,
-              children: [
-                Stack(
-                  fit: StackFit.expand,
-                  children:
-                      [
-                            HomePage(
-                              app: app,
-                              onOpen: _openCollection,
-                              onImport: () => openImport(context, app),
-                              onPlaylists: () =>
-                                  _select(_Destination.playlists),
-                              onSettings: () => openSettings(context, app),
-                            ),
-                            LibraryPage(
-                              app: app,
-                              tab: _collection,
-                              onTab: (tab) => setState(() => _collection = tab),
-                              onImport: () => openImport(context, app),
-                              onSearch: () => _select(_Destination.search),
-                            ),
-                            SearchPage(app: app),
-                            PlaylistOverview(app: app, showHeader: true),
-                          ].indexed
-                          .map((entry) {
-                            final index = entry.$1;
-                            return PrimaryScrollController(
-                              controller: _tabScrollControllers[index],
-                              child: Offstage(
-                                offstage: index != _destination.index,
-                                child: TickerMode(
-                                  enabled: index == _destination.index,
-                                  child: ExcludeFocus(
-                                    excluding: index != _destination.index,
-                                    child: entry.$2,
-                                  ),
-                                ),
-                              ),
-                            );
-                          })
-                          .toList(growable: false),
-                ),
-                PositionedDirectional(
-                  top: 0,
-                  start: 0,
-                  end: 0,
-                  height: MediaQuery.paddingOf(context).top + 62,
-                  child: IgnorePointer(
-                    child: DecoratedBox(
-                      decoration: BoxDecoration(
-                        gradient: LinearGradient(
-                          begin: Alignment.topCenter,
-                          end: Alignment.bottomCenter,
-                          colors: [
-                            Colors.black.withValues(alpha: .48),
-                            Colors.transparent,
-                          ],
-                          stops: const [0, 1],
+            NotificationListener<ScrollStartNotification>(
+              onNotification: _handlePageScrollNotification,
+              child: PageView(
+                controller: _pageController,
+                onPageChanged: _handlePageChanged,
+                children: [
+                  for (final (index, page) in pages.indexed)
+                    _PersistentPage(
+                      child: PrimaryScrollController(
+                        controller: _tabScrollControllers[index],
+                        child: TickerMode(
+                          enabled: index == _destination.index,
+                          child: ExcludeFocus(
+                            excluding: index != _destination.index,
+                            child: page,
+                          ),
                         ),
                       ),
                     ),
-                  ),
-                ),
-                PositionedDirectional(
-                  bottom: 0,
-                  start: 0,
-                  end: 0,
-                  height: MediaQuery.paddingOf(context).bottom + 122,
-                  child: IgnorePointer(
-                    child: DecoratedBox(
-                      decoration: BoxDecoration(
-                        gradient: LinearGradient(
-                          begin: Alignment.topCenter,
-                          end: Alignment.bottomCenter,
-                          colors: [
-                            Colors.transparent,
-                            Colors.black.withValues(alpha: .58),
-                          ],
-                          stops: const [0, 1],
-                        ),
-                      ),
-                    ),
-                  ),
-                ),
-                PositionedDirectional(
-                  top: MediaQuery.paddingOf(context).top,
-                  start: 0,
-                  end: 0,
-                  child: ListenableBuilder(
-                    listenable: app,
-                    builder: (context, _) => app.importing
-                        ? const LinearProgressIndicator(minHeight: 2)
-                        : const SizedBox.shrink(),
-                  ),
-                ),
-                if (!keyboard)
-                  PositionedDirectional(
-                    start: 12,
-                    end: 12,
-                    bottom: MediaQuery.paddingOf(context).bottom + 8,
-                    child: Column(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        MiniPlayer(app: app),
-                        const SizedBox(height: 9),
-                        LiquidDock(
-                          index: _destination.index,
-                          items: [
-                            for (final item in destinations)
-                              (
-                                label: context.t(item.label),
-                                icon: item.icon,
-                                activeIcon: item.activeIcon,
-                              ),
-                          ],
-                          onSelect: (index) => _select(destinations[index]),
-                        ),
-                      ],
-                    ),
-                  ),
-              ],
+                ],
+              ),
             ),
+            PositionedDirectional(
+              top: 0,
+              start: 0,
+              end: 0,
+              height: MediaQuery.paddingOf(context).top + 62,
+              child: IgnorePointer(
+                child: DecoratedBox(
+                  decoration: BoxDecoration(
+                    gradient: LinearGradient(
+                      begin: Alignment.topCenter,
+                      end: Alignment.bottomCenter,
+                      colors: [
+                        Colors.black.withValues(alpha: .48),
+                        Colors.transparent,
+                      ],
+                      stops: const [0, 1],
+                    ),
+                  ),
+                ),
+              ),
+            ),
+            PositionedDirectional(
+              bottom: 0,
+              start: 0,
+              end: 0,
+              height: MediaQuery.paddingOf(context).bottom + 122,
+              child: IgnorePointer(
+                child: DecoratedBox(
+                  decoration: BoxDecoration(
+                    gradient: LinearGradient(
+                      begin: Alignment.topCenter,
+                      end: Alignment.bottomCenter,
+                      colors: [
+                        Colors.transparent,
+                        Colors.black.withValues(alpha: .58),
+                      ],
+                      stops: const [0, 1],
+                    ),
+                  ),
+                ),
+              ),
+            ),
+            PositionedDirectional(
+              top: MediaQuery.paddingOf(context).top,
+              start: 0,
+              end: 0,
+              child: ListenableBuilder(
+                listenable: app,
+                builder: (context, _) => app.importing
+                    ? const LinearProgressIndicator(minHeight: 2)
+                    : const SizedBox.shrink(),
+              ),
+            ),
+            if (!keyboard)
+              PositionedDirectional(
+                start: 12,
+                end: 12,
+                bottom: MediaQuery.paddingOf(context).bottom + 8,
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    MiniPlayer(app: app),
+                    const SizedBox(height: 9),
+                    LiquidDock(
+                      index: _destination.index,
+                      items: [
+                        for (final item in destinations)
+                          (
+                            label: context.t(item.label),
+                            icon: item.icon,
+                            activeIcon: item.activeIcon,
+                          ),
+                      ],
+                      onSelect: (index) => _select(destinations[index]),
+                    ),
+                  ],
+                ),
+              ),
           ],
         ),
       ),
@@ -493,4 +551,25 @@ class _AuralisShellState extends State<AuralisShell>
   }
 
   DateTime? _lastBackAt;
+}
+
+class _PersistentPage extends StatefulWidget {
+  const _PersistentPage({required this.child});
+
+  final Widget child;
+
+  @override
+  State<_PersistentPage> createState() => _PersistentPageState();
+}
+
+class _PersistentPageState extends State<_PersistentPage>
+    with AutomaticKeepAliveClientMixin<_PersistentPage> {
+  @override
+  bool get wantKeepAlive => true;
+
+  @override
+  Widget build(BuildContext context) {
+    super.build(context);
+    return widget.child;
+  }
 }

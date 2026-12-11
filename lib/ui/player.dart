@@ -435,7 +435,7 @@ class _PlayerState extends State<_Player> {
                 top: 0,
                 start: 0,
                 end: 0,
-                height: MediaQuery.paddingOf(context).top + 58,
+                height: MediaQuery.paddingOf(context).top + 72,
                 child: IgnorePointer(
                   child: DecoratedBox(
                     decoration: BoxDecoration(
@@ -443,7 +443,7 @@ class _PlayerState extends State<_Player> {
                         begin: Alignment.topCenter,
                         end: Alignment.bottomCenter,
                         colors: [
-                          Colors.black.withValues(alpha: .42),
+                          Colors.black.withValues(alpha: .52),
                           Colors.transparent,
                         ],
                       ),
@@ -455,7 +455,7 @@ class _PlayerState extends State<_Player> {
                 bottom: 0,
                 start: 0,
                 end: 0,
-                height: MediaQuery.paddingOf(context).bottom + 64,
+                height: MediaQuery.paddingOf(context).bottom + 82,
                 child: IgnorePointer(
                   child: DecoratedBox(
                     decoration: BoxDecoration(
@@ -464,7 +464,7 @@ class _PlayerState extends State<_Player> {
                         end: Alignment.bottomCenter,
                         colors: [
                           Colors.transparent,
-                          Colors.black.withValues(alpha: .54),
+                          Colors.black.withValues(alpha: .62),
                         ],
                       ),
                     ),
@@ -772,6 +772,10 @@ class _QueueSwipeArtwork extends StatefulWidget {
 
 class _QueueSwipeArtworkState extends State<_QueueSwipeArtwork>
     with SingleTickerProviderStateMixin {
+  static const double _coverGap = 14;
+
+  double get _travelDistance => widget.side + _coverGap;
+
   late final AnimationController _motion = AnimationController(
     vsync: this,
     duration: const Duration(milliseconds: 220),
@@ -825,7 +829,7 @@ class _QueueSwipeArtworkState extends State<_QueueSwipeArtwork>
 
     setState(() {
       _dragOffset = proposed
-          .clamp(-widget.side * 1.08, widget.side * 1.08)
+          .clamp(-_travelDistance * 1.08, _travelDistance * 1.08)
           .toDouble();
     });
   }
@@ -853,7 +857,7 @@ class _QueueSwipeArtworkState extends State<_QueueSwipeArtwork>
       return;
     }
 
-    await _animateTo(isNext ? -widget.side : widget.side);
+    await _animateTo(isNext ? -_travelDistance : _travelDistance);
     if (!mounted || widget.itemId != itemId) return;
 
     if (isNext) {
@@ -916,8 +920,8 @@ class _QueueSwipeArtworkState extends State<_QueueSwipeArtwork>
               ? widget.nextPath
               : widget.previousPath;
           final neighbourOffset = showNext
-              ? widget.side + offset
-              : -widget.side + offset;
+              ? _travelDistance + offset
+              : -_travelDistance + offset;
 
           return Stack(
             fit: StackFit.expand,
@@ -936,17 +940,11 @@ class _QueueSwipeArtworkState extends State<_QueueSwipeArtwork>
               Positioned.fill(
                 child: Transform.translate(
                   offset: Offset(offset, 0),
-                  child: AnimatedSwitcher(
-                    duration: MediaQuery.disableAnimationsOf(context)
-                        ? Duration.zero
-                        : const Duration(milliseconds: 330),
-                    switchInCurve: Curves.easeOutCubic,
-                    child: Artwork(
-                      key: ValueKey(widget.itemId),
-                      path: widget.path,
-                      decodeSize: 820,
-                      radius: 24,
-                    ),
+                  child: Artwork(
+                    key: ValueKey(widget.itemId),
+                    path: widget.path,
+                    decodeSize: 820,
+                    radius: 24,
                   ),
                 ),
               ),
