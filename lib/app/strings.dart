@@ -207,6 +207,7 @@ const _fa = <String, String>{
   'Playback progress': 'موقعیت پخش',
   'Playback speed': 'سرعت پخش',
   'Tap to see the lyrics': 'برای دیدن متن آهنگ بزنید',
+  'Swipe up or tap to see the lyrics': 'برای دیدن متن آهنگ، به بالا بکشید یا لمس کنید.',
   'Track options': 'گزینه‌های آهنگ',
   'Unable to play this track. Check that the audio file is still accessible.':
       'پخش ممکن نیست. بررسی کنید فایل صوتی همچنان در دسترس باشد.',
