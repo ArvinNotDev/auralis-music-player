@@ -79,11 +79,6 @@ class _MiniPlayerState extends State<MiniPlayer> {
   bool _opening = false;
   bool _skipping = false;
 
-  @override
-  void dispose() {
-    super.dispose();
-  }
-
   Future<void> _open() async {
     if (_opening) return;
     _opening = true;
@@ -111,12 +106,12 @@ class _MiniPlayerState extends State<MiniPlayer> {
     });
   }
 
-  void _updateVerticalDrag(DragUpdateDetails details) => setState(() {
+  void _updateVerticalDrag(DragUpdateDetails details) {
     _verticalOffset = (_verticalOffset + details.delta.dy).clamp(
       -220.0,
       28.0,
     );
-  });
+  }
 
   void _finishVerticalDrag(DragEndDetails details) {
     final expand =
