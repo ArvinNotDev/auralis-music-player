@@ -21,9 +21,17 @@ Future<void> editTrackMetadata(
     padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(context).bottom),
     child: SafeArea(
       top: false,
-      child: Glass(
-        radius: 28,
-        child: _EditMetadataPanel(app: app, track: track),
+      child: Stack(
+        fit: StackFit.passthrough,
+        children: [
+          Positioned.fill(
+            child: Glass(
+              radius: 28,
+              child: const SizedBox.expand(),
+            ),
+          ),
+          _EditMetadataPanel(app: app, track: track),
+        ],
       ),
     ),
   ),
