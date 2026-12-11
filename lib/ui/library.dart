@@ -1,7 +1,9 @@
 // ignore: deprecated_member_use
 import 'package:flutter/material.dart';
 import 'package:path/path.dart' as p;
+import 'package:liquid_glass_widgets/liquid_glass_widgets.dart' as liquid;
 
+import '../app/glass_appearance.dart';
 import '../app/strings.dart';
 import '../music/app_controller.dart';
 import '../music/track.dart';
@@ -67,6 +69,21 @@ class _LibraryPageState extends State<LibraryPage> {
   CollectionTab get tab => widget.tab;
   double get _headerTop => MediaQuery.paddingOf(context).top + 5;
   double get _contentTop => _headerTop + _headerHeight + 8;
+
+  List<CollectionTab> get _visibleTabs {
+    final tabs = <CollectionTab>[
+      CollectionTab.songs,
+      CollectionTab.albums,
+      CollectionTab.favorites,
+      CollectionTab.artists,
+      CollectionTab.albumArtists,
+      CollectionTab.genres,
+      CollectionTab.folders,
+      CollectionTab.playlists,
+    ];
+    if (!tabs.contains(tab)) tabs.add(tab);
+    return tabs;
+  }
 
   void _measureHeader() {
     WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -185,50 +202,77 @@ class _LibraryPageState extends State<LibraryPage> {
                           ),
                         ],
                       ),
-                      SingleChildScrollView(
-                        scrollDirection: Axis.horizontal,
-                        padding: const EdgeInsetsDirectional.fromSTEB(
-                          14,
-                          0,
-                          14,
-                          11,
-                        ),
-                        child: Row(
-                          children: [
-                            for (final item in [
-                              CollectionTab.songs,
-                              CollectionTab.albums,
-                              CollectionTab.favorites,
-                              CollectionTab.artists,
-                              CollectionTab.albumArtists,
-                              CollectionTab.genres,
-                              CollectionTab.folders,
-                              CollectionTab.playlists,
-                            ])
-                              Padding(
-                                padding: const EdgeInsetsDirectional.only(
-                                  end: 7,
+                      if (AuralisGlassAppearance.isLiquid(context))
+                        Padding(
+                          padding: const EdgeInsetsDirectional.fromSTEB(
+                            12,
+                            0,
+                            12,
+                            11,
+                          ),
+                          child: liquid.GlassSegmentedControl.scrollable(
+                            segments: [
+                              for (final item in _visibleTabs)
+                                liquid.GlassSegment(
+                                  id: item.name,
+                                  label: context.t(item.label),
+                                  icon: Icon(item.icon),
                                 ),
-                                child: ChoiceChip(
-                                  label: Text(context.t(item.label)),
-                                  selected: tab == item,
-                                  onSelected: (_) => widget.onTab(item),
-                                  showCheckmark: false,
-                                  selectedColor: context.colors.primary
-                                      .withValues(alpha: .13),
-                                  side: BorderSide(
-                                    color: tab == item
-                                        ? context.colors.primary.withValues(
-                                            alpha: .38,
-                                          )
-                                        : context.colors.outlineVariant,
+                            ],
+                            selectedIndex: _visibleTabs.indexOf(tab),
+                            onSegmentSelected: (index) =>
+                                widget.onTab(_visibleTabs[index]),
+                            height: 43,
+                            labelPadding: const EdgeInsets.symmetric(
+                              horizontal: 11,
+                            ),
+                            selectedIconColor: context.colors.primary,
+                            unselectedIconColor:
+                                context.colors.onSurfaceVariant,
+                            indicatorColor:
+                                context.colors.primary.withValues(alpha: .16),
+                            quality: liquid.GlassQuality.standard,
+                            useOwnLayer: true,
+                            indicatorPinchStrength: .2,
+                            maskingQuality: liquid.MaskingQuality.off,
+                          ),
+                        )
+                      else
+                        SingleChildScrollView(
+                          scrollDirection: Axis.horizontal,
+                          padding: const EdgeInsetsDirectional.fromSTEB(
+                            14,
+                            0,
+                            14,
+                            11,
+                          ),
+                          child: Row(
+                            children: [
+                              for (final item in _visibleTabs)
+                                Padding(
+                                  padding: const EdgeInsetsDirectional.only(
+                                    end: 7,
                                   ),
-                                  shape: const StadiumBorder(),
+                                  child: ChoiceChip(
+                                    label: Text(context.t(item.label)),
+                                    selected: tab == item,
+                                    onSelected: (_) => widget.onTab(item),
+                                    showCheckmark: false,
+                                    selectedColor: context.colors.primary
+                                        .withValues(alpha: .13),
+                                    side: BorderSide(
+                                      color: tab == item
+                                          ? context.colors.primary.withValues(
+                                              alpha: .38,
+                                            )
+                                          : context.colors.outlineVariant,
+                                    ),
+                                    shape: const StadiumBorder(),
+                                  ),
                                 ),
-                              ),
-                          ],
+                            ],
+                          ),
                         ),
-                      ),
                     ],
                   ),
                   ],
