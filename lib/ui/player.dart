@@ -78,6 +78,25 @@ class _MiniPlayerState extends State<MiniPlayer> {
   bool _fingerDown = false;
   bool _opening = false;
   bool _skipping = false;
+  bool _dismissed = false;
+  late final StreamSubscription<PlayerState> _playerStateSubscription;
+
+  @override
+  void initState() {
+    super.initState();
+    _playerStateSubscription = widget.app.playback.player.playerStateStream
+        .listen((state) {
+          if (state.playing && _dismissed && mounted) {
+            setState(() => _dismissed = false);
+          }
+        });
+  }
+
+  @override
+  void dispose() {
+    unawaited(_playerStateSubscription.cancel());
+    super.dispose();
+  }
 
   Future<void> _open() async {
     if (_opening) return;
@@ -114,9 +133,29 @@ class _MiniPlayerState extends State<MiniPlayer> {
   }
 
   void _finishVerticalDrag(DragEndDetails details) {
+    final velocity = details.primaryVelocity ?? 0;
+    final close =
+        _verticalOffset > 46 || (velocity > 520 && _verticalOffset > 0);
     final expand =
-        _verticalOffset < -44 ||
-        ((details.primaryVelocity ?? 0) < -500 && _verticalOffset < 0);
+        _verticalOffset < -44 || (velocity < -500 && _verticalOffset < 0);
+
+    if (close) {
+      setState(() {
+        _dismissed = true;
+        _fingerDown = false;
+        _horizontalOffset = 0;
+        _verticalOffset = 0;
+      });
+      unawaited(
+        attempt(
+          context,
+          widget.app.playback.stop,
+          error: playbackError,
+        ),
+      );
+      return;
+    }
+
     _resetVerticalDrag();
     if (expand && !_opening) unawaited(_open());
   }
@@ -176,7 +215,7 @@ class _MiniPlayerState extends State<MiniPlayer> {
             : const Duration(milliseconds: 190),
         curve: Curves.easeOutCubic,
         alignment: Alignment.bottomCenter,
-        child: item == null
+        child: item == null || _dismissed
             ? const SizedBox(width: double.infinity)
             : GestureDetector(
                 behavior: HitTestBehavior.translucent,
