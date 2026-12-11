@@ -4,7 +4,9 @@ import 'package:audio_service/audio_service.dart';
 // ignore: deprecated_member_use
 import 'package:flutter/material.dart';
 import 'package:just_audio/just_audio.dart' show PlayerState, ProcessingState;
+import 'package:liquid_glass_widgets/liquid_glass_widgets.dart' as liquid;
 
+import '../app/glass_appearance.dart';
 import '../app/strings.dart';
 import '../music/app_controller.dart';
 import 'components.dart';
@@ -238,11 +240,18 @@ class _MiniPlayerState extends State<MiniPlayer> {
                     _verticalOffset.clamp(0.0, 150.0) * .72,
                     0,
                   ),
-                  child: Glass(
-                    radius: 23,
-                    blur: true,
-                    elevation: true,
-                    child: Column(
+                  child: Stack(
+                    fit: StackFit.passthrough,
+                    children: [
+                      Positioned.fill(
+                        child: Glass(
+                          radius: 23,
+                          blur: true,
+                          elevation: true,
+                          child: const SizedBox.expand(),
+                        ),
+                      ),
+                      Column(
                       mainAxisSize: MainAxisSize.min,
                       children: [
                         Padding(
@@ -355,6 +364,7 @@ class _MiniPlayerState extends State<MiniPlayer> {
                         ),
                       ],
                     ),
+                    ],
                   ),
                 ),
               ),
@@ -592,15 +602,22 @@ class _PlayerState extends State<_Player> {
                                       item: item,
                                     ),
                                     const SizedBox(height: 7),
-                                    Glass(
-                                      radius: 32,
-                                      elevation: false,
-                                      child: Padding(
-                                        padding: const EdgeInsets.symmetric(
-                                          horizontal: 4,
-                                          vertical: 7,
+                                    Stack(
+                                      fit: StackFit.passthrough,
+                                      children: [
+                                        Positioned.fill(
+                                          child: Glass(
+                                            radius: 32,
+                                            elevation: false,
+                                            child: const SizedBox.expand(),
+                                          ),
                                         ),
-                                        child: Row(
+                                        Padding(
+                                          padding: const EdgeInsets.symmetric(
+                                            horizontal: 4,
+                                            vertical: 7,
+                                          ),
+                                          child: Row(
                                           mainAxisAlignment:
                                               MainAxisAlignment.spaceEvenly,
                                           children: [
@@ -648,7 +665,8 @@ class _PlayerState extends State<_Player> {
                                           ],
                                         ),
                                       ),
-                                    ),
+                                    ],
+                                  ),
                                     const SizedBox(height: 7),
                                   ],
                                 ),
@@ -1524,23 +1542,46 @@ class _TimelineState extends State<_Timeline> {
                       overlayRadius: widget.compact ? 18 : 30,
                     ),
                   ),
-                  child: Slider(
-                    padding: EdgeInsets.symmetric(
-                      horizontal: widget.compact ? 12 : 0,
-                      vertical: widget.compact ? 17 : 28,
-                    ),
-                    value: value,
-                    max: max,
-                    semanticFormatterCallback: (value) =>
-                        context.time(Duration(milliseconds: value.round())),
-                    onChanged: duration <= Duration.zero
-                        ? null
-                        : (value) => setState(() {
-                            _revision++;
-                            _scrub = value;
-                          }),
-                    onChangeEnd: duration <= Duration.zero ? null : _commit,
-                  ),
+                  child: AuralisGlassAppearance.isLiquid(context)
+                      ? Padding(
+                          padding: EdgeInsets.symmetric(
+                            horizontal: widget.compact ? 12 : 0,
+                            vertical: widget.compact ? 17 : 28,
+                          ),
+                          child: liquid.GlassSlider(
+                            value: value,
+                            max: max,
+                            label: context.t('Playback position'),
+                            activeColor: context.colors.primary,
+                            onChanged: duration <= Duration.zero
+                                ? null
+                                : (value) => setState(() {
+                                    _revision++;
+                                    _scrub = value;
+                                  }),
+                            onChangeEnd:
+                                duration <= Duration.zero ? null : _commit,
+                          ),
+                        )
+                      : Slider(
+                          padding: EdgeInsets.symmetric(
+                            horizontal: widget.compact ? 12 : 0,
+                            vertical: widget.compact ? 17 : 28,
+                          ),
+                          value: value,
+                          max: max,
+                          semanticFormatterCallback: (value) => context.time(
+                            Duration(milliseconds: value.round()),
+                          ),
+                          onChanged: duration <= Duration.zero
+                              ? null
+                              : (value) => setState(() {
+                                  _revision++;
+                                  _scrub = value;
+                                }),
+                          onChangeEnd:
+                              duration <= Duration.zero ? null : _commit,
+                        ),
                 ),
                 if (!widget.compact)
                   Row(
