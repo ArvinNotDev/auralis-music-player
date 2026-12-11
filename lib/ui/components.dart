@@ -1,4 +1,5 @@
 import 'dart:io';
+import 'dart:math' as math;
 
 // ignore: deprecated_member_use
 import 'package:flutter/material.dart';
@@ -46,6 +47,68 @@ class AmbientBackground extends StatelessWidget {
       child: child,
     );
   }
+}
+
+class NowPlayingEqualizer extends StatefulWidget {
+  const NowPlayingEqualizer({
+    this.color = Colors.white,
+    this.height = 14,
+    super.key,
+  });
+
+  final Color color;
+  final double height;
+
+  @override
+  State<NowPlayingEqualizer> createState() => _NowPlayingEqualizerState();
+}
+
+class _NowPlayingEqualizerState extends State<NowPlayingEqualizer>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _motion = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 760),
+  )..repeat();
+
+  @override
+  void dispose() {
+    _motion.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => RepaintBoundary(
+    child: SizedBox(
+      width: widget.height * 1.05,
+      height: widget.height,
+      child: AnimatedBuilder(
+        animation: _motion,
+        builder: (context, _) => Row(
+          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          crossAxisAlignment: CrossAxisAlignment.end,
+          children: [
+            for (var index = 0; index < 3; index++)
+              Container(
+                width: widget.height * .19,
+                height: widget.height *
+                    (.28 +
+                        .68 *
+                            (0.5 +
+                                .5 *
+                                    math.sin(
+                                      (_motion.value * math.pi * 2) +
+                                          index * math.pi * .72,
+                                    )).abs()),
+                decoration: BoxDecoration(
+                  color: widget.color,
+                  borderRadius: BorderRadius.circular(3),
+                ),
+              ),
+          ],
+        ),
+      ),
+    ),
+  );
 }
 
 class Artwork extends StatelessWidget {
