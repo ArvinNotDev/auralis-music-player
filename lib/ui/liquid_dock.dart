@@ -42,29 +42,33 @@ class _LiquidDockState extends State<LiquidDock>
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    if (MediaQuery.disableAnimationsOf(context)) {
-      _motion.value = widget.index.toDouble();
+    if (widget.liquidGlass || MediaQuery.disableAnimationsOf(context)) {
+      _motion
+        ..stop()
+        ..value = widget.index.toDouble();
     }
   }
 
   @override
   void didUpdateWidget(LiquidDock oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (oldWidget.index == widget.index) return;
     final target = widget.index.toDouble();
-    if (MediaQuery.disableAnimationsOf(context)) {
-      _motion.value = target;
-    } else {
-      _motion.animateWith(
-        SpringSimulation(
-          _spring,
-          _motion.value,
-          target,
-          _motion.velocity,
-          snapToEnd: true,
-        ),
-      );
+    if (widget.liquidGlass || MediaQuery.disableAnimationsOf(context)) {
+      _motion
+        ..stop()
+        ..value = target;
+      return;
     }
+    if (oldWidget.index == widget.index) return;
+    _motion.animateWith(
+      SpringSimulation(
+        _spring,
+        _motion.value,
+        target,
+        _motion.velocity,
+        snapToEnd: true,
+      ),
+    );
   }
 
   @override
