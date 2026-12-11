@@ -44,15 +44,23 @@ Future<void> openLyrics(
           builder: (context, controller) => SafeArea(
             top: false,
             minimum: const EdgeInsets.fromLTRB(10, 8, 10, 8),
-            child: Glass(
-              radius: 34,
-              blur: true,
-              elevation: true,
-              child: _LyricsPanel(
-                app: app,
-                item: item,
-                scrollController: controller,
-              ),
+            child: Stack(
+              fit: StackFit.passthrough,
+              children: [
+                Positioned.fill(
+                  child: Glass(
+                    radius: 34,
+                    blur: true,
+                    elevation: true,
+                    child: const SizedBox.expand(),
+                  ),
+                ),
+                _LyricsPanel(
+                  app: app,
+                  item: item,
+                  scrollController: controller,
+                ),
+              ],
             ),
           ),
         ),
