@@ -313,23 +313,24 @@ class AuralisPlaybackHandler extends BaseAudioHandler
 
   @override
   Future<void> setShuffleMode(AudioServiceShuffleMode shuffleMode) async {
-    _shuffle = shuffleMode != AudioServiceShuffleMode.none;
-    await _player.setShuffleModeEnabled(_shuffle);
-    if (_shuffle) {
+    final enabled = shuffleMode != AudioServiceShuffleMode.none;
+    await _player.setShuffleModeEnabled(enabled);
+    if (enabled) {
       await _player.shuffle();
     }
-    playbackState.add(playbackState.value.copyWith(shuffleMode: shuffleMode));
+    _shuffle = enabled;
+    _publishPlaybackState();
   }
 
   @override
   Future<void> setRepeatMode(AudioServiceRepeatMode repeatMode) async {
-    _repeat = repeatMode;
     await _player.setLoopMode(switch (repeatMode) {
       AudioServiceRepeatMode.one => LoopMode.one,
       AudioServiceRepeatMode.all => LoopMode.all,
       _ => LoopMode.off,
     });
-    playbackState.add(playbackState.value.copyWith(repeatMode: repeatMode));
+    _repeat = repeatMode;
+    _publishPlaybackState();
   }
 
   @override
@@ -347,19 +348,33 @@ class AuralisPlaybackHandler extends BaseAudioHandler
     mediaItem.add(_mediaItem(_tracks[index]));
   }
 
-  void _broadcastState(PlaybackEvent event) {
+  void _broadcastState(PlaybackEvent event) => _publishPlaybackState();
+
+  void _publishPlaybackState() {
+    final repeatIcon = switch (_repeat) {
+      AudioServiceRepeatMode.none => 'drawable/audio_service_repeat',
+      AudioServiceRepeatMode.all => 'drawable/audio_service_repeat_active',
+      AudioServiceRepeatMode.one => 'drawable/audio_service_repeat_one',
+    };
+    final repeatLabel = switch (_repeat) {
+      AudioServiceRepeatMode.none => 'Turn repeat on',
+      AudioServiceRepeatMode.all => 'Repeat all',
+      AudioServiceRepeatMode.one => 'Repeat one',
+    };
     final controls = <MediaControl>[
       MediaControl.skipToPrevious,
       if (_player.playing) MediaControl.pause else MediaControl.play,
       MediaControl.skipToNext,
       MediaControl.custom(
-        androidIcon: 'drawable/audio_service_shuffle',
+        androidIcon: _shuffle
+            ? 'drawable/audio_service_shuffle_active'
+            : 'drawable/audio_service_shuffle',
         label: _shuffle ? 'Turn shuffle off' : 'Turn shuffle on',
         name: 'toggleShuffle',
       ),
       MediaControl.custom(
-        androidIcon: 'drawable/audio_service_repeat',
-        label: 'Repeat ${_repeat.name}',
+        androidIcon: repeatIcon,
+        label: repeatLabel,
         name: 'cycleRepeat',
       ),
       MediaControl.stop,
