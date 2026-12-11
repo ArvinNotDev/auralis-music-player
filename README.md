@@ -1,76 +1,100 @@
 # Auralis
 
-Auralis is an offline-first Flutter music player for Android. It indexes music
-selected from local files, stores library and playlist data on-device, and uses
-Android's media playback service for background playback and system controls.
+**A calm, offline-first music player for Android.** Auralis builds a personal
+music library from audio already on your device, with a focused player,
+background controls, and an interface you can make your own.
 
-## Current functionality
+[![Android](https://img.shields.io/badge/platform-Android-3DDC84?logo=android&logoColor=white)](https://www.android.com/)
+[![Flutter](https://img.shields.io/badge/built_with-Flutter-02569B?logo=flutter&logoColor=white)](https://flutter.dev/)
+[![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 
-- Import individual audio files or scan a selected folder.
-- Read common tags and embedded cover images during import.
-- Store tracks, favorites, and playlists in a local SQLite database.
-- Play, pause, seek, skip, shuffle, and repeat tracks from a queue.
-- Use Android media notification and lock-screen transport controls.
-- Search track titles, artists, and albums.
-- Create playlists and add tracks to them.
-- Open a Now Playing view with cover art, playback progress, and queue access.
-- Choose from four full application themes: Obsidian, Amethyst, Porcelain, and
-  Sunset, or create and manage custom color presets. Custom themes are saved
-  locally and restored on launch.
+## Download
 
-## Themes
+**Auralis 0.1.1 — ARM64 APK:** [Download from GitHub Releases](https://github.com/ArvinNotDev/auralis-music-player/releases/download/v0.1.1/Auralis-0.1.1-arm64-v8a.apk)
 
-- **Obsidian** — charcoal and midnight navy with electric cyan and cool blue.
-- **Amethyst** — deep plum and violet with lavender and lilac.
-- **Porcelain** — warm ivory and cream with muted teal.
-- **Sunset** — aubergine and warm charcoal with coral and amber.
+The published APK targets 64-bit ARM Android devices (`arm64-v8a`). Download the
+APK, open it on your device, and allow installation from your browser or file
+manager if Android asks. The first launch can scan music on your device or let
+you choose files and folders manually.
 
-Each preset styles the whole app, including navigation, lists, dialogs, playback
-controls, progress indicators, and the Now Playing view. Theme selection takes
-effect immediately and is stored locally.
+## Screenshots
 
-Custom themes let users name and save their own palettes. Seven independent
-color roles can be edited: background, surface, raised surface, primary accent,
-secondary accent, main text, and muted text. Colors can be entered as HEX values
-or adjusted with hue, saturation, and brightness controls. Presets can be
-selected, edited, and deleted; the editor previews the palette and reports text
-contrast before it is applied to the app.
+<p align="center">
+  <img src="photo_2026-12-12_01-42-33.jpg" alt="Auralis Home screen in the Sunset theme" width="240" />
+  &nbsp;&nbsp;
+  <img src="photo_2026-12-12_01-42-42.jpg" alt="Auralis music Library screen" width="240" />
+  &nbsp;&nbsp;
+  <img src="photo_2026-12-12_01-42-45.jpg" alt="Auralis Now Playing screen" width="240" />
+</p>
 
-The application is under active development. Separate album, artist, and genre
-views, persistent folder permissions, lyrics, equalizer, sleep timer, listening
-statistics, and Persian localization are not implemented yet. Android playback
-and file access still need device-level verification.
+## Features
 
-## Build and run
+- **Your local library:** Discover music on the device or import audio from
+  selected files and folders. Browse songs, albums, artists, genres, folders,
+  favorites, and playlists.
+- **Full playback controls:** Manage a play queue, seek, skip, shuffle, repeat,
+  and adjust playback speed. Android media notifications, lock-screen controls,
+  and headset actions keep playback available outside the app.
+- **Lyrics:** Add lyrics yourself or look them up on LRCLIB. Timed lyrics follow
+  playback, and saved lyrics remain available offline.
+- **Sound controls:** Adjust Android's playback equalizer when the device
+  supports it.
+- **Make it yours:** Choose a built-in theme or create custom color palettes.
+  Select English or Persian for the app interface.
+- **Backups:** Export and restore playlists, favorites, listening counts, and
+  saved lyrics. Audio files themselves stay in their original locations.
+- **Android integration:** Share tracks, manage audio permissions, and use
+  native media controls and notifications.
 
-Use Flutter stable with Dart 3.14 or newer and an Android SDK. Public Dart
-packages resolve from the official `https://pub.dev` registry.
+## Privacy and storage
+
+Auralis is designed around music stored on your device. Your library index,
+playlists, preferences, and saved lyrics are stored locally. Auralis does not
+upload or copy your audio files. Online lyric lookup is optional; when requested,
+the song's title and available artist or album details are sent to LRCLIB to
+find a match.
+
+## Build from source
+
+### Requirements
+
+- Flutter stable with Dart **3.14 or newer**
+- Android SDK and an Android device or emulator
+- An `arm64-v8a` device for the published APK
+
+### Run locally
 
 ```sh
 flutter pub get
 flutter run -d <android-device-id>
-flutter build apk --debug
 ```
 
-The Gradle configuration uses Google's Maven repository and Maven Central for
-Android dependencies. In the current development environment, the Flutter
-artifact mirror returned HTTP 403 for AndroidX and Media3 packages during APK
-build, so a successful APK build has not yet been verified.
+### Build the ARM64 release APK
 
-## Project layout
+```sh
+flutter build apk --release --target-platform android-arm64 --split-per-abi
+```
 
-- `lib/main.dart` — application UI and navigation.
-- `lib/app/auralis_theme.dart` — centralized palettes and Material theme styling.
-- `lib/music/` — track model, local library database, app controller, and audio
-  service handler.
-- `android/` — Android host, media service declaration, and build configuration.
-- `docs/architecture.md` — application boundaries and data flow.
+The APK is written to `build/app/outputs/flutter-apk/app-arm64-v8a-release.apk`.
+For a debug build during development, run `flutter build apk --debug`.
 
-## Screenshots
+## Project structure
 
-Screenshots will be added after the application can be run and captured on an
-Android device. No mock screenshots are included.
+```text
+lib/
+  app/       Themes, localization, and shared application setup
+  music/     Library storage, discovery, metadata, and playback services
+  ui/        Home, library, search, playlists, player, lyrics, and settings
+android/     Android host, media session, permissions, and native integrations
+docs/        Architecture notes
+```
+
+## Contributing
+
+Bug reports and focused improvements are welcome. See [CONTRIBUTING.md](CONTRIBUTING.md)
+for development guidance. The app is under active development; device-specific
+behavior can vary across Android versions and audio hardware.
 
 ## License
 
-MIT. See [LICENSE](LICENSE).
+Auralis is released under the [MIT License](LICENSE).

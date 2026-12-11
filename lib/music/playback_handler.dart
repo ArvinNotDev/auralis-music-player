@@ -491,7 +491,7 @@ class AuralisPlaybackHandler extends BaseAudioHandler
   }
 
   static final Uri _defaultNotificationArtworkUri = Uri.parse(
-    'android.resource://dev.auralis.auralis/drawable/auralis_notification_default',
+    'android.resource://dev.auralis.auralis/drawable/auralis_notification_default_v2',
   );
 
   static MediaItem _mediaItem(Track track) => MediaItem(

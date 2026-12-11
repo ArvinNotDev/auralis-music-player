@@ -10,12 +10,14 @@ import android.content.pm.PackageManager
 import android.media.MediaScannerConnection
 import android.media.RingtoneManager
 import android.net.Uri
+import android.os.Bundle
 import android.os.Build
 import android.os.Environment
 import android.provider.MediaStore
 import android.provider.Settings
 import android.webkit.MimeTypeMap
 import androidx.core.content.FileProvider
+import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
 import com.ryanheise.audioservice.AudioServiceActivity
 import dev.auralis.discovery.AuralisMediaDiscovery
 import io.flutter.embedding.engine.FlutterEngine
@@ -57,6 +59,11 @@ class MainActivity : AudioServiceActivity() {
     private var pendingDelete: PendingDelete? = null
     private var pendingLegacySystemSound: PendingLegacySystemSound? = null
     private var pendingLegacyDelete: PendingLegacyDelete? = null
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        installSplashScreen()
+        super.onCreate(savedInstanceState)
+    }
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
