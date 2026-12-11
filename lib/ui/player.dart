@@ -390,6 +390,46 @@ class _PlayerState extends State<_Player> {
             fit: StackFit.expand,
             children: [
               _Atmosphere(path: path),
+              PositionedDirectional(
+                top: 0,
+                start: 0,
+                end: 0,
+                height: MediaQuery.paddingOf(context).top + 58,
+                child: IgnorePointer(
+                  child: DecoratedBox(
+                    decoration: BoxDecoration(
+                      gradient: LinearGradient(
+                        begin: Alignment.topCenter,
+                        end: Alignment.bottomCenter,
+                        colors: [
+                          Colors.black.withValues(alpha: .42),
+                          Colors.transparent,
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+              PositionedDirectional(
+                bottom: 0,
+                start: 0,
+                end: 0,
+                height: MediaQuery.paddingOf(context).bottom + 64,
+                child: IgnorePointer(
+                  child: DecoratedBox(
+                    decoration: BoxDecoration(
+                      gradient: LinearGradient(
+                        begin: Alignment.topCenter,
+                        end: Alignment.bottomCenter,
+                        colors: [
+                          Colors.transparent,
+                          Colors.black.withValues(alpha: .54),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+              ),
               SafeArea(
                 child: Column(
                   children: [
