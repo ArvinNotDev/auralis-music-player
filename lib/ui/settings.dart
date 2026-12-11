@@ -35,6 +35,30 @@ class SettingsPage extends StatelessWidget {
     }
   }
 
+  Future<void> _glassMode(BuildContext context) async {
+    final selection = await options<bool>(
+      context,
+      context.t('Interface style'),
+      [
+        (
+          value: false,
+          label: context.t('Frosted Glass'),
+          icon: Icons.blur_on_rounded,
+          selected: !app.liquidGlassMode,
+        ),
+        (
+          value: true,
+          label: context.t('Liquid Glass'),
+          icon: Icons.water_drop_rounded,
+          selected: app.liquidGlassMode,
+        ),
+      ],
+    );
+    if (context.mounted && selection != null) {
+      await attempt(context, () => app.setLiquidGlassMode(selection));
+    }
+  }
+
   Future<void> _language(BuildContext context) async {
     final selection = await options(context, context.t('Language'), [
       (
@@ -81,16 +105,24 @@ class SettingsPage extends StatelessWidget {
               context.t(app.currentTheme.name),
               () => present<void>(context, ThemeGalleryPage(app: app)),
             ),
-            SwitchListTile(
-              secondary: const Icon(Icons.blur_on_rounded),
-              title: Text(context.t('Glass blur')),
-              subtitle: Text(
-                context.t('Turn off backdrop blur for a lighter interface.'),
-              ),
-              value: app.glassEffects,
-              onChanged: (enabled) =>
-                  attempt(context, () => app.setGlassEffects(enabled)),
+            _setting(
+              context,
+              Icons.water_drop_outlined,
+              'Interface style',
+              context.t(app.liquidGlassMode ? 'Liquid Glass' : 'Frosted Glass'),
+              () => _glassMode(context),
             ),
+            if (!app.liquidGlassMode)
+              SwitchListTile(
+                secondary: const Icon(Icons.blur_on_rounded),
+                title: Text(context.t('Glass blur')),
+                subtitle: Text(
+                  context.t('Turn off backdrop blur for a lighter interface.'),
+                ),
+                value: app.glassEffects,
+                onChanged: (enabled) =>
+                    attempt(context, () => app.setGlassEffects(enabled)),
+              ),
             _setting(
               context,
               Icons.language_rounded,
