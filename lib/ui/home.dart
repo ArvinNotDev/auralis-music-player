@@ -30,9 +30,11 @@ class HomePage extends StatelessWidget {
   );
 
   Widget _build(BuildContext context) {
-    final hour = DateTime.now().hour;
+    final now = DateTime.now();
+    final hour = now.hour;
     final greeting = context.t(switch (hour) {
-      < 5 => 'Late-night listening?',
+      < 4 => 'Late-night listening?',
+      4 when now.minute < 30 => 'Late-night listening?',
       < 12 => 'Good morning',
       < 17 => 'Good afternoon',
       < 22 => 'Good evening',
@@ -307,85 +309,126 @@ class HomePage extends StatelessWidget {
     final width = (MediaQuery.sizeOf(context).width * .39)
         .clamp(112.0, 175.0)
         .toDouble();
-    return SizedBox(
-      height:
-          width +
-          64 *
-              MediaQuery.textScalerOf(context)
-                  .scale(1)
-                  .clamp(1.0, 2.0)
-                  .toDouble(),
-      child: ListView.separated(
-        padding: const EdgeInsets.symmetric(horizontal: 20),
-        scrollDirection: Axis.horizontal,
-        itemCount: recent.take(12).length,
-        separatorBuilder: (_, _) => const SizedBox(width: 12),
-        itemBuilder: (context, index) {
-          final song = recent[index];
+    return StreamBuilder(
+      stream: app.playback.mediaItem,
+      initialData: app.playback.mediaItem.value,
+      builder: (context, mediaSnapshot) => StreamBuilder(
+        stream: app.playback.player.playingStream,
+        initialData: app.playback.player.playing,
+        builder: (context, playbackSnapshot) {
+          final currentTrackId = playbackSnapshot.data == true
+              ? mediaSnapshot.data?.id
+              : null;
           return SizedBox(
-            width: width,
-            child: LiquidPress(
-              radius: 16,
-              onTap: () => attempt(
-                context,
-                () => app.play(song, source: recent),
-                error: playbackError,
-              ),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  AspectRatio(
-                    aspectRatio: 1,
-                    child: Stack(
-                      fit: StackFit.expand,
+            height:
+                width +
+                64 *
+                    MediaQuery.textScalerOf(context)
+                        .scale(1)
+                        .clamp(1.0, 2.0)
+                        .toDouble(),
+            child: ListView.separated(
+              padding: const EdgeInsets.symmetric(horizontal: 20),
+              scrollDirection: Axis.horizontal,
+              itemCount: recent.take(12).length,
+              separatorBuilder: (_, _) => const SizedBox(width: 12),
+              itemBuilder: (context, index) {
+                final song = recent[index];
+                final isPlaying = currentTrackId == song.id;
+                return SizedBox(
+                  width: width,
+                  child: LiquidPress(
+                    radius: 16,
+                    onTap: () => attempt(
+                      context,
+                      () => app.play(song, source: recent),
+                      error: playbackError,
+                    ),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Artwork(
-                          path: song.artworkPath,
-                          radius: 18,
-                          decodeSize: 420,
+                        AspectRatio(
+                          aspectRatio: 1,
+                          child: Stack(
+                            fit: StackFit.expand,
+                            children: [
+                              Artwork(
+                                path: song.artworkPath,
+                                radius: 18,
+                                decodeSize: 420,
+                              ),
+                              PositionedDirectional(
+                                bottom: 8,
+                                end: 8,
+                                child: isPlaying
+                                    ? IconButton(
+                                        tooltip: context.t('Stop'),
+                                        onPressed: () => attempt(
+                                          context,
+                                          app.playback.stop,
+                                          error: playbackError,
+                                        ),
+                                        constraints:
+                                            const BoxConstraints.tightFor(
+                                              width: 40,
+                                              height: 40,
+                                            ),
+                                        padding: EdgeInsets.zero,
+                                        visualDensity: VisualDensity.compact,
+                                        style: IconButton.styleFrom(
+                                          backgroundColor: context.colors.surface
+                                              .withValues(alpha: .92),
+                                          foregroundColor: context.colors.primary,
+                                          overlayColor: Colors.transparent,
+                                          splashFactory: NoSplash.splashFactory,
+                                          shape: const CircleBorder(),
+                                        ),
+                                        icon: const Icon(
+                                          Icons.stop_rounded,
+                                          size: 20,
+                                        ),
+                                      )
+                                    : DecoratedBox(
+                                        decoration: BoxDecoration(
+                                          shape: BoxShape.circle,
+                                          color: context.colors.surface
+                                              .withValues(alpha: .92),
+                                        ),
+                                        child: Padding(
+                                          padding: const EdgeInsets.all(6),
+                                          child: Icon(
+                                            Icons.play_arrow_rounded,
+                                            size: 20,
+                                            color: context.colors.primary,
+                                          ),
+                                        ),
+                                      ),
+                              ),
+                            ],
+                          ),
                         ),
-                        PositionedDirectional(
-                          bottom: 8,
-                          end: 8,
-                          child: DecoratedBox(
-                            decoration: BoxDecoration(
-                              shape: BoxShape.circle,
-                              color: context.colors.surface.withValues(
-                                alpha: .92,
-                              ),
-                            ),
-                            child: Padding(
-                              padding: const EdgeInsets.all(6),
-                              child: Icon(
-                                Icons.play_arrow_rounded,
-                                size: 20,
-                                color: context.colors.primary,
-                              ),
-                            ),
+                        const SizedBox(height: 7),
+                        Flexible(
+                          child: Text(
+                            song.title,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: context.type.titleMedium,
+                          ),
+                        ),
+                        Flexible(
+                          child: Text(
+                            context.artist(song.artist),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: context.muted,
                           ),
                         ),
                       ],
                     ),
                   ),
-                  const SizedBox(height: 7),
-                  Flexible(
-                    child: Text(
-                      song.title,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: context.type.titleMedium,
-                    ),
-                  ),
-                  Flexible(
-                    child: Text(
-                      context.artist(song.artist),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: context.muted,
-                    ),
-                  ),
-                ],
-              ),
+                );
+              },
             ),
           );
         },
