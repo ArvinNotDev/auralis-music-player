@@ -458,4 +458,341 @@ class HomePage extends StatelessWidget {
       ),
     );
   }
+  Widget _recentShelf(BuildContext context, List<Track> recent) =>
+      _AnimatedRecentShelf(app: app, tracks: recent);
+}
+
+class _AnimatedRecentShelf extends StatefulWidget {
+  const _AnimatedRecentShelf({
+    required this.app,
+    required this.tracks,
+  });
+
+  final AppController app;
+  final List<Track> tracks;
+
+  @override
+  State<_AnimatedRecentShelf> createState() => _AnimatedRecentShelfState();
+}
+
+class _AnimatedRecentShelfState extends State<_AnimatedRecentShelf> {
+  final _listKey = GlobalKey<AnimatedListState>();
+  late List<Track> _items = widget.tracks.take(12).toList();
+  bool _syncScheduled = false;
+
+  static const _motionDuration = Duration(milliseconds: 300);
+
+  @override
+  void didUpdateWidget(_AnimatedRecentShelf oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    final next = widget.tracks.take(12).toList();
+    final sameOrder = _items.length == next.length &&
+        List.generate(_items.length, (index) => index).every(
+          (index) => _items[index].id == next[index].id,
+        );
+    if (sameOrder) {
+      _items = next;
+    } else {
+      _scheduleSync();
+    }
+  }
+
+  void _scheduleSync() {
+    if (_syncScheduled) return;
+    _syncScheduled = true;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _syncScheduled = false;
+      if (!mounted) return;
+
+      final next = widget.tracks.take(12).toList();
+      final targetIds = next.map((track) => track.id).toSet();
+      final list = _listKey.currentState;
+      if (list == null) {
+        setState(() => _items = next);
+        return;
+      }
+
+      for (var index = _items.length - 1; index >= 0; index--) {
+        if (targetIds.contains(_items[index].id)) continue;
+        final removed = _items.removeAt(index);
+        list.removeItem(
+          index,
+          (context, animation) => _animatedCard(
+            context,
+            removed,
+            animation,
+            isPlaying: false,
+            removing: true,
+          ),
+          duration: _motionDuration,
+        );
+      }
+
+      for (var index = 0; index < next.length; index++) {
+        if (index < _items.length && _items[index].id == next[index].id) {
+          _items[index] = next[index];
+          continue;
+        }
+
+        final existingIndex = _items.indexWhere(
+          (track) => track.id == next[index].id,
+        );
+        if (existingIndex >= 0) {
+          final moved = _items.removeAt(existingIndex);
+          list.removeItem(
+            existingIndex,
+            (context, animation) => _animatedCard(
+              context,
+              moved,
+              animation,
+              isPlaying: false,
+              removing: true,
+            ),
+            duration: _motionDuration,
+          );
+        }
+
+        _items.insert(index, next[index]);
+        list.insertItem(index, duration: _motionDuration);
+      }
+
+      if (_items.length > next.length) {
+        for (var index = _items.length - 1; index >= next.length; index--) {
+          final removed = _items.removeAt(index);
+          list.removeItem(
+            index,
+            (context, animation) => _animatedCard(
+              context,
+              removed,
+              animation,
+              isPlaying: false,
+              removing: true,
+            ),
+            duration: _motionDuration,
+          );
+        }
+      }
+      setState(() {});
+    });
+  }
+
+  Widget _animatedCard(
+    BuildContext context,
+    Track song,
+    Animation<double> animation, {
+    required bool isPlaying,
+    bool removing = false,
+  }) {
+    final rtl = Directionality.of(context) == TextDirection.rtl;
+    final travel = rtl ? 0.24 : -0.24;
+    final slide = Tween<Offset>(
+      begin: removing ? Offset.zero : Offset(travel, 0),
+      end: removing ? Offset(travel, 0) : Offset.zero,
+    ).animate(
+      CurvedAnimation(
+        parent: animation,
+        curve: Curves.easeOutCubic,
+      ),
+    );
+    final width = (MediaQuery.sizeOf(context).width * .39)
+        .clamp(112.0, 175.0)
+        .toDouble();
+    final height = width +
+        64 *
+            MediaQuery.textScalerOf(context)
+                .scale(1)
+                .clamp(1.0, 2.0)
+                .toDouble();
+    return SizeTransition(
+      axis: Axis.horizontal,
+      axisAlignment: rtl ? 1 : -1,
+      sizeFactor: animation,
+      child: FadeTransition(
+        opacity: animation,
+        child: SlideTransition(
+          position: slide,
+          child: Padding(
+            padding: const EdgeInsetsDirectional.only(end: 12),
+            child: SizedBox(
+              width: width,
+              height: height,
+              child: _RecentTrackCard(
+                app: widget.app,
+                song: song,
+                source: widget.tracks,
+                isPlaying: isPlaying,
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) => StreamBuilder<MediaItem?>(
+    stream: widget.app.playback.mediaItem,
+    initialData: widget.app.playback.mediaItem.value,
+    builder: (context, mediaSnapshot) => StreamBuilder<bool>(
+      stream: widget.app.playback.player.playingStream,
+      initialData: widget.app.playback.player.playing,
+      builder: (context, playingSnapshot) {
+        final currentTrackId = playingSnapshot.data == true
+            ? mediaSnapshot.data?.id
+            : null;
+        return SizedBox(
+          height:
+              (MediaQuery.sizeOf(context).width * .39)
+                  .clamp(112.0, 175.0)
+                  .toDouble() +
+              64 *
+                  MediaQuery.textScalerOf(context)
+                      .scale(1)
+                      .clamp(1.0, 2.0)
+                      .toDouble(),
+          child: AnimatedList(
+            key: _listKey,
+            padding: const EdgeInsets.symmetric(horizontal: 20),
+            scrollDirection: Axis.horizontal,
+            initialItemCount: _items.length,
+            itemBuilder: (context, index, animation) {
+              final song = _items[index];
+              return _animatedCard(
+                context,
+                song,
+                animation,
+                isPlaying: currentTrackId == song.id,
+              );
+            },
+          ),
+        );
+      },
+    ),
+  );
+}
+
+class _RecentTrackCard extends StatelessWidget {
+  const _RecentTrackCard({
+    required this.app,
+    required this.song,
+    required this.source,
+    required this.isPlaying,
+  });
+
+  final AppController app;
+  final Track song;
+  final List<Track> source;
+  final bool isPlaying;
+
+  @override
+  Widget build(BuildContext context) {
+    final actionStyle = IconButton.styleFrom(
+      backgroundColor: context.colors.surface,
+      foregroundColor: context.colors.primary,
+      overlayColor: Colors.transparent,
+      splashFactory: NoSplash.splashFactory,
+      shape: const CircleBorder(),
+    );
+    return LiquidPress(
+      radius: 16,
+      onTap: () => attempt(
+        context,
+        () => app.play(song, source: source),
+        error: playbackError,
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          AspectRatio(
+            aspectRatio: 1,
+            child: Stack(
+              fit: StackFit.expand,
+              children: [
+                Artwork(
+                  path: song.artworkPath,
+                  radius: 18,
+                  decodeSize: 420,
+                ),
+                if (isPlaying)
+                  PositionedDirectional(
+                    bottom: 8,
+                    start: 8,
+                    child: DecoratedBox(
+                      decoration: BoxDecoration(
+                        color: Colors.black.withValues(alpha: .62),
+                        borderRadius: BorderRadius.circular(8),
+                      ),
+                      child: const Padding(
+                        padding: EdgeInsets.all(6),
+                        child: NowPlayingEqualizer(
+                          height: 15,
+                          color: Colors.white,
+                        ),
+                      ),
+                    ),
+                  ),
+                PositionedDirectional(
+                  bottom: 8,
+                  end: 8,
+                  child: isPlaying
+                      ? IconButton(
+                          tooltip: context.t('Stop'),
+                          onPressed: () => attempt(
+                            context,
+                            app.playback.stop,
+                            error: playbackError,
+                          ),
+                          constraints: const BoxConstraints.tightFor(
+                            width: 40,
+                            height: 40,
+                          ),
+                          padding: EdgeInsets.zero,
+                          visualDensity: VisualDensity.compact,
+                          style: actionStyle,
+                          icon: const Icon(Icons.stop_rounded, size: 20),
+                        )
+                      : IconButton(
+                          tooltip: context.t('Play'),
+                          onPressed: () => attempt(
+                            context,
+                            () => app.play(song, source: source),
+                            error: playbackError,
+                          ),
+                          constraints: const BoxConstraints.tightFor(
+                            width: 40,
+                            height: 40,
+                          ),
+                          padding: EdgeInsets.zero,
+                          visualDensity: VisualDensity.compact,
+                          style: actionStyle,
+                          icon: const Icon(
+                            Icons.play_arrow_rounded,
+                            size: 20,
+                          ),
+                        ),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 7),
+          Flexible(
+            child: Text(
+              song.title,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: context.type.titleMedium,
+            ),
+          ),
+          Flexible(
+            child: Text(
+              context.artist(song.artist),
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: context.muted,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
 }
