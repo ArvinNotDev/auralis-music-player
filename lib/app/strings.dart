@@ -260,6 +260,7 @@ const _fa = <String, String>{
   'Done': 'انجام شد',
   'Clear': 'پاک‌کردن',
   'Back': 'بازگشت',
+  'Playback position': 'موقعیت پخش',
   'Retry': 'تلاش دوباره',
   'Import music': 'وارد کردن موسیقی',
   'Add your own music. Auralis reads supported audio files available on this device.': 'موسیقی خودتان را اضافه کنید. آرالیس فایل‌های صوتی پشتیبانی‌شده روی دستگاه را می‌خواند.',
