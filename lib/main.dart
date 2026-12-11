@@ -277,18 +277,45 @@ class _AuralisShellState extends State<AuralisShell>
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
+    for (final controller in _tabScrollControllers) {
+      controller.dispose();
+    }
     super.dispose();
   }
+
+  late final List<ScrollController> _tabScrollControllers = List.generate(
+    _Destination.values.length,
+    (_) => ScrollController(),
+    growable: false,
+  );
 
   _Destination _destination = _Destination.home;
   CollectionTab _collection = CollectionTab.songs;
   AppController get app => widget.controller;
 
   void _select(_Destination destination) {
-    if (_destination == destination) return;
     _lastBackAt = null;
     FocusManager.instance.primaryFocus?.unfocus();
+    if (_destination == destination) {
+      _scrollToTop(destination);
+      return;
+    }
     setState(() => _destination = destination);
+  }
+
+  void _scrollToTop(_Destination destination) {
+    final controller = _tabScrollControllers[destination.index];
+    if (!controller.hasClients) return;
+    final position = controller.position;
+    final target = position.minScrollExtent;
+    if ((position.pixels - target).abs() < 1) return;
+    unawaited(
+      controller.animateTo(
+        target,
+        duration: const Duration(milliseconds: 420),
+        curve: Curves.easeOutCubic,
+      ),
+    );
   }
 
   void _openCollection(CollectionTab tab) {
@@ -363,13 +390,16 @@ class _AuralisShellState extends State<AuralisShell>
                           ].indexed
                           .map((entry) {
                             final index = entry.$1;
-                            return Offstage(
-                              offstage: index != _destination.index,
-                              child: TickerMode(
-                                enabled: index == _destination.index,
-                                child: ExcludeFocus(
-                                  excluding: index != _destination.index,
-                                  child: entry.$2,
+                            return PrimaryScrollController(
+                              controller: _tabScrollControllers[index],
+                              child: Offstage(
+                                offstage: index != _destination.index,
+                                child: TickerMode(
+                                  enabled: index == _destination.index,
+                                  child: ExcludeFocus(
+                                    excluding: index != _destination.index,
+                                    child: entry.$2,
+                                  ),
                                 ),
                               ),
                             );
