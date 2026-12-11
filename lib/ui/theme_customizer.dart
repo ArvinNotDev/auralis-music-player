@@ -3,8 +3,10 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:liquid_glass_widgets/liquid_glass_widgets.dart' as liquid;
 
 import '../app/auralis_theme.dart';
+import '../app/glass_appearance.dart';
 import '../app/strings.dart';
 import '../music/app_controller.dart';
 import 'components.dart';
@@ -68,11 +70,17 @@ class ThemeGalleryPage extends StatelessWidget {
                 const SizedBox(height: 16),
                 SizedBox(
                   width: double.infinity,
-                  child: FilledButton.icon(
-                    onPressed: () => _create(context),
-                    icon: const Icon(Icons.add_rounded),
-                    label: Text(context.t('Create custom theme')),
-                  ),
+                  child: AuralisGlassAppearance.isLiquid(context)
+                      ? LiquidAction.icon(
+                          onPressed: () => _create(context),
+                          icon: const Icon(Icons.add_rounded),
+                          label: Text(context.t('Create custom theme')),
+                        )
+                      : FilledButton.icon(
+                          onPressed: () => _create(context),
+                          icon: const Icon(Icons.add_rounded),
+                          label: Text(context.t('Create custom theme')),
+                        ),
                 ),
               ],
             ),
@@ -405,25 +413,51 @@ class _ThemeEditorPageState extends State<ThemeEditorPage> {
   Widget build(BuildContext context) => DetailPage(
     title: context.t('Customize theme'),
     actions: [
-      TextButton(
-        onPressed: _saving ? null : _save,
-        child: Text(context.t('Save')),
-      ),
+      AuralisGlassAppearance.isLiquid(context)
+          ? LiquidAction(
+              secondary: true,
+              onPressed: _saving ? null : _save,
+              label: Text(context.t('Save')),
+            )
+          : TextButton(
+              onPressed: _saving ? null : _save,
+              child: Text(context.t('Save')),
+            ),
       const SizedBox(width: 8),
     ],
     child: ListView(
       padding: pageInsets,
       children: [
-        TextField(
-          controller: _nameController,
-          maxLength: 32,
-          textCapitalization: TextCapitalization.words,
-          decoration: InputDecoration(
-            labelText: context.t('Preset name'),
-            hintText: context.t('Give your palette a name'),
-            prefixIcon: const Icon(Icons.drive_file_rename_outline_rounded),
-          ),
-        ),
+        AuralisGlassAppearance.isLiquid(context)
+            ? liquid.GlassTextField(
+                controller: _nameController,
+                placeholder: context.t('Give your palette a name'),
+                prefixIcon: Icon(
+                  Icons.drive_file_rename_outline_rounded,
+                  color: context.colors.onSurfaceVariant,
+                ),
+                maxLength: 32,
+                textCapitalization: TextCapitalization.words,
+                useOwnLayer: true,
+                quality: liquid.GlassQuality.standard,
+                surfaceStyle: liquid.GlassSurfaceStyle.glass,
+                textStyle: context.type.bodyLarge?.copyWith(
+                  color: context.colors.onSurface,
+                ),
+                placeholderStyle: context.muted,
+              )
+            : TextField(
+                controller: _nameController,
+                maxLength: 32,
+                textCapitalization: TextCapitalization.words,
+                decoration: InputDecoration(
+                  labelText: context.t('Preset name'),
+                  hintText: context.t('Give your palette a name'),
+                  prefixIcon: const Icon(
+                    Icons.drive_file_rename_outline_rounded,
+                  ),
+                ),
+              ),
         const SizedBox(height: 8),
         _LivePalettePreview(theme: _draft),
         const SizedBox(height: 8),
@@ -508,11 +542,17 @@ class _ThemeEditorPageState extends State<ThemeEditorPage> {
         const SizedBox(height: 14),
         _ContrastSummary(theme: _draft),
         const SizedBox(height: 20),
-        FilledButton.icon(
-          onPressed: _saving ? null : _save,
-          icon: const Icon(Icons.save_rounded),
-          label: Text(context.t('Save preset')),
-        ),
+        AuralisGlassAppearance.isLiquid(context)
+            ? LiquidAction.icon(
+                onPressed: _saving ? null : _save,
+                icon: const Icon(Icons.save_rounded),
+                label: Text(context.t('Save preset')),
+              )
+            : FilledButton.icon(
+                onPressed: _saving ? null : _save,
+                icon: const Icon(Icons.save_rounded),
+                label: Text(context.t('Save preset')),
+              ),
         const SizedBox(height: 12),
       ],
     ),
