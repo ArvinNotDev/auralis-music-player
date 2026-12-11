@@ -223,37 +223,66 @@ class _ThemeCard extends StatelessWidget {
               ),
             ),
             if (onEdit != null && onDelete != null)
-              PopupMenuButton<String>(
-                tooltip: context.t('Theme actions'),
-                icon: Icon(Icons.more_vert_rounded, color: theme.foreground),
-                color: theme.surface,
-                onSelected: (action) {
-                  if (action == 'edit') onEdit!();
-                  if (action == 'delete') onDelete!();
-                },
-                itemBuilder: (context) => [
-                  PopupMenuItem(
-                    value: 'edit',
-                    child: Row(
-                      children: [
-                        const Icon(Icons.edit_outlined, size: 19),
-                        const SizedBox(width: 10),
-                        Text(context.t('Edit')),
+              AuralisGlassAppearance.isLiquid(context)
+                  ? LiquidIcon(
+                      tooltip: context.t('Theme actions'),
+                      color: theme.foreground,
+                      onPressed: () async {
+                        final action = await options<String>(
+                          context,
+                          context.t('Theme actions'),
+                          [
+                            (
+                              value: 'edit',
+                              label: context.t('Edit'),
+                              icon: Icons.edit_outlined,
+                              selected: false,
+                            ),
+                            (
+                              value: 'delete',
+                              label: context.t('Delete'),
+                              icon: Icons.delete_outline_rounded,
+                              selected: false,
+                            ),
+                          ],
+                        );
+                        if (!context.mounted || action == null) return;
+                        if (action == 'edit') onEdit!();
+                        if (action == 'delete') onDelete!();
+                      },
+                      icon: const Icon(Icons.more_vert_rounded),
+                    )
+                  : PopupMenuButton<String>(
+                      tooltip: context.t('Theme actions'),
+                      icon: Icon(Icons.more_vert_rounded, color: theme.foreground),
+                      color: theme.surface,
+                      onSelected: (action) {
+                        if (action == 'edit') onEdit!();
+                        if (action == 'delete') onDelete!();
+                      },
+                      itemBuilder: (context) => [
+                        PopupMenuItem(
+                          value: 'edit',
+                          child: Row(
+                            children: [
+                              const Icon(Icons.edit_outlined, size: 19),
+                              const SizedBox(width: 10),
+                              Text(context.t('Edit')),
+                            ],
+                          ),
+                        ),
+                        PopupMenuItem(
+                          value: 'delete',
+                          child: Row(
+                            children: [
+                              const Icon(Icons.delete_outline_rounded, size: 19),
+                              const SizedBox(width: 10),
+                              Text(context.t('Delete')),
+                            ],
+                          ),
+                        ),
                       ],
-                    ),
-                  ),
-                  PopupMenuItem(
-                    value: 'delete',
-                    child: Row(
-                      children: [
-                        const Icon(Icons.delete_outline_rounded, size: 19),
-                        const SizedBox(width: 10),
-                        Text(context.t('Delete')),
-                      ],
-                    ),
-                  ),
-                ],
-              )
+                    )
             else
               Icon(
                 selected
