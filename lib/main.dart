@@ -229,6 +229,8 @@ class AuralisShell extends StatefulWidget {
 
 class _AuralisShellState extends State<AuralisShell>
     with WidgetsBindingObserver {
+  bool _startupFlowRunning = true;
+
   @override
   void initState() {
     super.initState();
@@ -239,25 +241,31 @@ class _AuralisShellState extends State<AuralisShell>
   }
 
   Future<void> _startStartupFlow() async {
-    final firstRun = app.tracks.isEmpty &&
-        !(app.preferences.getBool('initial_import_page_shown') ?? false);
-    if (firstRun) {
-      await app.preferences.setBool('initial_import_page_shown', true);
-      if (!mounted) return;
-      unawaited(openImport(context, app));
-    } else {
-      app.discovery.resume();
-    }
+    try {
+      final firstRun = app.tracks.isEmpty &&
+          !(app.preferences.getBool('initial_import_page_shown') ?? false);
+      if (firstRun) {
+        await app.preferences.setBool('initial_import_page_shown', true);
+        if (!mounted) return;
+        unawaited(openImport(context, app));
+      } else {
+        app.discovery.resume();
+      }
 
-    // Keep Android's runtime permission dialogs sequential rather than racing.
-    await _requestNotificationPermission();
-    if (!mounted || !firstRun) return;
-    await app.discovery.sync(request: true);
+      // Keep Android's runtime permission dialogs sequential rather than racing.
+      await _requestNotificationPermission();
+      if (!mounted || !firstRun) return;
+      await app.discovery.sync(request: true);
+    } finally {
+      _startupFlowRunning = false;
+    }
   }
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
-    if (state == AppLifecycleState.resumed) app.discovery.resume();
+    if (state == AppLifecycleState.resumed && !_startupFlowRunning) {
+      app.discovery.resume();
+    }
   }
 
   @override
