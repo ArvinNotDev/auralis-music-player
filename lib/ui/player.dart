@@ -12,28 +12,17 @@ import 'queue.dart';
 import 'lyrics.dart';
 import 'audio_effects.dart';
 import 'tracks.dart';
+import 'edit_metadata.dart';
 
 const _artHero = 'auralis-current-artwork';
-final ValueNotifier<bool> _artworkFlightActive = ValueNotifier(false);
 
-Future<void> _openPlayer(
-  BuildContext context,
-  AppController app, {
-  void Function(_PlayerRoute route)? onPushed,
-}) {
-  final artworkKey = GlobalKey();
-  final route = _PlayerRoute(
-    app,
-    MediaQuery.disableAnimationsOf(context),
-    artworkKey,
-  );
-  final result = Navigator.of(context).push<void>(route);
-  onPushed?.call(route);
-  return result;
-}
+Future<void> _openPlayer(BuildContext context, AppController app) =>
+    Navigator.of(context).push<void>(
+      _PlayerRoute(app, MediaQuery.disableAnimationsOf(context)),
+    );
 
 class _PlayerRoute extends PageRouteBuilder<void> {
-  _PlayerRoute(AppController app, bool reduced, this.artworkKey)
+  _PlayerRoute(AppController app, bool reduced)
     : super(
         opaque: false,
         transitionDuration: reduced
@@ -42,8 +31,7 @@ class _PlayerRoute extends PageRouteBuilder<void> {
         reverseTransitionDuration: reduced
             ? Duration.zero
             : const Duration(milliseconds: 240),
-        pageBuilder: (context, _, _) =>
-            _Player(app: app, artworkKey: artworkKey),
+        pageBuilder: (context, _, _) => _Player(app: app),
         transitionsBuilder: (context, animation, _, child) => SlideTransition(
           position: animation.drive(
             Tween(begin: const Offset(0, 1), end: Offset.zero),
@@ -51,18 +39,6 @@ class _PlayerRoute extends PageRouteBuilder<void> {
           child: child,
         ),
       );
-
-  final GlobalKey artworkKey;
-
-  Rect? artworkRect(RenderBox overlayBox) {
-    final renderObject = artworkKey.currentContext?.findRenderObject();
-    if (renderObject is! RenderBox || !renderObject.hasSize) return null;
-    final routePosition =
-        renderObject.localToGlobal(Offset.zero, ancestor: overlayBox) &
-        renderObject.size;
-    final progress = controller?.value ?? 1.0;
-    return routePosition.translate(0, overlayBox.size.height * (1 - progress));
-  }
 
   bool get canDrag => isCurrent && controller?.isCompleted == true;
 
@@ -102,18 +78,9 @@ class _MiniPlayerState extends State<MiniPlayer> {
   bool _fingerDown = false;
   bool _opening = false;
   bool _skipping = false;
-  final GlobalKey _artworkKey = GlobalKey();
-  GlobalKey<_ArtworkFlightOverlayState> _flightKey =
-      GlobalKey<_ArtworkFlightOverlayState>();
-  OverlayEntry? _flightEntry;
-  Rect? _sourceRect;
-  String? _artworkPath;
 
   @override
   void dispose() {
-    _flightEntry?.remove();
-    _flightEntry?.dispose();
-    _artworkFlightActive.value = false;
     super.dispose();
   }
 
@@ -127,31 +94,36 @@ class _MiniPlayerState extends State<MiniPlayer> {
     }
   }
 
-  RenderBox? _rootOverlayBox() {
-    final object = Overlay.of(
-      context,
-      rootOverlay: true,
-    ).context.findRenderObject();
-    return object is RenderBox ? object : null;
-  }
-
   void _startVerticalDrag(DragStartDetails _) {
     setState(() {
       _fingerDown = true;
       _horizontalOffset = 0;
       _verticalOffset = 0;
     });
-    final overlayBox = _rootOverlayBox();
-    final artworkObject = _artworkKey.currentContext?.findRenderObject();
-    if (overlayBox == null || artworkObject is! RenderBox) return;
-    final topLeft = artworkObject.localToGlobal(
-      Offset.zero,
-      ancestor: overlayBox,
+  }
+
+  void _resetVerticalDrag() {
+    if (!mounted) return;
+    setState(() {
+      _fingerDown = false;
+      _horizontalOffset = 0;
+      _verticalOffset = 0;
+    });
+  }
+
+  void _updateVerticalDrag(DragUpdateDetails details) => setState(() {
+    _verticalOffset = (_verticalOffset + details.delta.dy).clamp(
+      -220.0,
+      28.0,
     );
-    _sourceRect = topLeft & artworkObject.size;
-    _artworkPath = artworkPath(widget.app.playback.mediaItem.value?.artUri);
-    _artworkFlightActive.value = true;
-    _installFlightEntry(_sourceRect!);
+  });
+
+  void _finishVerticalDrag(DragEndDetails details) {
+    final expand =
+        _verticalOffset < -44 ||
+        ((details.primaryVelocity ?? 0) < -500 && _verticalOffset < 0);
+    _resetVerticalDrag();
+    if (expand && !_opening) unawaited(_open());
   }
 
   void _startHorizontalDrag(DragStartDetails _) => setState(() {
@@ -165,97 +137,6 @@ class _MiniPlayerState extends State<MiniPlayer> {
     _horizontalOffset = 0;
     _verticalOffset = 0;
   });
-
-  void _installFlightEntry(Rect rect) {
-    _flightEntry?.remove();
-    _flightEntry?.dispose();
-    _flightKey = GlobalKey<_ArtworkFlightOverlayState>();
-    final entry = OverlayEntry(
-      builder: (_) => _ArtworkFlightOverlay(
-        key: _flightKey,
-        rect: rect,
-        path: _artworkPath,
-      ),
-    );
-    _flightEntry = entry;
-    Overlay.of(context, rootOverlay: true).insert(entry);
-  }
-
-  void _removeFlightEntry() {
-    _flightEntry?.remove();
-    _flightEntry?.dispose();
-    _flightEntry = null;
-    _sourceRect = null;
-    _artworkFlightActive.value = false;
-  }
-
-  Future<void> _restoreArtwork() async {
-    final original = _sourceRect;
-    if (original != null) {
-      await _flightKey.currentState?.animateTo(
-        original,
-        const Duration(milliseconds: 170),
-      );
-    }
-    _removeFlightEntry();
-    if (mounted) {
-      setState(() {
-        _fingerDown = false;
-        _horizontalOffset = 0;
-        _verticalOffset = 0;
-      });
-    }
-  }
-
-  Future<void> _finishArtworkFlight(_PlayerRoute route) async {
-    final overlayBox = _rootOverlayBox();
-    final currentRect = _flightKey.currentState?.currentRect;
-    if (overlayBox == null || currentRect == null) {
-      _removeFlightEntry();
-      return;
-    }
-
-    // Keep the moving artwork above the page as it rises from the bottom.
-    _installFlightEntry(currentRect);
-    await WidgetsBinding.instance.endOfFrame;
-    final target = route.artworkRect(overlayBox);
-    if (target != null) {
-      await _flightKey.currentState?.animateTo(
-        target,
-        route.transitionDuration,
-      );
-    } else {
-      await Future<void>.delayed(route.transitionDuration);
-    }
-    _removeFlightEntry();
-  }
-
-  void _updateVerticalDrag(DragUpdateDetails details) => setState(() {
-    _verticalOffset = (_verticalOffset + details.delta.dy).clamp(-220.0, 28.0);
-    _flightKey.currentState?.followDrag(_verticalOffset);
-  });
-
-  void _finishVerticalDrag(DragEndDetails details) {
-    final expand =
-        _verticalOffset < -44 ||
-        ((details.primaryVelocity ?? 0) < -500 && _verticalOffset < 0);
-    if (!expand || _flightEntry == null) {
-      unawaited(_restoreArtwork());
-      return;
-    }
-    if (_opening) return;
-    setState(() => _opening = true);
-    unawaited(
-      _openPlayer(
-        context,
-        widget.app,
-        onPushed: (route) => unawaited(_finishArtworkFlight(route)),
-      ).whenComplete(() {
-        _opening = false;
-        if (mounted) setState(() {});
-      }),
-    );
-  }
 
   void _updateHorizontalDrag(DragUpdateDetails details) => setState(() {
     _horizontalOffset = (_horizontalOffset + details.delta.dx).clamp(
@@ -307,7 +188,7 @@ class _MiniPlayerState extends State<MiniPlayer> {
                 onVerticalDragStart: _startVerticalDrag,
                 onVerticalDragUpdate: _updateVerticalDrag,
                 onVerticalDragEnd: _finishVerticalDrag,
-                onVerticalDragCancel: () => unawaited(_restoreArtwork()),
+                onVerticalDragCancel: _resetVerticalDrag,
                 onHorizontalDragStart: _startHorizontalDrag,
                 onHorizontalDragUpdate: _updateHorizontalDrag,
                 onHorizontalDragEnd: _finishHorizontalDrag,
@@ -465,107 +346,55 @@ class _MiniPlayerState extends State<MiniPlayer> {
 }
 
 class _Player extends StatefulWidget {
-  const _Player({required this.app, required this.artworkKey});
+  const _Player({required this.app});
   final AppController app;
-  final GlobalKey artworkKey;
 
   @override
   State<_Player> createState() => _PlayerState();
 }
 
-class _ArtworkFlightOverlay extends StatefulWidget {
-  const _ArtworkFlightOverlay({
-    required this.rect,
-    required this.path,
-    super.key,
-  });
-
-  final Rect rect;
-  final String? path;
-
-  @override
-  State<_ArtworkFlightOverlay> createState() => _ArtworkFlightOverlayState();
-}
-
-class _ArtworkFlightOverlayState extends State<_ArtworkFlightOverlay>
-    with SingleTickerProviderStateMixin {
-  late Rect _rect = widget.rect;
-  late final AnimationController _controller = AnimationController(vsync: this);
-  RectTween? _tween;
-
-  Rect get currentRect => _rect;
-
-  void followDrag(double offset) {
-    final rise = (-offset).clamp(0.0, 220.0);
-    final side = (widget.rect.width * (1 + rise / 160 * 2.35))
-        .clamp(widget.rect.width, 240.0)
-        .toDouble();
-    setState(() {
-      _rect = Rect.fromCenter(
-        center: Offset(widget.rect.center.dx, widget.rect.center.dy + offset),
-        width: side,
-        height: side,
-      );
-    });
-  }
-
-  Future<void> animateTo(Rect target, Duration duration) async {
-    _controller.stop();
-    _controller.duration = duration;
-    _tween = RectTween(begin: _rect, end: target);
-    _controller.reset();
-    await _controller.forward();
-    if (mounted) {
-      setState(() {
-        _rect = target;
-        _tween = null;
-      });
-    }
-  }
-
-  @override
-  Widget build(BuildContext context) => AnimatedBuilder(
-    animation: _controller,
-    builder: (context, _) {
-      final rect = _tween?.evaluate(_controller) ?? _rect;
-      return Positioned.fromRect(
-        rect: rect,
-        child: IgnorePointer(
-          child: Artwork(
-            path: widget.path,
-            radius: (rect.width * .1).clamp(12, 24).toDouble(),
-            decodeSize: 420,
-          ),
-        ),
-      );
-    },
-  );
-
-  @override
-  void dispose() {
-    _controller.dispose();
-    super.dispose();
-  }
-}
-
 class _PlayerState extends State<_Player> {
   _PlayerRoute? _dragRoute;
+  double _dragDistance = 0;
+  MediaItem? _gestureItem;
   AppController get app => widget.app;
 
   void _dragStart(DragStartDetails _) {
+    _dragDistance = 0;
+    _gestureItem = app.playback.mediaItem.value;
     final route = ModalRoute.of(context);
-    if (route is _PlayerRoute && route.canDrag) _dragRoute = route;
+    _dragRoute = route is _PlayerRoute && route.canDrag ? route : null;
   }
 
-  void _dragUpdate(DragUpdateDetails details) =>
-      _dragRoute?.dragBy(details.delta.dy / MediaQuery.sizeOf(context).height);
+  void _dragUpdate(DragUpdateDetails details) {
+    _dragDistance += details.delta.dy;
+    _dragRoute?.dragBy(details.delta.dy / MediaQuery.sizeOf(context).height);
+  }
 
-  void _dragEnd(DragEndDetails details) =>
-      _settle(details.primaryVelocity ?? 0);
+  void _dragEnd(DragEndDetails details) {
+    final velocity = details.primaryVelocity ?? 0;
+    final item = _gestureItem;
+    final openLyricsForGesture =
+        _dragDistance < -48 ||
+        (_dragDistance < -12 && velocity < -520);
+    final route = _dragRoute;
+    _dragRoute = null;
+    _gestureItem = null;
+    _dragDistance = 0;
+
+    if (openLyricsForGesture) {
+      route?.settle(0, cancel: true);
+      if (item != null) unawaited(openLyrics(context, app, item));
+      return;
+    }
+    route?.settle(velocity);
+  }
 
   void _settle(double velocity, {bool cancel = false}) {
     final route = _dragRoute;
     _dragRoute = null;
+    _gestureItem = null;
+    _dragDistance = 0;
     route?.settle(velocity, cancel: cancel);
   }
 
@@ -626,70 +455,58 @@ class _PlayerState extends State<_Player> {
                                   children: [
                                     Center(
                                       child: SizedBox.square(
-                                        key: widget.artworkKey,
                                         dimension: side,
-                                        child: ValueListenableBuilder<bool>(
-                                          valueListenable: _artworkFlightActive,
-                                          child: DecoratedBox(
-                                            decoration: BoxDecoration(
-                                              borderRadius:
-                                                  BorderRadius.circular(24),
-                                              boxShadow: [
-                                                BoxShadow(
-                                                  color: context.colors.shadow
-                                                      .withValues(alpha: .26),
-                                                  blurRadius: 26,
-                                                  offset: const Offset(0, 12),
-                                                ),
-                                              ],
-                                            ),
-                                            child: GestureDetector(
-                                              behavior: HitTestBehavior.opaque,
-                                              onVerticalDragStart: _dragStart,
-                                              onVerticalDragUpdate: _dragUpdate,
-                                              onVerticalDragEnd: _dragEnd,
-                                              onVerticalDragCancel: () =>
-                                                  _settle(0, cancel: true),
-                                              onTap: () => openLyrics(
-                                                context,
-                                                app,
-                                                item,
+                                        child: DecoratedBox(
+                                          decoration: BoxDecoration(
+                                            borderRadius:
+                                                BorderRadius.circular(24),
+                                            boxShadow: [
+                                              BoxShadow(
+                                                color: context.colors.shadow
+                                                    .withValues(alpha: .26),
+                                                blurRadius: 26,
+                                                offset: const Offset(0, 12),
                                               ),
-                                              child: Semantics(
-                                                button: true,
-                                                label: context.t('Open lyrics'),
-                                                child: Hero(
-                                                  tag: _artHero,
-                                                  child: AnimatedSwitcher(
-                                                    duration:
-                                                        MediaQuery.disableAnimationsOf(
-                                                          context,
-                                                        )
-                                                        ? Duration.zero
-                                                        : const Duration(
-                                                            milliseconds: 330,
-                                                          ),
-                                                    switchInCurve:
-                                                        Curves.easeOutCubic,
-                                                    child: Artwork(
-                                                      key: ValueKey(item.id),
-                                                      path: path,
-                                                      decodeSize: 820,
-                                                      radius: 24,
-                                                    ),
+                                            ],
+                                          ),
+                                          child: GestureDetector(
+                                            behavior: HitTestBehavior.opaque,
+                                            onVerticalDragStart: _dragStart,
+                                            onVerticalDragUpdate: _dragUpdate,
+                                            onVerticalDragEnd: _dragEnd,
+                                            onVerticalDragCancel: () =>
+                                                _settle(0, cancel: true),
+                                            onTap: () => openLyrics(
+                                              context,
+                                              app,
+                                              item,
+                                            ),
+                                            child: Semantics(
+                                              button: true,
+                                              label: context.t('Open lyrics'),
+                                              child: Hero(
+                                                tag: _artHero,
+                                                child: AnimatedSwitcher(
+                                                  duration:
+                                                      MediaQuery.disableAnimationsOf(
+                                                        context,
+                                                      )
+                                                      ? Duration.zero
+                                                      : const Duration(
+                                                          milliseconds: 330,
+                                                        ),
+                                                  switchInCurve:
+                                                      Curves.easeOutCubic,
+                                                  child: Artwork(
+                                                    key: ValueKey(item.id),
+                                                    path: path,
+                                                    decodeSize: 820,
+                                                    radius: 24,
                                                   ),
                                                 ),
                                               ),
                                             ),
                                           ),
-                                          builder: (context, inFlight, child) =>
-                                              HeroMode(
-                                                enabled: !inFlight,
-                                                child: Opacity(
-                                                  opacity: inFlight ? 0 : 1,
-                                                  child: child!,
-                                                ),
-                                              ),
                                         ),
                                       ),
                                     ),
@@ -1011,6 +828,19 @@ class _PlayerOptionsMenu extends StatelessWidget {
           openAudioEffects(context, app);
         case 'speed':
           openSpeed(context, app);
+        case 'editMetadata':
+          final currentItem = item;
+          if (currentItem == null) return;
+          final editableTrack =
+              app.tracks
+                  .where((track) => track.id == currentItem.id)
+                  .firstOrNull ??
+              app.playback.currentQueue
+                  .where((track) => track.id == currentItem.id)
+                  .firstOrNull;
+          if (editableTrack != null) {
+            unawaited(editTrackMetadata(context, app, editableTrack));
+          }
         case 'track':
           final currentItem = item;
           if (currentItem == null) return;
@@ -1040,6 +870,14 @@ class _PlayerOptionsMenu extends StatelessWidget {
         value: 'speed',
         child: _MenuOption(icon: Icons.speed_rounded, label: 'Playback speed'),
       ),
+      if (item != null)
+        PopupMenuItem(
+          value: 'editMetadata',
+          child: _MenuOption(
+            icon: Icons.edit_note_rounded,
+            label: 'Edit metadata',
+          ),
+        ),
       if (item != null)
         PopupMenuItem(
           value: 'track',
