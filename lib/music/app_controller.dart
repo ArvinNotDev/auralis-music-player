@@ -133,6 +133,14 @@ class AppController extends ChangeNotifier {
   );
   bool get glassEffects => preferences.getBool('glass_effects') ?? true;
 
+  bool get liquidGlassMode =>
+      preferences.getBool('liquid_glass_mode') ?? false;
+
+  Future<void> setLiquidGlassMode(bool enabled) async {
+    await preferences.setBool('liquid_glass_mode', enabled);
+    notifyListeners();
+  }
+
   bool get equalizerEnabled =>
       preferences.getBool('audio_equalizer_enabled') ?? false;
 
