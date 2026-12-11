@@ -125,12 +125,12 @@ class _MiniPlayerState extends State<MiniPlayer> {
     });
   }
 
-  void _updateVerticalDrag(DragUpdateDetails details) {
+  void _updateVerticalDrag(DragUpdateDetails details) => setState(() {
     _verticalOffset = (_verticalOffset + details.delta.dy).clamp(
       -220.0,
       220.0,
     );
-  }
+  });
 
   void _finishVerticalDrag(DragEndDetails details) {
     final velocity = details.primaryVelocity ?? 0;
@@ -233,6 +233,11 @@ class _MiniPlayerState extends State<MiniPlayer> {
                       ? Duration.zero
                       : const Duration(milliseconds: 165),
                   curve: Curves.easeOutCubic,
+                  transform: Matrix4.translationValues(
+                    0,
+                    _verticalOffset.clamp(0.0, 150.0) * .72,
+                    0,
+                  ),
                   child: Glass(
                     radius: 23,
                     blur: true,
