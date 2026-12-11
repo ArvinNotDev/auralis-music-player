@@ -525,7 +525,14 @@ class _PlayerState extends State<_Player> {
                                       ),
                                     ),
                                     const SizedBox(height: 10),
-                                    _LyricsHint(app: app, item: item),
+                                    GestureDetector(
+                                      onVerticalDragStart: _dragStart,
+                                      onVerticalDragUpdate: _dragUpdate,
+                                      onVerticalDragEnd: _dragEnd,
+                                      onVerticalDragCancel: () =>
+                                          _settle(0, cancel: true),
+                                      child: _LyricsHint(app: app, item: item),
+                                    ),
                                     const SizedBox(height: 8),
                                     _TrackInfo(app: app, item: item),
                                     _PlaybackWarning(app: app),
@@ -798,7 +805,7 @@ class _LyricsHint extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Semantics(
     button: true,
-    label: context.t('Tap to see the lyrics'),
+    label: context.t('Swipe up or tap to see the lyrics'),
     child: InkWell(
       borderRadius: BorderRadius.circular(18),
       onTap: () => openLyrics(context, app, item),
@@ -813,7 +820,7 @@ class _LyricsHint extends StatelessWidget {
               color: context.colors.primary,
             ),
             Text(
-              context.t('Tap to see the lyrics'),
+              context.t('Swipe up or tap to see the lyrics'),
               style: context.type.labelSmall?.copyWith(
                 color: context.colors.onSurfaceVariant,
               ),
