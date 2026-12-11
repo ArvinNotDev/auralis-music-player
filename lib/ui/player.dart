@@ -1659,6 +1659,33 @@ class ModeButton extends StatelessWidget {
             : repeat == AudioServiceRepeatMode.one
             ? Icons.repeat_one_rounded
             : Icons.repeat_rounded;
+        final action = () => attempt(
+          context,
+          () => shuffle
+              ? app.playback.setShuffleMode(
+                  enabled
+                      ? AudioServiceShuffleMode.none
+                      : AudioServiceShuffleMode.all,
+                )
+              : app.playback.setRepeatMode(switch (repeat) {
+                  AudioServiceRepeatMode.none => AudioServiceRepeatMode.all,
+                  AudioServiceRepeatMode.all => AudioServiceRepeatMode.one,
+                  _ => AudioServiceRepeatMode.none,
+                }),
+        );
+        if (AuralisGlassAppearance.isLiquid(context)) {
+          return LiquidIcon(
+            tooltip: context.t(label),
+            onPressed: action,
+            icon: Icon(icon, size: 21),
+            selectedIcon: Icon(icon, size: 21),
+            isSelected: enabled,
+            color: enabled
+                ? context.colors.primary
+                : context.colors.onSurfaceVariant,
+            lens: enabled,
+          );
+        }
         return AnimatedContainer(
           duration: gentle,
           decoration: BoxDecoration(
@@ -1675,20 +1702,7 @@ class ModeButton extends StatelessWidget {
                 ? context.colors.primary
                 : context.colors.onSurfaceVariant,
             icon: Icon(icon, size: 21),
-            onPressed: () => attempt(
-              context,
-              () => shuffle
-                  ? app.playback.setShuffleMode(
-                      enabled
-                          ? AudioServiceShuffleMode.none
-                          : AudioServiceShuffleMode.all,
-                    )
-                  : app.playback.setRepeatMode(switch (repeat) {
-                      AudioServiceRepeatMode.none => AudioServiceRepeatMode.all,
-                      AudioServiceRepeatMode.all => AudioServiceRepeatMode.one,
-                      _ => AudioServiceRepeatMode.none,
-                    }),
-            ),
+            onPressed: action,
           ),
         );
       },
