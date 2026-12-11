@@ -68,7 +68,7 @@ class _EditMetadataPanelState extends State<_EditMetadataPanel> {
 
   Future<void> _chooseArtwork() async {
     try {
-      final selection = await FilePicker.platform.pickFiles(
+      final selection = await FilePicker.pickFiles(
         type: FileType.image,
         allowMultiple: false,
       );
