@@ -126,8 +126,9 @@ class _ImportPageState extends State<_ImportPage> {
                             ),
                             const SizedBox(height: 12),
                             AuralisGlassAppearance.isLiquid(context)
-                                ? const liquid.GlassProgressIndicator.linear(
+                                ? liquid.GlassProgressIndicator.linear(
                                     height: 3,
+                                    color: context.colors.primary,
                                     useOwnLayer: true,
                                     quality: liquid.GlassQuality.standard,
                                   )
@@ -228,6 +229,7 @@ class _DeviceScan extends StatelessWidget {
               AuralisGlassAppearance.isLiquid(context)
                   ? liquid.GlassProgressIndicator.linear(
                       height: 3,
+                      color: context.colors.primary,
                       useOwnLayer: true,
                       quality: liquid.GlassQuality.standard,
                       semanticLabel: context.t('Scanning device library…'),
