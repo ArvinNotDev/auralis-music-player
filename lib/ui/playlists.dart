@@ -1,6 +1,8 @@
 // ignore: deprecated_member_use
 import 'package:flutter/material.dart';
+import 'package:liquid_glass_widgets/liquid_glass_widgets.dart' as liquid;
 
+import '../app/glass_appearance.dart';
 import '../app/strings.dart';
 import '../music/app_controller.dart';
 import '../music/track.dart';
@@ -166,22 +168,31 @@ Widget playlistTile(
 ) {
   final id = playlist['id']! as String;
   final tracks = app.playlistTracks[id] ?? const [];
-  return Card(
-    margin: const EdgeInsets.only(bottom: 3),
-    child: ListTile(
-      leading: SizedBox.square(dimension: 48, child: PlaylistCover(tracks)),
-      title: Text(
-        playlist['name']! as String,
-        maxLines: 1,
-        overflow: TextOverflow.ellipsis,
-      ),
-      subtitle: Text(tracksCount(context, tracks.length), style: context.muted),
-      trailing: Icon(
-        context.persian
-            ? Icons.chevron_left_rounded
-            : Icons.chevron_right_rounded,
-      ),
+  return Padding(
+    padding: const EdgeInsets.only(bottom: 3),
+    child: LiquidPress(
+      radius: 16,
       onTap: () => openPlaylist(context, app, id),
+      child: Card(
+        margin: EdgeInsets.zero,
+        child: ListTile(
+          leading: SizedBox.square(dimension: 48, child: PlaylistCover(tracks)),
+          title: Text(
+            playlist['name']! as String,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+          ),
+          subtitle: Text(
+            tracksCount(context, tracks.length),
+            style: context.muted,
+          ),
+          trailing: Icon(
+            context.persian
+                ? Icons.chevron_left_rounded
+                : Icons.chevron_right_rounded,
+          ),
+        ),
+      ),
     ),
   );
 }
@@ -251,7 +262,7 @@ class _PlaylistDetails extends StatelessWidget {
         title: context.t('Playlists'),
         actions: [
           if (playlist != null)
-            IconButton(
+            LiquidIcon(
               tooltip: context.t('More options'),
               onPressed: () => _more(context, name),
               icon: const Icon(Icons.more_horiz_rounded),
@@ -289,11 +300,18 @@ class _PlaylistDetails extends StatelessWidget {
                     const SizedBox(height: 10),
                     if (tracks.isNotEmpty) playButtons(context, app, tracks),
                     if (playlist != null)
-                      TextButton.icon(
-                        onPressed: () => _add(context),
-                        icon: const Icon(Icons.playlist_add_rounded),
-                        label: Text(context.t('Add tracks')),
-                      ),
+                      AuralisGlassAppearance.isLiquid(context)
+                          ? LiquidAction.icon(
+                              secondary: true,
+                              onPressed: () => _add(context),
+                              icon: const Icon(Icons.playlist_add_rounded),
+                              label: Text(context.t('Add tracks')),
+                            )
+                          : TextButton.icon(
+                              onPressed: () => _add(context),
+                              icon: const Icon(Icons.playlist_add_rounded),
+                              label: Text(context.t('Add tracks')),
+                            ),
                     if (tracks.isEmpty)
                       BlankState(
                         icon: Icons.queue_music_rounded,
@@ -361,15 +379,31 @@ class _AddTracksState extends State<_AddTracks> {
           if (available.isNotEmpty)
             Padding(
               padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 5),
-              child: TextField(
-                onChanged: (value) =>
-                    setState(() => _query = value.trim().toLowerCase()),
-                textInputAction: TextInputAction.search,
-                decoration: InputDecoration(
-                  prefixIcon: const Icon(Icons.search_rounded),
-                  hintText: context.t('Search your music'),
-                ),
-              ),
+              child: AuralisGlassAppearance.isLiquid(context)
+                  ? liquid.GlassTextField.search(
+                      placeholder: context.t('Search your music'),
+                      prefixIcon: Icon(
+                        Icons.search_rounded,
+                        color: context.colors.onSurfaceVariant,
+                      ),
+                      onChanged: (value) =>
+                          setState(() => _query = value.trim().toLowerCase()),
+                      textStyle: context.type.bodyLarge?.copyWith(
+                        color: context.colors.onSurface,
+                      ),
+                      placeholderStyle: context.muted,
+                      surfaceStyle: liquid.GlassSurfaceStyle.glass,
+                      useOwnLayer: true,
+                    )
+                  : TextField(
+                      onChanged: (value) =>
+                          setState(() => _query = value.trim().toLowerCase()),
+                      textInputAction: TextInputAction.search,
+                      decoration: InputDecoration(
+                        prefixIcon: const Icon(Icons.search_rounded),
+                        hintText: context.t('Search your music'),
+                      ),
+                    ),
             ),
           if (_saving) const LinearProgressIndicator(),
           Flexible(
