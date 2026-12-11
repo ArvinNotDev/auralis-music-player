@@ -424,6 +424,8 @@ class _PlayerState extends State<_Player> {
       builder: (context, snapshot) {
         final item = snapshot.data;
         final path = artworkPath(item?.artUri);
+        final previousTrack = app.playback.previousTrack;
+        final nextTrack = app.playback.nextTrack;
         return RepaintBoundary(
           child: Stack(
             fit: StackFit.expand,
@@ -542,25 +544,25 @@ class _PlayerState extends State<_Player> {
                                             child: Semantics(
                                               button: true,
                                               label: context.t('Open lyrics'),
-                                              child: Hero(
-                                                tag: _artHero,
-                                                child: AnimatedSwitcher(
-                                                  duration:
-                                                      MediaQuery.disableAnimationsOf(
-                                                        context,
-                                                      )
-                                                      ? Duration.zero
-                                                      : const Duration(
-                                                          milliseconds: 330,
-                                                        ),
-                                                  switchInCurve:
-                                                      Curves.easeOutCubic,
-                                                  child: Artwork(
-                                                    key: ValueKey(item.id),
-                                                    path: path,
-                                                    decodeSize: 820,
-                                                    radius: 24,
-                                                  ),
+                                              child: _QueueSwipeArtwork(
+                                                itemId: item.id,
+                                                path: path,
+                                                side: side,
+                                                previousPath:
+                                                    previousTrack?.artworkPath,
+                                                nextPath: nextTrack?.artworkPath,
+                                                hasPrevious:
+                                                    previousTrack != null,
+                                                hasNext: nextTrack != null,
+                                                onPrevious: () => attempt(
+                                                  context,
+                                                  app.playback.skipToPreviousTrack,
+                                                  error: playbackError,
+                                                ),
+                                                onNext: () => attempt(
+                                                  context,
+                                                  app.playback.skipToNext,
+                                                  error: playbackError,
                                                 ),
                                               ),
                                             ),
@@ -732,6 +734,224 @@ class _PlayerState extends State<_Player> {
             ),
           ),
         ],
+      ),
+    ),
+  );
+}
+
+class _QueueSwipeArtwork extends StatefulWidget {
+  const _QueueSwipeArtwork({
+    required this.itemId,
+    required this.path,
+    required this.side,
+    required this.previousPath,
+    required this.nextPath,
+    required this.hasPrevious,
+    required this.hasNext,
+    required this.onPrevious,
+    required this.onNext,
+  });
+
+  final String itemId;
+  final String? path;
+  final double side;
+  final String? previousPath;
+  final String? nextPath;
+  final bool hasPrevious;
+  final bool hasNext;
+  final Future<void> Function() onPrevious;
+  final Future<void> Function() onNext;
+
+  @override
+  State<_QueueSwipeArtwork> createState() => _QueueSwipeArtworkState();
+}
+
+class _QueueSwipeArtworkState extends State<_QueueSwipeArtwork>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _motion = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 220),
+  );
+
+  Animation<double>? _offsetMotion;
+  double _dragOffset = 0;
+  bool _dragging = false;
+  int _motionRevision = 0;
+
+  double get _visibleOffset => _offsetMotion?.value ?? _dragOffset;
+
+  @override
+  void didUpdateWidget(covariant _QueueSwipeArtwork oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.itemId != widget.itemId) {
+      _motionRevision++;
+      _motion.stop(canceled: false);
+      _offsetMotion = null;
+      _dragOffset = 0;
+      _dragging = false;
+    }
+  }
+
+  @override
+  void dispose() {
+    _motion.dispose();
+    super.dispose();
+  }
+
+  void _startDrag(DragStartDetails _) {
+    _motionRevision++;
+    _motion.stop(canceled: false);
+    setState(() {
+      _offsetMotion = null;
+      _dragOffset = 0;
+      _dragging = true;
+    });
+  }
+
+  void _updateDrag(DragUpdateDetails details) {
+    if (!_dragging) return;
+    final proposed = _dragOffset + details.delta.dx;
+
+    // Do not move into an empty side of the queue.
+    if ((proposed < 0 && !widget.hasNext) ||
+        (proposed > 0 && !widget.hasPrevious)) {
+      setState(() => _dragOffset = 0);
+      return;
+    }
+
+    setState(() {
+      _dragOffset = proposed
+          .clamp(-widget.side * 1.08, widget.side * 1.08)
+          .toDouble();
+    });
+  }
+
+  Future<void> _endDrag(DragEndDetails details) async {
+    if (!_dragging) return;
+
+    final offset = _dragOffset;
+    final velocity = details.primaryVelocity ?? 0;
+    final isNext = offset < 0;
+    final hasNeighbour = isNext ? widget.hasNext : widget.hasPrevious;
+    final distance = offset.abs();
+    final crossedDistance = distance >= widget.side * .34;
+    final fastSwipe =
+        distance >= widget.side * .16 &&
+        velocity * offset > 0 &&
+        velocity.abs() >= 680;
+    final commit = hasNeighbour && (crossedDistance || fastSwipe);
+    final itemId = widget.itemId;
+
+    setState(() => _dragging = false);
+
+    if (!commit) {
+      await _animateTo(0);
+      return;
+    }
+
+    await _animateTo(isNext ? -widget.side : widget.side);
+    if (!mounted || widget.itemId != itemId) return;
+
+    if (isNext) {
+      await widget.onNext();
+    } else {
+      await widget.onPrevious();
+    }
+
+    // If playback could not move (for example, the queue changed mid-gesture),
+    // bring the current artwork back instead of leaving it off-screen.
+    if (mounted && widget.itemId == itemId) {
+      await _animateTo(0);
+    }
+  }
+
+  void _cancelDrag() {
+    if (!_dragging && _visibleOffset.abs() < 1) return;
+    setState(() => _dragging = false);
+    unawaited(_animateTo(0));
+  }
+
+  Future<void> _animateTo(double target) async {
+    if (!mounted) return;
+    final revision = ++_motionRevision;
+    final start = _visibleOffset;
+    _motion.stop(canceled: false);
+    _dragOffset = start;
+    _offsetMotion = Tween<double>(
+      begin: start,
+      end: target,
+    ).animate(CurvedAnimation(parent: _motion, curve: Curves.easeOutCubic));
+    _motion.duration = MediaQuery.disableAnimationsOf(context)
+        ? Duration.zero
+        : const Duration(milliseconds: 220);
+    await _motion.forward(from: 0);
+    if (!mounted || revision != _motionRevision) return;
+    setState(() {
+      _dragOffset = target;
+      _offsetMotion = null;
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) => GestureDetector(
+    behavior: HitTestBehavior.opaque,
+    onHorizontalDragStart: _startDrag,
+    onHorizontalDragUpdate: _updateDrag,
+    onHorizontalDragEnd: _endDrag,
+    onHorizontalDragCancel: _cancelDrag,
+    child: ClipRect(
+      child: AnimatedBuilder(
+        animation: _motion,
+        builder: (context, _) {
+          final offset = _visibleOffset;
+          final showNext = offset < 0;
+          final hasNeighbour = showNext
+              ? widget.hasNext
+              : widget.hasPrevious;
+          final neighbourPath = showNext
+              ? widget.nextPath
+              : widget.previousPath;
+          final neighbourOffset = showNext
+              ? widget.side + offset
+              : -widget.side + offset;
+
+          return Stack(
+            fit: StackFit.expand,
+            children: [
+              if (hasNeighbour)
+                Positioned.fill(
+                  child: Transform.translate(
+                    offset: Offset(neighbourOffset, 0),
+                    child: Artwork(
+                      path: neighbourPath,
+                      decodeSize: 820,
+                      radius: 24,
+                    ),
+                  ),
+                ),
+              Positioned.fill(
+                child: Transform.translate(
+                  offset: Offset(offset, 0),
+                  child: Hero(
+                    tag: _artHero,
+                    child: AnimatedSwitcher(
+                      duration: MediaQuery.disableAnimationsOf(context)
+                          ? Duration.zero
+                          : const Duration(milliseconds: 330),
+                      switchInCurve: Curves.easeOutCubic,
+                      child: Artwork(
+                        key: ValueKey(widget.itemId),
+                        path: widget.path,
+                        decodeSize: 820,
+                        radius: 24,
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ],
+          );
+        },
       ),
     ),
   );

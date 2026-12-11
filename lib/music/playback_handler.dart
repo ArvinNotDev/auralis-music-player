@@ -65,6 +65,44 @@ class AuralisPlaybackHandler extends BaseAudioHandler
   List<Track> get currentQueue => _tracks;
   int? get currentTrackIndex => _player.currentIndex;
 
+  Track? get nextTrack {
+    final index = _adjacentTrackIndex(next: true);
+    return index == null || index < 0 || index >= _tracks.length
+        ? null
+        : _tracks[index];
+  }
+
+  Track? get previousTrack {
+    final index = _adjacentTrackIndex(next: false);
+    return index == null || index < 0 || index >= _tracks.length
+        ? null
+        : _tracks[index];
+  }
+
+  int? _adjacentTrackIndex({required bool next}) {
+    final state = _player.sequenceState;
+    final currentIndex = state.currentIndex;
+    if (currentIndex == null || state.sequence.isEmpty) return null;
+
+    final playOrder = state.shuffleModeEnabled
+        ? state.shuffleIndices
+        : List<int>.generate(state.sequence.length, (index) => index);
+    final currentOrderIndex = playOrder.indexOf(currentIndex);
+    if (currentOrderIndex < 0) return null;
+
+    if (!next) {
+      return currentOrderIndex > 0 ? playOrder[currentOrderIndex - 1] : null;
+    }
+
+    final nextOrderIndex = currentOrderIndex + 1;
+    if (nextOrderIndex < playOrder.length) return playOrder[nextOrderIndex];
+
+    final wrapsQueue =
+        _repeat == AudioServiceRepeatMode.all ||
+        _repeat == AudioServiceRepeatMode.group;
+    return wrapsQueue && playOrder.isNotEmpty ? playOrder.first : null;
+  }
+
   Future<void> restoreAudioEffects({
     required bool equalizerEnabled,
     required List<double> gains,
@@ -254,6 +292,12 @@ class AuralisPlaybackHandler extends BaseAudioHandler
 
     await _player.seek(Duration.zero, index: nextIndex);
     if (wrapsQueue) await play();
+  }
+
+  Future<void> skipToPreviousTrack() async {
+    final index = _adjacentTrackIndex(next: false);
+    if (index == null || index < 0 || index >= _tracks.length) return;
+    await _player.seek(Duration.zero, index: index);
   }
 
   @override
