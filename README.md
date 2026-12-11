@@ -50,7 +50,10 @@ Auralis includes two independently selectable interface appearances:
   [liquid_glass_widgets](https://github.com/sdegenaar/liquid_glass_widgets)
   components for floating navigation, playback controls, buttons, switches,
   sliders, search, sheets, dialogs, and feedback. Dense scrolling content uses
-  solid surfaces to keep rendering costs controlled.
+  solid surfaces to keep rendering costs controlled. Liquid Glass starts at
+  standard quality and adapts its rendering tier to observed frame performance,
+  allowing capable devices to promote to premium and slower devices to degrade
+  to lighter rendering.
 
 The selected appearance is stored locally and can be changed at any time in
 **Settings → Appearance → Interface style**. The original Frosted Glass mode
