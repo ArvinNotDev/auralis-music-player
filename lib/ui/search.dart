@@ -1,7 +1,9 @@
 // ignore: deprecated_member_use
 import 'package:flutter/material.dart';
 import 'package:path/path.dart' as p;
+import 'package:liquid_glass_widgets/liquid_glass_widgets.dart' as liquid;
 
+import '../app/glass_appearance.dart';
 import '../app/strings.dart';
 import '../music/app_controller.dart';
 import 'components.dart';
@@ -41,26 +43,52 @@ class _SearchPageState extends State<SearchPage> {
         PageHeader(context.t('Search'), eyebrow: context.t('Local library')),
         Padding(
           padding: const EdgeInsets.fromLTRB(20, 0, 20, 8),
-          child: TextField(
-            controller: _input,
-            onChanged: (text) => setState(() => _query = _fold(text)),
-            onSubmitted: (_) => FocusScope.of(context).unfocus(),
-            textInputAction: TextInputAction.search,
-            decoration: InputDecoration(
-              hintText: context.t('Search your music'),
-              prefixIcon: const Icon(Icons.search_rounded),
-              suffixIcon: _input.text.isEmpty
-                  ? null
-                  : LiquidIcon(
-                      tooltip: context.t('Clear search'),
-                      onPressed: () {
-                        _input.clear();
-                        setState(() => _query = '');
-                      },
-                      icon: const Icon(Icons.close_rounded),
-                    ),
-            ),
-          ),
+          child: AuralisGlassAppearance.isLiquid(context)
+              ? liquid.GlassTextField.search(
+                  controller: _input,
+                  placeholder: context.t('Search your music'),
+                  prefixIcon: Icon(
+                    Icons.search_rounded,
+                    color: context.colors.onSurfaceVariant,
+                  ),
+                  suffixIcon: _input.text.isEmpty
+                      ? null
+                      : const Icon(Icons.close_rounded),
+                  suffixSemanticLabel: context.t('Clear search'),
+                  onSuffixTap: () {
+                    _input.clear();
+                    setState(() => _query = '');
+                  },
+                  onChanged: (text) =>
+                      setState(() => _query = _fold(text)),
+                  onSubmitted: (_) => FocusScope.of(context).unfocus(),
+                  textStyle:
+                      context.type.bodyLarge?.copyWith(color: context.colors.onSurface),
+                  placeholderStyle: context.muted,
+                  height: 50,
+                  useOwnLayer: true,
+                  quality: liquid.GlassQuality.standard,
+                )
+              : TextField(
+                  controller: _input,
+                  onChanged: (text) => setState(() => _query = _fold(text)),
+                  onSubmitted: (_) => FocusScope.of(context).unfocus(),
+                  textInputAction: TextInputAction.search,
+                  decoration: InputDecoration(
+                    hintText: context.t('Search your music'),
+                    prefixIcon: const Icon(Icons.search_rounded),
+                    suffixIcon: _input.text.isEmpty
+                        ? null
+                        : LiquidIcon(
+                            tooltip: context.t('Clear search'),
+                            onPressed: () {
+                              _input.clear();
+                              setState(() => _query = '');
+                            },
+                            icon: const Icon(Icons.close_rounded),
+                          ),
+                  ),
+                ),
         ),
         Expanded(child: _results(context)),
       ],
