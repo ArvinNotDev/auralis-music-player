@@ -476,29 +476,29 @@ Future<T?> sheet<T>(
             children: [
               Padding(
                 padding: const EdgeInsetsDirectional.fromSTEB(18, 4, 8, 0),
-              child: Row(
-                children: [
-                  Expanded(
-                    child: Text(
-                      title,
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
-                      style: context.type.titleLarge,
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: Text(
+                        title,
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: context.type.titleLarge,
+                      ),
                     ),
-                  ),
-                  LiquidIcon(
-                    tooltip: context.t('Done'),
-                    onPressed: () => Navigator.pop(context),
-                    icon: const Icon(Icons.close_rounded),
-                  ),
-                ],
+                    LiquidIcon(
+                      tooltip: context.t('Done'),
+                      onPressed: () => Navigator.pop(context),
+                      icon: const Icon(Icons.close_rounded),
+                    ),
+                  ],
+                ),
               ),
-            ),
               Flexible(child: Builder(builder: content)),
             ],
           ),
         ),
-      ),
+      )
     );
   }
   return showModalBottomSheet<T>(
