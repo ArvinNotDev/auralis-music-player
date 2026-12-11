@@ -63,6 +63,7 @@ class _ImportPageState extends State<_ImportPage> {
             SectionTitle(context.t('Manual import')),
             AuralisGlassAppearance.isLiquid(context)
                 ? liquid.GlassGroupedSection(
+                    margin: const EdgeInsets.symmetric(vertical: 6),
                     surfaceStyle: liquid.GlassSurfaceStyle.solid,
                     children: [
                       liquid.GlassListTile(
