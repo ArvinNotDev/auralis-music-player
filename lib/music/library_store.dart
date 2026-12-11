@@ -544,6 +544,82 @@ class LibraryStore {
     return text == null || text.isEmpty ? null : text;
   }
 
+  Future<void> updateTrackMetadata({
+    required String trackId,
+    required String title,
+    required String artist,
+    required String album,
+    String? albumArtist,
+    String? genre,
+    int? trackNumber,
+    String? artworkSourcePath,
+  }) async {
+    final cleanTitle = _clean(title);
+    if (cleanTitle == null) {
+      throw const FormatException('A track title is required.');
+    }
+
+    final changes = <String, Object?>{
+      'title': cleanTitle,
+      'artist': _clean(artist) ?? 'Unknown artist',
+      'album': _clean(album) ?? 'Unknown album',
+      'album_artist': _clean(albumArtist),
+      'genre': _clean(genre),
+      'track_number': trackNumber,
+    };
+
+    String? copiedArtwork;
+    if (artworkSourcePath != null) {
+      final source = File(artworkSourcePath);
+      if (!await source.exists()) {
+        throw const FileSystemException('The selected artwork is unavailable.');
+      }
+      final length = await source.length();
+      if (length == 0 || length > 12 * 1024 * 1024) {
+        throw const FormatException(
+          'Artwork must be a valid image smaller than 12 MB.',
+        );
+      }
+      final extension = p.extension(source.path).toLowerCase();
+      if (!const {'.jpg', '.jpeg', '.png', '.webp'}.contains(extension)) {
+        throw const FormatException(
+          'Choose a JPG, PNG, or WebP image for the artwork.',
+        );
+      }
+
+      final directory = Directory(
+        p.join((await getApplicationSupportDirectory()).path, 'artwork'),
+      );
+      await directory.create(recursive: true);
+      final fileName =
+          'metadata_${trackId.hashCode.abs()}_${DateTime.now().microsecondsSinceEpoch}$extension';
+      copiedArtwork = (await source.copy(p.join(directory.path, fileName))).path;
+      changes['artwork_path'] = copiedArtwork;
+      changes['artwork_checked'] = 1;
+    }
+
+    try {
+      final updated = await _db.update(
+        'tracks',
+        changes,
+        where: 'id = ?',
+        whereArgs: [trackId],
+      );
+      if (updated == 0) {
+        throw StateError('The selected track no longer exists in the library.');
+      }
+    } on Object {
+      if (copiedArtwork != null) {
+        try {
+          await File(copiedArtwork).delete();
+        } on FileSystemException {
+          // Keep the original database state if temporary artwork cleanup fails.
+        }
+      }
+      rethrow;
+    }
+  }
+
   Future<void> setFavorite(Track track, bool favorite) => _db.update(
     'tracks',
     {'favorite': favorite ? 1 : 0},
