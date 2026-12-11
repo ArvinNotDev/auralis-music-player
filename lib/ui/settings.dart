@@ -1,8 +1,8 @@
+import 'package:file_picker/file_picker.dart';
 import 'package:flutter/foundation.dart';
 // ignore: deprecated_member_use
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:file_picker/file_picker.dart';
 
 import 'theme_customizer.dart';
 import '../app/strings.dart';
@@ -174,7 +174,9 @@ class SettingsPage extends StatelessWidget {
               ),
               title: const Text('ArvinNotDev on GitHub'),
               subtitle: Text(
-                context.t('Explore more projects and updates from the developer.'),
+                context.t(
+                  'Explore more projects and updates from the developer.',
+                ),
                 style: context.muted,
               ),
               trailing: const Icon(Icons.open_in_new_rounded),
