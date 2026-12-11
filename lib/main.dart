@@ -357,6 +357,9 @@ class _AuralisShellState extends State<AuralisShell>
   Widget build(BuildContext context) {
     final keyboard = MediaQuery.viewInsetsOf(context).bottom > 0;
     final destinations = _Destination.values;
+    final edgeFadeColor = AuralisGlassAppearance.isLiquid(context)
+        ? context.colors.surfaceContainerLowest
+        : Colors.black;
     return PopScope<Object?>(
       canPop: false,
       onPopInvokedWithResult: (didPop, _) {
@@ -444,7 +447,7 @@ class _AuralisShellState extends State<AuralisShell>
                           begin: Alignment.topCenter,
                           end: Alignment.bottomCenter,
                           colors: [
-                            Colors.black.withValues(alpha: .48),
+                            edgeFadeColor.withValues(alpha: .48),
                             Colors.transparent,
                           ],
                           stops: const [0, 1],
@@ -466,7 +469,7 @@ class _AuralisShellState extends State<AuralisShell>
                           end: Alignment.bottomCenter,
                           colors: [
                             Colors.transparent,
-                            Colors.black.withValues(alpha: .58),
+                            edgeFadeColor.withValues(alpha: .58),
                           ],
                           stops: const [0, 1],
                         ),
