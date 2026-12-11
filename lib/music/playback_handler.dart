@@ -326,8 +326,9 @@ class AuralisPlaybackHandler extends BaseAudioHandler
   Future<void> setRepeatMode(AudioServiceRepeatMode repeatMode) async {
     await _player.setLoopMode(switch (repeatMode) {
       AudioServiceRepeatMode.one => LoopMode.one,
-      AudioServiceRepeatMode.all => LoopMode.all,
-      _ => LoopMode.off,
+      AudioServiceRepeatMode.all ||
+      AudioServiceRepeatMode.group => LoopMode.all,
+      AudioServiceRepeatMode.none => LoopMode.off,
     });
     _repeat = repeatMode;
     _publishPlaybackState();
@@ -355,11 +356,13 @@ class AuralisPlaybackHandler extends BaseAudioHandler
       AudioServiceRepeatMode.none => 'drawable/audio_service_repeat',
       AudioServiceRepeatMode.all => 'drawable/audio_service_repeat_active',
       AudioServiceRepeatMode.one => 'drawable/audio_service_repeat_one',
+      AudioServiceRepeatMode.group => 'drawable/audio_service_repeat_active',
     };
     final repeatLabel = switch (_repeat) {
       AudioServiceRepeatMode.none => 'Turn repeat on',
       AudioServiceRepeatMode.all => 'Repeat all',
       AudioServiceRepeatMode.one => 'Repeat one',
+      AudioServiceRepeatMode.group => 'Repeat all',
     };
     final controls = <MediaControl>[
       MediaControl.skipToPrevious,
