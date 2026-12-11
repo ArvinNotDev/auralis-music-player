@@ -230,14 +230,30 @@ class AuralisPlaybackHandler extends BaseAudioHandler
 
   @override
   Future<void> skipToNext() async {
-    if (_player.hasNext) {
-      await _player.seekToNext();
-    } else if ((_repeat == AudioServiceRepeatMode.all ||
-                _repeat == AudioServiceRepeatMode.group) &&
-            _tracks.isNotEmpty) {
-      await _player.seek(Duration.zero, index: 0);
-      await play();
-    }
+    final sequenceState = _player.sequenceState;
+    final currentIndex = sequenceState.currentIndex;
+    if (currentIndex == null || sequenceState.sequence.isEmpty) return;
+
+    final playOrder = sequenceState.shuffleModeEnabled
+        ? sequenceState.shuffleIndices
+        : List<int>.generate(sequenceState.sequence.length, (index) => index);
+    final currentOrderIndex = playOrder.indexOf(currentIndex);
+    if (currentOrderIndex < 0) return;
+
+    final nextOrderIndex = currentOrderIndex + 1;
+    final wrapsQueue =
+        nextOrderIndex >= playOrder.length &&
+        (_repeat == AudioServiceRepeatMode.all ||
+            _repeat == AudioServiceRepeatMode.group);
+    final nextIndex = nextOrderIndex < playOrder.length
+        ? playOrder[nextOrderIndex]
+        : wrapsQueue
+        ? playOrder.first
+        : null;
+    if (nextIndex == null) return;
+
+    await _player.seek(Duration.zero, index: nextIndex);
+    if (wrapsQueue) await play();
   }
 
   @override
