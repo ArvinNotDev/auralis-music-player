@@ -392,7 +392,7 @@ class _AddTracksState extends State<_AddTracks> {
                         color: context.colors.onSurface,
                       ),
                       placeholderStyle: context.muted,
-                      surfaceStyle: liquid.GlassSurfaceStyle.glass,
+                      surfaceStyle: liquid.GlassSurfaceStyle.solid,
                       useOwnLayer: true,
                     )
                   : TextField(
@@ -405,7 +405,15 @@ class _AddTracksState extends State<_AddTracks> {
                       ),
                     ),
             ),
-          if (_saving) const LinearProgressIndicator(),
+          if (_saving)
+            AuralisGlassAppearance.isLiquid(context)
+                ? liquid.GlassProgressIndicator.linear(
+                    height: 3,
+                    color: context.colors.primary,
+                    useOwnLayer: true,
+                    quality: liquid.GlassQuality.standard,
+                  )
+                : const LinearProgressIndicator(),
           Flexible(
             child: tracks.isEmpty
                 ? ListView(
@@ -436,28 +444,40 @@ class _AddTracksState extends State<_AddTracks> {
                     itemCount: tracks.length,
                     itemBuilder: (context, index) {
                       final track = tracks[index];
-                      return ListTile(
-                        enabled: !_saving,
-                        leading: SizedBox.square(
-                          dimension: 43,
-                          child: Artwork(path: track.artworkPath),
-                        ),
-                        title: Text(
-                          track.title,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                        ),
-                        subtitle: Text(
-                          context.artist(track.artist),
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                        ),
-                        trailing: Icon(
-                          Icons.add_circle_outline_rounded,
-                          color: context.colors.primary,
-                        ),
-                        onTap: _saving ? null : () => _add(track),
+                      final leading = SizedBox.square(
+                        dimension: 43,
+                        child: Artwork(path: track.artworkPath),
                       );
+                      final title = Text(
+                        track.title,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      );
+                      final subtitle = Text(
+                        context.artist(track.artist),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      );
+                      final trailing = Icon(
+                        Icons.add_circle_outline_rounded,
+                        color: context.colors.primary,
+                      );
+                      return AuralisGlassAppearance.isLiquid(context)
+                          ? liquid.GlassListTile(
+                              leading: leading,
+                              title: title,
+                              subtitle: subtitle,
+                              trailing: trailing,
+                              onTap: _saving ? null : () => _add(track),
+                            )
+                          : ListTile(
+                              enabled: !_saving,
+                              leading: leading,
+                              title: title,
+                              subtitle: subtitle,
+                              trailing: trailing,
+                              onTap: _saving ? null : () => _add(track),
+                            );
                     },
                   ),
           ),
