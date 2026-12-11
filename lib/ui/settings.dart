@@ -201,20 +201,14 @@ class SettingsPage extends StatelessWidget {
           const SizedBox(height: 10),
           SectionTitle(context.t('Developer')),
           _group([
-            ListTile(
-              leading: Icon(
-                Icons.code_rounded,
-                color: context.colors.primary,
+            _setting(
+              context,
+              Icons.code_rounded,
+              'ArvinNotDev on GitHub',
+              context.t(
+                'Explore more projects and updates from the developer.',
               ),
-              title: const Text('ArvinNotDev on GitHub'),
-              subtitle: Text(
-                context.t(
-                  'Explore more projects and updates from the developer.',
-                ),
-                style: context.muted,
-              ),
-              trailing: const Icon(Icons.open_in_new_rounded),
-              onTap: () => _openDeveloperProfile(context),
+              () => _openDeveloperProfile(context),
             ),
           ]),
         ],
@@ -226,10 +220,7 @@ class SettingsPage extends StatelessWidget {
     if (AuralisGlassAppearance.isLiquid(context)) {
       return liquid.GlassGroupedSection(
         surfaceStyle: liquid.GlassSurfaceStyle.solid,
-        children: [
-          for (final item in items)
-            if (item is! Divider) item,
-        ],
+        children: items,
       );
     }
     return Glass(
@@ -253,24 +244,40 @@ class SettingsPage extends StatelessWidget {
     String title,
     String? detail, [
     VoidCallback? action,
-  ]) => ListTile(
-    leading: Icon(
+  ]) {
+    final leading = Icon(
       icon,
       color: action == null
           ? context.colors.onSurfaceVariant
           : context.colors.primary,
-    ),
-    title: Text(context.t(title)),
-    subtitle: detail == null ? null : Text(detail, style: context.muted),
-    trailing: action == null
+    );
+    final trailing = action == null
         ? null
         : Icon(
             context.persian
                 ? Icons.chevron_left_rounded
                 : Icons.chevron_right_rounded,
-          ),
-    onTap: action,
-  );
+          );
+    if (AuralisGlassAppearance.isLiquid(context)) {
+      return liquid.GlassListTile(
+        leading: leading,
+        title: Text(context.t(title)),
+        subtitle: detail == null ? null : Text(detail, style: context.muted),
+        trailing: trailing,
+        leadingIconColor: action == null
+            ? context.colors.onSurfaceVariant
+            : context.colors.primary,
+        onTap: action,
+      );
+    }
+    return ListTile(
+      leading: leading,
+      title: Text(context.t(title)),
+      subtitle: detail == null ? null : Text(detail, style: context.muted),
+      trailing: trailing,
+      onTap: action,
+    );
+  }
 }
 
 class _BackupRestorePage extends StatefulWidget {
