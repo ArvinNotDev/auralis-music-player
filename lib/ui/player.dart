@@ -239,34 +239,13 @@ class _MiniPlayerState extends State<MiniPlayer> {
                                           child: Row(
                                             children: [
                                               SizedBox.square(
-                                                key: _artworkKey,
                                                 dimension: 44,
-                                                child: ValueListenableBuilder<bool>(
-                                                  valueListenable:
-                                                      _artworkFlightActive,
-                                                  child: Hero(
-                                                    tag: _artHero,
-                                                    child: Artwork(
-                                                      path: artworkPath(
-                                                        item.artUri,
-                                                      ),
-                                                      decodeSize: 176,
-                                                    ),
+                                                child: Hero(
+                                                  tag: _artHero,
+                                                  child: Artwork(
+                                                    path: artworkPath(item.artUri),
+                                                    decodeSize: 176,
                                                   ),
-                                                  builder:
-                                                      (
-                                                        context,
-                                                        inFlight,
-                                                        child,
-                                                      ) => HeroMode(
-                                                        enabled: !inFlight,
-                                                        child: Opacity(
-                                                          opacity: inFlight
-                                                              ? 0
-                                                              : 1,
-                                                          child: child!,
-                                                        ),
-                                                      ),
                                                 ),
                                               ),
                                               const SizedBox(width: 11),
