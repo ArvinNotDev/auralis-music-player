@@ -3,8 +3,10 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
+import 'package:liquid_glass_widgets/liquid_glass_widgets.dart' as liquid;
 
 import 'app/auralis_theme.dart';
+import 'app/glass_appearance.dart';
 import 'app/strings.dart';
 import 'music/app_controller.dart';
 import 'ui/components.dart';
@@ -33,8 +35,9 @@ Future<void> _requestNotificationPermission() async {
   }
 }
 
-void main() {
+Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  await liquid.LiquidGlassWidgets.initialize();
   SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);
   runApp(_Bootstrap(initialization: initializeApp()));
 }
@@ -112,6 +115,7 @@ class AuralisApp extends StatelessWidget {
       theme: controller.currentTheme,
       persian: controller.preferPersian,
       glass: controller.glassEffects,
+      liquidGlass: controller.liquidGlassMode,
       home: child!,
     ),
   );
@@ -123,10 +127,12 @@ class _MaterialShell extends StatefulWidget {
     required this.home,
     this.persian,
     this.glass = true,
+    this.liquidGlass = false,
   });
   final AuralisTheme theme;
   final bool? persian;
   final bool glass;
+  final bool liquidGlass;
   final Widget home;
 
   @override
@@ -178,7 +184,7 @@ class _MaterialShellState extends State<_MaterialShell>
               systemStatusBarContrastEnforced: false,
               systemNavigationBarDividerColor: Colors.transparent,
             );
-    return MaterialApp(
+    final materialApp = MaterialApp(
       title: 'Auralis',
       debugShowCheckedModeBanner: false,
       locale: Locale(persian ? 'fa' : 'en'),
@@ -196,19 +202,30 @@ class _MaterialShellState extends State<_MaterialShell>
           ? Duration.zero
           : gentle,
       themeAnimationCurve: Curves.easeInOutCubic,
-      builder: (context, navigator) => AnnotatedRegion<SystemUiOverlayStyle>(
-        value: overlay,
-        child: AmbientBackground(
-          child: AuralisLanguage(
-            persian: persian,
-            child: Directionality(
-              textDirection: persian ? TextDirection.rtl : TextDirection.ltr,
-              child: GlassQuality(enabled: widget.glass, child: navigator!),
+      builder: (context, navigator) => AuralisGlassAppearance(
+        mode: widget.liquidGlass
+            ? AuralisGlassMode.liquidGlass
+            : AuralisGlassMode.frostedGlass,
+        child: AnnotatedRegion<SystemUiOverlayStyle>(
+          value: overlay,
+          child: AmbientBackground(
+            child: AuralisLanguage(
+              persian: persian,
+              child: Directionality(
+                textDirection: persian ? TextDirection.rtl : TextDirection.ltr,
+                child: GlassQuality(enabled: widget.glass, child: navigator!),
+              ),
             ),
           ),
         ),
       ),
       home: widget.home,
+    );
+    if (!widget.liquidGlass) return materialApp;
+    return liquid.LiquidGlassWidgets.wrap(
+      child: materialApp,
+      theme: const liquid.GlassThemeData.ios27(),
+      brightnessResolver: Theme.maybeBrightnessOf,
     );
   }
 }
@@ -464,25 +481,41 @@ class _AuralisShellState extends State<AuralisShell>
                     start: 12,
                     end: 12,
                     bottom: MediaQuery.paddingOf(context).bottom + 8,
-                    child: Column(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        MiniPlayer(app: app),
-                        const SizedBox(height: 9),
-                        LiquidDock(
-                          index: _destination.index,
-                          items: [
-                            for (final item in destinations)
-                              (
-                                label: context.t(item.label),
-                                icon: item.icon,
-                                activeIcon: item.activeIcon,
+                    child: app.liquidGlassMode
+                        ? LiquidDock(
+                            liquidGlass: true,
+                            bottomAccessory: MiniPlayer(app: app),
+                            index: _destination.index,
+                            items: [
+                              for (final item in destinations)
+                                (
+                                  label: context.t(item.label),
+                                  icon: item.icon,
+                                  activeIcon: item.activeIcon,
+                                ),
+                            ],
+                            onSelect: (index) => _select(destinations[index]),
+                          )
+                        : Column(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              MiniPlayer(app: app),
+                              const SizedBox(height: 9),
+                              LiquidDock(
+                                index: _destination.index,
+                                items: [
+                                  for (final item in destinations)
+                                    (
+                                      label: context.t(item.label),
+                                      icon: item.icon,
+                                      activeIcon: item.activeIcon,
+                                    ),
+                                ],
+                                onSelect: (index) =>
+                                    _select(destinations[index]),
                               ),
-                          ],
-                          onSelect: (index) => _select(destinations[index]),
-                        ),
-                      ],
-                    ),
+                            ],
+                          ),
                   ),
               ],
             ),
