@@ -319,6 +319,13 @@ class HomePage extends StatelessWidget {
           final currentTrackId = playbackSnapshot.data == true
               ? mediaSnapshot.data?.id
               : null;
+          final actionStyle = IconButton.styleFrom(
+            backgroundColor: context.colors.surface,
+            foregroundColor: context.colors.primary,
+            overlayColor: Colors.transparent,
+            splashFactory: NoSplash.splashFactory,
+            shape: const CircleBorder(),
+          );
           return SizedBox(
             height:
                 width +
@@ -357,11 +364,28 @@ class HomePage extends StatelessWidget {
                                 radius: 18,
                                 decodeSize: 420,
                               ),
+                              if (isPlaying)
+                                PositionedDirectional(
+                                  bottom: 8,
+                                  start: 8,
+                                  child: DecoratedBox(
+                                    decoration: BoxDecoration(
+                                      color: Colors.black.withValues(alpha: .62),
+                                      borderRadius: BorderRadius.circular(8),
+                                    ),
+                                    child: Padding(
+                                      padding: const EdgeInsets.all(6),
+                                      child: NowPlayingEqualizer(
+                                        height: 15,
+                                        color: Colors.white,
+                                      ),
+                                    ),
+                                  ),
+                                ),
                               PositionedDirectional(
                                 bottom: 8,
                                 end: 8,
-                                child: isPlaying
-                                    ? IconButton(
+                                child: IconButton(
                                         tooltip: context.t('Stop'),
                                         onPressed: () => attempt(
                                           context,
@@ -375,34 +399,29 @@ class HomePage extends StatelessWidget {
                                             ),
                                         padding: EdgeInsets.zero,
                                         visualDensity: VisualDensity.compact,
-                                        style: IconButton.styleFrom(
-                                          backgroundColor: context.colors.surface
-                                              .withValues(alpha: .92),
-                                          foregroundColor: context.colors.primary,
-                                          overlayColor: Colors.transparent,
-                                          splashFactory: NoSplash.splashFactory,
-                                          shape: const CircleBorder(),
-                                        ),
+                                        style: actionStyle,
                                         icon: const Icon(
                                           Icons.stop_rounded,
                                           size: 20,
                                         ),
-                                      )
-                                    : DecoratedBox(
-                                        decoration: BoxDecoration(
-                                          shape: BoxShape.circle,
-                                          color: context.colors.surface
-                                              .withValues(alpha: .92),
-                                        ),
-                                        child: Padding(
-                                          padding: const EdgeInsets.all(6),
-                                          child: Icon(
-                                            Icons.play_arrow_rounded,
-                                            size: 20,
-                                            color: context.colors.primary,
-                                          ),
-                                        ),
                                       ),
+                                      onPressed: () => attempt(
+                                        context,
+                                        () => app.play(song, source: recent),
+                                        error: playbackError,
+                                      ),
+                                      constraints: const BoxConstraints.tightFor(
+                                        width: 40,
+                                        height: 40,
+                                      ),
+                                      padding: EdgeInsets.zero,
+                                      visualDensity: VisualDensity.compact,
+                                      style: actionStyle,
+                                      icon: const Icon(
+                                        Icons.play_arrow_rounded,
+                                        size: 20,
+                                      ),
+                                    ),
                               ),
                             ],
                           ),
