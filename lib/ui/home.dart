@@ -385,7 +385,8 @@ class HomePage extends StatelessWidget {
                               PositionedDirectional(
                                 bottom: 8,
                                 end: 8,
-                                child: IconButton(
+                                child: isPlaying
+                                    ? IconButton(
                                         tooltip: context.t('Stop'),
                                         onPressed: () => attempt(
                                           context,
@@ -404,26 +405,28 @@ class HomePage extends StatelessWidget {
                                           Icons.stop_rounded,
                                           size: 20,
                                         ),
+                                      )
+                                    : IconButton(
+                                        tooltip: context.t('Play'),
+                                        onPressed: () => attempt(
+                                          context,
+                                          () => app.play(song, source: recent),
+                                          error: playbackError,
+                                        ),
+                                        constraints:
+                                            const BoxConstraints.tightFor(
+                                              width: 40,
+                                              height: 40,
+                                            ),
+                                        padding: EdgeInsets.zero,
+                                        visualDensity: VisualDensity.compact,
+                                        style: actionStyle,
+                                        icon: const Icon(
+                                          Icons.play_arrow_rounded,
+                                          size: 20,
+                                        ),
                                       ),
-                                      onPressed: () => attempt(
-                                        context,
-                                        () => app.play(song, source: recent),
-                                        error: playbackError,
-                                      ),
-                                      constraints: const BoxConstraints.tightFor(
-                                        width: 40,
-                                        height: 40,
-                                      ),
-                                      padding: EdgeInsets.zero,
-                                      visualDensity: VisualDensity.compact,
-                                      style: actionStyle,
-                                      icon: const Icon(
-                                        Icons.play_arrow_rounded,
-                                        size: 20,
-                                      ),
-                                    ),
-                              ),
-                            ],
+                              ),                            ],
                           ),
                         ),
                         const SizedBox(height: 7),
