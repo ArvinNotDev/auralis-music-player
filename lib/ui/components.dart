@@ -469,11 +469,13 @@ Future<T?> sheet<T>(
       surfaceStyle: liquid.GlassSurfaceStyle.glass,
       builder: (context) => Padding(
         padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(context).bottom),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Padding(
-              padding: const EdgeInsetsDirectional.fromSTEB(18, 4, 8, 0),
+        child: liquid.InheritedGlassSurfaceStyle(
+          surfaceStyle: liquid.GlassSurfaceStyle.solid,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Padding(
+                padding: const EdgeInsetsDirectional.fromSTEB(18, 4, 8, 0),
               child: Row(
                 children: [
                   Expanded(
@@ -492,8 +494,9 @@ Future<T?> sheet<T>(
                 ],
               ),
             ),
-            Flexible(child: Builder(builder: content)),
-          ],
+              Flexible(child: Builder(builder: content)),
+            ],
+          ),
         ),
       ),
     );
