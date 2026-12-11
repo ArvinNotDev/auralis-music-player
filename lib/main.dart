@@ -235,10 +235,24 @@ class _AuralisShellState extends State<AuralisShell>
     WidgetsBinding.instance.addObserver(this);
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) {
-        app.discovery.resume();
+        unawaited(_prepareInitialImport());
         unawaited(_requestNotificationPermission());
       }
     });
+  }
+
+  Future<void> _prepareInitialImport() async {
+    final firstRun = app.tracks.isEmpty &&
+        !(app.preferences.getBool('initial_import_page_shown') ?? false);
+    if (!firstRun) {
+      app.discovery.resume();
+      return;
+    }
+
+    await app.preferences.setBool('initial_import_page_shown', true);
+    if (!mounted) return;
+    unawaited(openImport(context, app));
+    await app.discovery.sync(request: true);
   }
 
   @override
