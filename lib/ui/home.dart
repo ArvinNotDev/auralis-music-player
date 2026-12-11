@@ -1,7 +1,9 @@
 import 'package:audio_service/audio_service.dart';
 // ignore: deprecated_member_use
 import 'package:flutter/material.dart';
+import 'package:liquid_glass_widgets/liquid_glass_widgets.dart' as liquid;
 
+import '../app/glass_appearance.dart';
 import '../app/strings.dart';
 import '../music/app_controller.dart';
 import '../music/track.dart';
@@ -260,10 +262,16 @@ class HomePage extends StatelessWidget {
     padding: const EdgeInsets.symmetric(horizontal: 20),
     child: SectionTitle(
       context.t(tab.label),
-      action: TextButton(
-        onPressed: () => onOpen(tab),
-        child: Text(context.t('See all')),
-      ),
+      action: AuralisGlassAppearance.isLiquid(context)
+          ? LiquidAction(
+              secondary: true,
+              onPressed: () => onOpen(tab),
+              label: Text(context.t('See all')),
+            )
+          : TextButton(
+              onPressed: () => onOpen(tab),
+              child: Text(context.t('See all')),
+            ),
     ),
   );
 
@@ -581,42 +589,60 @@ class _RecentTrackCard extends StatelessWidget {
                 PositionedDirectional(
                   bottom: 8,
                   end: 8,
-                  child: isPlaying
-                      ? IconButton(
-                          tooltip: context.t('Stop'),
+                  child: AuralisGlassAppearance.isLiquid(context)
+                      ? LiquidIcon.filledTonal(
+                          tooltip: context.t(isPlaying ? 'Stop' : 'Play'),
                           onPressed: () => attempt(
                             context,
-                            app.playback.stop,
+                            isPlaying
+                                ? app.playback.stop
+                                : () => app.play(song, source: source),
                             error: playbackError,
                           ),
-                          constraints: const BoxConstraints.tightFor(
-                            width: 40,
-                            height: 40,
+                          iconSize: 20,
+                          size: 40,
+                          icon: Icon(
+                            isPlaying
+                                ? Icons.stop_rounded
+                                : Icons.play_arrow_rounded,
                           ),
-                          padding: EdgeInsets.zero,
-                          visualDensity: VisualDensity.compact,
-                          style: actionStyle,
-                          icon: const Icon(Icons.stop_rounded, size: 20),
                         )
-                      : IconButton(
-                          tooltip: context.t('Play'),
-                          onPressed: () => attempt(
-                            context,
-                            () => app.play(song, source: source),
-                            error: playbackError,
-                          ),
-                          constraints: const BoxConstraints.tightFor(
-                            width: 40,
-                            height: 40,
-                          ),
-                          padding: EdgeInsets.zero,
-                          visualDensity: VisualDensity.compact,
-                          style: actionStyle,
-                          icon: const Icon(
-                            Icons.play_arrow_rounded,
-                            size: 20,
-                          ),
-                        ),
+                      : isPlaying
+                          ? IconButton(
+                              tooltip: context.t('Stop'),
+                              onPressed: () => attempt(
+                                context,
+                                app.playback.stop,
+                                error: playbackError,
+                              ),
+                              constraints: const BoxConstraints.tightFor(
+                                width: 40,
+                                height: 40,
+                              ),
+                              padding: EdgeInsets.zero,
+                              visualDensity: VisualDensity.compact,
+                              style: actionStyle,
+                              icon: const Icon(Icons.stop_rounded, size: 20),
+                            )
+                          : IconButton(
+                              tooltip: context.t('Play'),
+                              onPressed: () => attempt(
+                                context,
+                                () => app.play(song, source: source),
+                                error: playbackError,
+                              ),
+                              constraints: const BoxConstraints.tightFor(
+                                width: 40,
+                                height: 40,
+                              ),
+                              padding: EdgeInsets.zero,
+                              visualDensity: VisualDensity.compact,
+                              style: actionStyle,
+                              icon: const Icon(
+                                Icons.play_arrow_rounded,
+                                size: 20,
+                              ),
+                            ),
                 ),
               ],
             ),
