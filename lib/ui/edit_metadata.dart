@@ -14,30 +14,57 @@ Future<void> editTrackMetadata(
   BuildContext context,
   AppController app,
   Track track,
-) => showModalBottomSheet<void>(
-  context: context,
-  isScrollControlled: true,
-  useSafeArea: true,
-  backgroundColor: Colors.transparent,
-  builder: (context) => Padding(
-    padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(context).bottom),
-    child: SafeArea(
-      top: false,
-      child: Stack(
-        fit: StackFit.passthrough,
-        children: [
-          Positioned.fill(
-            child: Glass(
-              radius: 28,
-              child: const SizedBox.expand(),
-            ),
+) async {
+  if (AuralisGlassAppearance.isLiquid(context)) {
+    await liquid.GlassModalSheet.show<void>(
+      context: context,
+      halfSize: .90,
+      fullSize: .96,
+      initialState: liquid.GlassSheetState.half,
+      detents: const {
+        liquid.GlassSheetDetent.medium,
+        liquid.GlassSheetDetent.large,
+      },
+      surfaceStyle: liquid.GlassSurfaceStyle.glass,
+      builder: (context) => Padding(
+        padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(context).bottom),
+        child: SafeArea(
+          top: false,
+          child: liquid.InheritedGlassSurfaceStyle(
+            surfaceStyle: liquid.GlassSurfaceStyle.solid,
+            child: _EditMetadataPanel(app: app, track: track),
           ),
-          _EditMetadataPanel(app: app, track: track),
-        ],
+        ),
+      ),
+    );
+    return;
+  }
+
+  await showModalBottomSheet<void>(
+    context: context,
+    isScrollControlled: true,
+    useSafeArea: true,
+    backgroundColor: Colors.transparent,
+    builder: (context) => Padding(
+      padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(context).bottom),
+      child: SafeArea(
+        top: false,
+        child: Stack(
+          fit: StackFit.passthrough,
+          children: [
+            Positioned.fill(
+              child: Glass(
+                radius: 28,
+                child: const SizedBox.expand(),
+              ),
+            ),
+            _EditMetadataPanel(app: app, track: track),
+          ],
+        ),
       ),
     ),
-  ),
-);
+  );
+}
 
 class _EditMetadataPanel extends StatefulWidget {
   const _EditMetadataPanel({required this.app, required this.track});
@@ -170,7 +197,7 @@ class _EditMetadataPanelState extends State<_EditMetadataPanel> {
         keyboardType: keyboardType,
         useOwnLayer: true,
         quality: liquid.GlassQuality.standard,
-        surfaceStyle: liquid.GlassSurfaceStyle.glass,
+        surfaceStyle: liquid.GlassSurfaceStyle.solid,
         textStyle: context.type.bodyLarge?.copyWith(
           color: context.colors.onSurface,
         ),
