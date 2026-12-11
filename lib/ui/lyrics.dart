@@ -21,22 +21,43 @@ Future<void> openLyrics(
   useSafeArea: true,
   backgroundColor: Colors.transparent,
   barrierColor: Colors.black.withValues(alpha: .42),
-  builder: (context) => DraggableScrollableSheet(
-    initialChildSize: .90,
-    minChildSize: .42,
-    maxChildSize: .96,
-    snap: true,
-    snapSizes: const [.62, .90],
-    builder: (context, controller) => SafeArea(
-      top: false,
-      minimum: const EdgeInsets.fromLTRB(10, 8, 10, 8),
-      child: Glass(
-        radius: 34,
-        blur: true,
-        elevation: true,
-        child: _LyricsPanel(app: app, item: item, scrollController: controller),
+  isDismissible: true,
+  enableDrag: true,
+  builder: (context) => Stack(
+    fit: StackFit.expand,
+    children: [
+      Positioned.fill(
+        child: GestureDetector(
+          behavior: HitTestBehavior.opaque,
+          onTap: () => Navigator.of(context).pop(),
+          child: const SizedBox.expand(),
+        ),
       ),
-    ),
+      Align(
+        alignment: Alignment.bottomCenter,
+        child: DraggableScrollableSheet(
+          initialChildSize: .90,
+          minChildSize: .42,
+          maxChildSize: .96,
+          snap: true,
+          snapSizes: const [.62, .90],
+          builder: (context, controller) => SafeArea(
+            top: false,
+            minimum: const EdgeInsets.fromLTRB(10, 8, 10, 8),
+            child: Glass(
+              radius: 34,
+              blur: true,
+              elevation: true,
+              child: _LyricsPanel(
+                app: app,
+                item: item,
+                scrollController: controller,
+              ),
+            ),
+          ),
+        ),
+      ),
+    ],
   ),
 );
 
