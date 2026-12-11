@@ -73,14 +73,16 @@ class _LiquidDockState extends State<LiquidDock>
     super.dispose();
   }
 
-  Widget _buildLiquid(BuildContext context) =>
-      liquid.GlassTabBar.bottom(
+  Widget _buildLiquid(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
+    return liquid.GlassTabBar.bottom(
         tabs: [
           for (final item in widget.items)
             liquid.GlassTab(
               label: item.label,
               icon: Icon(item.icon),
               activeIcon: Icon(item.activeIcon),
+              glowColor: colors.primary,
             ),
         ],
         selectedIndex: widget.index,
@@ -95,12 +97,19 @@ class _LiquidDockState extends State<LiquidDock>
         spacing: 7,
         iconSize: 22,
         labelFontSize: 10,
+        selectedIconColor: colors.primary,
+        unselectedIconColor: colors.onSurfaceVariant,
+        selectedLabelColor: colors.primary,
+        unselectedLabelColor: colors.onSurfaceVariant,
+        indicatorColor: colors.primary.withValues(alpha: .19),
+        interactionGlowColor: colors.primary,
         quality: liquid.GlassQuality.premium,
         backgroundQuality: liquid.GlassQuality.standard,
         groupBackdrop: true,
         indicatorPinchStrength: 0.28,
         interactionBehavior: liquid.GlassInteractionBehavior.full,
       );
+  }
 
   @override
   Widget build(BuildContext context) {
