@@ -318,7 +318,6 @@ class _MiniPlayerState extends State<MiniPlayer> {
                       ? Duration.zero
                       : const Duration(milliseconds: 165),
                   curve: Curves.easeOutCubic,
-                  transform: Matrix4.translationValues(_horizontalOffset, 0, 0),
                   child: Glass(
                     radius: 23,
                     blur: true,
@@ -337,28 +336,50 @@ class _MiniPlayerState extends State<MiniPlayer> {
                                   child: LiquidPress(
                                     radius: 14,
                                     onTap: _open,
-                                    child: Padding(
-                                      padding: const EdgeInsets.all(4),
-                                      child: Row(
-                                        children: [
-                                          SizedBox.square(
-                                            key: _artworkKey,
-                                            dimension: 44,
-                                            child: ValueListenableBuilder<bool>(
-                                              valueListenable:
-                                                  _artworkFlightActive,
-                                              child: Hero(
-                                                tag: _artHero,
-                                                child: Artwork(
-                                                  path: artworkPath(
-                                                    item.artUri,
-                                                  ),
-                                                  decodeSize: 176,
-                                                ),
+                                    child: ClipRect(
+                                      child: AnimatedContainer(
+                                        duration:
+                                            _fingerDown ||
+                                                MediaQuery.disableAnimationsOf(
+                                                  context,
+                                                )
+                                            ? Duration.zero
+                                            : const Duration(
+                                                milliseconds: 165,
                                               ),
-                                              builder:
-                                                  (context, inFlight, child) =>
-                                                      HeroMode(
+                                        curve: Curves.easeOutCubic,
+                                        transform: Matrix4.translationValues(
+                                          _horizontalOffset,
+                                          0,
+                                          0,
+                                        ),
+                                        child: Padding(
+                                          padding: const EdgeInsets.all(4),
+                                          child: Row(
+                                            children: [
+                                              SizedBox.square(
+                                                key: _artworkKey,
+                                                dimension: 44,
+                                                child: ValueListenableBuilder<
+                                                  bool
+                                                >(
+                                                  valueListenable:
+                                                      _artworkFlightActive,
+                                                  child: Hero(
+                                                    tag: _artHero,
+                                                    child: Artwork(
+                                                      path: artworkPath(
+                                                        item.artUri,
+                                                      ),
+                                                      decodeSize: 176,
+                                                    ),
+                                                  ),
+                                                  builder:
+                                                      (
+                                                        context,
+                                                        inFlight,
+                                                        child,
+                                                      ) => HeroMode(
                                                         enabled: !inFlight,
                                                         child: Opacity(
                                                           opacity: inFlight
@@ -367,39 +388,47 @@ class _MiniPlayerState extends State<MiniPlayer> {
                                                           child: child!,
                                                         ),
                                                       ),
-                                            ),
-                                          ),
-                                          const SizedBox(width: 11),
-                                          Expanded(
-                                            child: Column(
-                                              mainAxisSize: MainAxisSize.min,
-                                              crossAxisAlignment:
-                                                  CrossAxisAlignment.start,
-                                              children: [
-                                                Text(
-                                                  item.title,
-                                                  maxLines: 1,
-                                                  overflow:
-                                                      TextOverflow.ellipsis,
-                                                  style:
-                                                      context.type.titleMedium,
                                                 ),
-                                                Text(
-                                                  context.artist(item.artist),
-                                                  maxLines: 1,
-                                                  overflow:
-                                                      TextOverflow.ellipsis,
-                                                  style: context.type.bodySmall
-                                                      ?.copyWith(
-                                                        color: context
-                                                            .colors
-                                                            .onSurfaceVariant,
+                                              ),
+                                              const SizedBox(width: 11),
+                                              Expanded(
+                                                child: Column(
+                                                  mainAxisSize:
+                                                      MainAxisSize.min,
+                                                  crossAxisAlignment:
+                                                      CrossAxisAlignment.start,
+                                                  children: [
+                                                    Text(
+                                                      item.title,
+                                                      maxLines: 1,
+                                                      overflow:
+                                                          TextOverflow.ellipsis,
+                                                      style: context
+                                                          .type
+                                                          .titleMedium,
+                                                    ),
+                                                    Text(
+                                                      context.artist(
+                                                        item.artist,
                                                       ),
+                                                      maxLines: 1,
+                                                      overflow:
+                                                          TextOverflow.ellipsis,
+                                                      style: context
+                                                          .type
+                                                          .bodySmall
+                                                          ?.copyWith(
+                                                            color: context
+                                                                .colors
+                                                                .onSurfaceVariant,
+                                                          ),
+                                                    ),
+                                                  ],
                                                 ),
-                                              ],
-                                            ),
+                                              ),
+                                            ],
                                           ),
-                                        ],
+                                        ),
                                       ),
                                     ),
                                   ),
@@ -1365,18 +1394,18 @@ class _TimelineState extends State<_Timeline> {
               children: [
                 SliderTheme(
                   data: SliderTheme.of(context).copyWith(
-                    trackHeight: widget.compact ? 2.5 : 3,
+                    trackHeight: widget.compact ? 3 : 4,
                     thumbShape: RoundSliderThumbShape(
-                      enabledThumbRadius: widget.compact ? 4 : 6,
+                      enabledThumbRadius: widget.compact ? 5 : 8,
                     ),
                     overlayShape: RoundSliderOverlayShape(
-                      overlayRadius: widget.compact ? 12 : 22,
+                      overlayRadius: widget.compact ? 18 : 30,
                     ),
                   ),
                   child: Slider(
                     padding: EdgeInsets.symmetric(
                       horizontal: widget.compact ? 12 : 0,
-                      vertical: widget.compact ? 13 : 20,
+                      vertical: widget.compact ? 17 : 28,
                     ),
                     value: value,
                     max: max,
@@ -1475,6 +1504,10 @@ class ModeButton extends StatelessWidget {
           ),
           child: IconButton(
             tooltip: context.t(label),
+            style: IconButton.styleFrom(
+              overlayColor: Colors.transparent,
+              splashFactory: NoSplash.splashFactory,
+            ),
             color: enabled
                 ? context.colors.primary
                 : context.colors.onSurfaceVariant,
