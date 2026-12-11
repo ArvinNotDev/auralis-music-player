@@ -1045,35 +1045,63 @@ class _MarqueeTitle extends StatelessWidget {
     final style = DefaultTextStyle.of(context).style
         .merge(context.type.headlineSmall);
     final direction = Directionality.of(context);
+    final textScaler = MediaQuery.textScalerOf(context);
+
     return LayoutBuilder(
       builder: (context, bounds) {
-        Widget text({bool ellipsis = false}) => Text(
+        final viewportWidth = bounds.maxWidth.isFinite
+            ? bounds.maxWidth
+            : MediaQuery.sizeOf(context).width;
+
+        Widget titleText({required TextOverflow overflow}) => Text(
           title,
           style: style,
           textDirection: direction,
+          textScaler: textScaler,
           maxLines: 1,
           softWrap: false,
-          overflow: ellipsis ? TextOverflow.ellipsis : TextOverflow.visible,
+          overflow: overflow,
         );
-        if (MediaQuery.disableAnimationsOf(context) ||
-            !bounds.hasBoundedWidth) {
-          return text(ellipsis: true);
+
+        if (title.isEmpty || viewportWidth <= 0) {
+          return ConstrainedBox(
+            constraints: BoxConstraints(maxWidth: viewportWidth),
+            child: titleText(overflow: TextOverflow.ellipsis),
+          );
         }
+
         final painter = TextPainter(
           text: TextSpan(text: title, style: style),
           textDirection: direction,
-          textScaler: MediaQuery.textScalerOf(context),
+          textScaler: textScaler,
           maxLines: 1,
         )..layout();
-        final overflow = painter.width - bounds.maxWidth;
-        final height = painter.height;
+        final textWidth = painter.width;
+        final textHeight = painter.height;
         painter.dispose();
-        if (overflow <= 1) return text(ellipsis: true);
+
+        if (MediaQuery.disableAnimationsOf(context) ||
+            textWidth <= viewportWidth + 1) {
+          return SizedBox(
+            width: viewportWidth,
+            height: textHeight,
+            child: Align(
+              alignment: AlignmentDirectional.centerStart,
+              child: titleText(overflow: TextOverflow.ellipsis),
+            ),
+          );
+        }
+
         return _MarqueeMotion(
-          key: ValueKey((title, overflow, direction)),
-          distance: overflow.ceilToDouble() + 1,
+          key: ValueKey((title, viewportWidth, textWidth, direction)),
+          title: title,
+          style: style,
+          direction: direction,
+          textScaler: textScaler,
+          viewportWidth: viewportWidth,
+          textWidth: textWidth,
+          textHeight: textHeight,
           label: title,
-          child: SizedBox(height: height, child: text()),
         );
       },
     );
@@ -1082,14 +1110,25 @@ class _MarqueeTitle extends StatelessWidget {
 
 class _MarqueeMotion extends StatefulWidget {
   const _MarqueeMotion({
-    required this.distance,
+    required this.title,
+    required this.style,
+    required this.direction,
+    required this.textScaler,
+    required this.viewportWidth,
+    required this.textWidth,
+    required this.textHeight,
     required this.label,
-    required this.child,
     super.key,
   });
-  final double distance;
+
+  final String title;
+  final TextStyle style;
+  final TextDirection direction;
+  final TextScaler textScaler;
+  final double viewportWidth;
+  final double textWidth;
+  final double textHeight;
   final String label;
-  final Widget child;
 
   @override
   State<_MarqueeMotion> createState() => _MarqueeMotionState();
@@ -1097,24 +1136,38 @@ class _MarqueeMotion extends StatefulWidget {
 
 class _MarqueeMotionState extends State<_MarqueeMotion>
     with SingleTickerProviderStateMixin {
-  late final int _travel = (widget.distance * 1000 / 30).round().clamp(
-    900,
-    10000,
-  );
+  static const double _gap = 48;
+  static const double _pixelsPerSecond = 36;
+  static const int _startPauseMilliseconds = 1100;
+  static const int _endPauseMilliseconds = 800;
+
+  double get _distance => widget.textWidth + _gap;
+
+  late final int _travelMilliseconds = (_distance * 1000 /
+          _pixelsPerSecond)
+      .round()
+      .clamp(1200, 120000);
+
   late final AnimationController _motion = AnimationController(
     vsync: this,
-    duration: Duration(milliseconds: 3000 + _travel * 2),
-  )..repeat();
-  late final Animation<double> _progress = TweenSequence<double>([
-    TweenSequenceItem(tween: ConstantTween(0.0), weight: 1800),
-    TweenSequenceItem(
-      tween: Tween(begin: 0.0, end: 1.0),
-      weight: _travel.toDouble(),
+    duration: Duration(
+      milliseconds:
+          _startPauseMilliseconds + _travelMilliseconds + _endPauseMilliseconds,
     ),
-    TweenSequenceItem(tween: ConstantTween(1.0), weight: 1200),
+  )..repeat();
+
+  late final Animation<double> _progress = TweenSequence<double>([
     TweenSequenceItem(
-      tween: Tween(begin: 1.0, end: 0.0),
-      weight: _travel.toDouble(),
+      tween: ConstantTween(0.0),
+      weight: _startPauseMilliseconds.toDouble(),
+    ),
+    TweenSequenceItem(
+      tween: Tween<double>(begin: 0, end: 1),
+      weight: _travelMilliseconds.toDouble(),
+    ),
+    TweenSequenceItem(
+      tween: ConstantTween(1.0),
+      weight: _endPauseMilliseconds.toDouble(),
     ),
   ]).animate(_motion);
 
@@ -1124,21 +1177,60 @@ class _MarqueeMotionState extends State<_MarqueeMotion>
     super.dispose();
   }
 
+  Widget _textCopy() => SizedBox(
+    width: widget.textWidth,
+    height: widget.textHeight,
+    child: Text(
+      widget.title,
+      style: widget.style,
+      textDirection: widget.direction,
+      textScaler: widget.textScaler,
+      maxLines: 1,
+      softWrap: false,
+      overflow: TextOverflow.visible,
+    ),
+  );
+
   @override
   Widget build(BuildContext context) {
-    final sign = Directionality.of(context) == TextDirection.rtl ? 1 : -1;
+    // RTL titles start at the right edge; LTR titles start at the left edge.
+    // The row itself stays LTR so the duplicate always follows the first copy.
+    final initialOffset = widget.direction == TextDirection.rtl
+        ? widget.viewportWidth - widget.textWidth
+        : 0.0;
+
     return Semantics(
       label: widget.label,
       child: ClipRect(
-        child: OverflowBox(
-          alignment: AlignmentDirectional.centerStart,
-          maxWidth: double.infinity,
-          child: AnimatedBuilder(
-            animation: _progress,
-            child: ExcludeSemantics(child: widget.child),
-            builder: (_, child) => Transform.translate(
-              offset: Offset(sign * widget.distance * _progress.value, 0),
-              child: child,
+        child: SizedBox(
+          width: widget.viewportWidth,
+          height: widget.textHeight,
+          child: OverflowBox(
+            alignment: Alignment.topLeft,
+            minWidth: 0,
+            maxWidth: double.infinity,
+            minHeight: widget.textHeight,
+            maxHeight: widget.textHeight,
+            child: AnimatedBuilder(
+              animation: _progress,
+              child: RepaintBoundary(
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  textDirection: TextDirection.ltr,
+                  children: [
+                    _textCopy(),
+                    const SizedBox(width: _gap),
+                    ExcludeSemantics(child: _textCopy()),
+                  ],
+                ),
+              ),
+              builder: (context, child) => Transform.translate(
+                offset: Offset(
+                  initialOffset - _distance * _progress.value,
+                  0,
+                ),
+                child: child,
+              ),
             ),
           ),
         ),
