@@ -544,25 +544,29 @@ class _PlayerState extends State<_Player> {
                                             child: Semantics(
                                               button: true,
                                               label: context.t('Open lyrics'),
-                                              child: _QueueSwipeArtwork(
-                                                itemId: item.id,
-                                                path: path,
-                                                side: side,
-                                                previousPath:
-                                                    previousTrack?.artworkPath,
-                                                nextPath: nextTrack?.artworkPath,
-                                                hasPrevious:
-                                                    previousTrack != null,
-                                                hasNext: nextTrack != null,
-                                                onPrevious: () => attempt(
-                                                  context,
-                                                  app.playback.skipToPreviousTrack,
-                                                  error: playbackError,
-                                                ),
-                                                onNext: () => attempt(
-                                                  context,
-                                                  app.playback.skipToNext,
-                                                  error: playbackError,
+                                              child: Hero(
+                                                tag: _artHero,
+                                                child: _QueueSwipeArtwork(
+                                                  itemId: item.id,
+                                                  path: path,
+                                                  side: side,
+                                                  previousPath:
+                                                      previousTrack?.artworkPath,
+                                                  nextPath:
+                                                      nextTrack?.artworkPath,
+                                                  hasPrevious:
+                                                      previousTrack != null,
+                                                  hasNext: nextTrack != null,
+                                                  onPrevious: () => attempt(
+                                                    context,
+                                                    app.playback.skipToPreviousTrack,
+                                                    error: playbackError,
+                                                  ),
+                                                  onNext: () => attempt(
+                                                    context,
+                                                    app.playback.skipToNext,
+                                                    error: playbackError,
+                                                  ),
                                                 ),
                                               ),
                                             ),
@@ -932,19 +936,16 @@ class _QueueSwipeArtworkState extends State<_QueueSwipeArtwork>
               Positioned.fill(
                 child: Transform.translate(
                   offset: Offset(offset, 0),
-                  child: Hero(
-                    tag: _artHero,
-                    child: AnimatedSwitcher(
-                      duration: MediaQuery.disableAnimationsOf(context)
-                          ? Duration.zero
-                          : const Duration(milliseconds: 330),
-                      switchInCurve: Curves.easeOutCubic,
-                      child: Artwork(
-                        key: ValueKey(widget.itemId),
-                        path: widget.path,
-                        decodeSize: 820,
-                        radius: 24,
-                      ),
+                  child: AnimatedSwitcher(
+                    duration: MediaQuery.disableAnimationsOf(context)
+                        ? Duration.zero
+                        : const Duration(milliseconds: 330),
+                    switchInCurve: Curves.easeOutCubic,
+                    child: Artwork(
+                      key: ValueKey(widget.itemId),
+                      path: widget.path,
+                      decodeSize: 820,
+                      radius: 24,
                     ),
                   ),
                 ),
