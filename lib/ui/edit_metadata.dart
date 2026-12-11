@@ -2,7 +2,9 @@ import 'dart:io';
 
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
+import 'package:liquid_glass_widgets/liquid_glass_widgets.dart' as liquid;
 
+import '../app/glass_appearance.dart';
 import '../app/strings.dart';
 import '../music/app_controller.dart';
 import '../music/track.dart';
@@ -106,7 +108,22 @@ class _EditMetadataPanelState extends State<_EditMetadataPanel> {
   }
 
   Future<void> _save() async {
-    if (_saving || _formKey.currentState?.validate() != true) return;
+    if (_saving) return;
+    if (AuralisGlassAppearance.isLiquid(context)) {
+      if (_title.text.trim().isEmpty) {
+        feedback(context, context.t('A title is required.'));
+        return;
+      }
+      final trackNumber = _trackNumber.text.trim();
+      final parsedTrackNumber = int.tryParse(trackNumber);
+      if (trackNumber.isNotEmpty &&
+          (parsedTrackNumber == null || parsedTrackNumber <= 0)) {
+        feedback(context, context.t('Enter a valid track number.'));
+        return;
+      }
+    } else if (_formKey.currentState?.validate() != true) {
+      return;
+    }
     setState(() => _saving = true);
     try {
       await widget.app.updateTrackMetadata(
@@ -132,6 +149,47 @@ class _EditMetadataPanelState extends State<_EditMetadataPanel> {
     }
   }
 
+  Widget _metadataField({
+    required TextEditingController controller,
+    required String label,
+    required IconData icon,
+    TextCapitalization capitalization = TextCapitalization.none,
+    TextInputType? keyboardType,
+    FormFieldValidator<String>? validator,
+  }) {
+    if (AuralisGlassAppearance.isLiquid(context)) {
+      return liquid.GlassTextField(
+        controller: controller,
+        placeholder: context.t(label),
+        prefixIcon: Icon(
+          icon,
+          color: context.colors.onSurfaceVariant,
+        ),
+        enabled: !_saving,
+        textCapitalization: capitalization,
+        keyboardType: keyboardType,
+        useOwnLayer: true,
+        quality: liquid.GlassQuality.standard,
+        surfaceStyle: liquid.GlassSurfaceStyle.glass,
+        textStyle: context.type.bodyLarge?.copyWith(
+          color: context.colors.onSurface,
+        ),
+        placeholderStyle: context.muted,
+      );
+    }
+    return TextFormField(
+      controller: controller,
+      enabled: !_saving,
+      textCapitalization: capitalization,
+      keyboardType: keyboardType,
+      decoration: InputDecoration(
+        labelText: context.t(label),
+        prefixIcon: Icon(icon),
+      ),
+      validator: validator,
+    );
+  }
+
   @override
   Widget build(BuildContext context) => SingleChildScrollView(
     padding: const EdgeInsets.fromLTRB(18, 12, 18, 18),
@@ -149,7 +207,7 @@ class _EditMetadataPanelState extends State<_EditMetadataPanel> {
                   style: context.type.titleLarge,
                 ),
               ),
-              IconButton(
+              LiquidIcon(
                 tooltip: context.t('Close'),
                 onPressed: _saving ? null : () => Navigator.pop(context),
                 icon: const Icon(Icons.close_rounded),
@@ -182,78 +240,67 @@ class _EditMetadataPanelState extends State<_EditMetadataPanel> {
                       style: context.muted,
                     ),
                     const SizedBox(height: 7),
-                    OutlinedButton.icon(
-                      onPressed: _saving ? null : _chooseArtwork,
-                      icon: const Icon(Icons.image_outlined, size: 18),
-                      label: Text(context.t('Change artwork')),
-                    ),
+                    AuralisGlassAppearance.isLiquid(context)
+                        ? LiquidAction.icon(
+                            secondary: true,
+                            onPressed: _saving ? null : _chooseArtwork,
+                            icon: const Icon(Icons.image_outlined, size: 18),
+                            label: Text(context.t('Change artwork')),
+                          )
+                        : OutlinedButton.icon(
+                            onPressed: _saving ? null : _chooseArtwork,
+                            icon: const Icon(Icons.image_outlined, size: 18),
+                            label: Text(context.t('Change artwork')),
+                          ),
                   ],
                 ),
               ),
             ],
           ),
           const SizedBox(height: 16),
-          TextFormField(
+          _metadataField(
             controller: _title,
-            enabled: !_saving,
-            textCapitalization: TextCapitalization.sentences,
-            decoration: InputDecoration(
-              labelText: context.t('Track title'),
-              prefixIcon: const Icon(Icons.music_note_rounded),
-            ),
+            label: 'Track title',
+            icon: Icons.music_note_rounded,
+            capitalization: TextCapitalization.sentences,
             validator: (value) => value?.trim().isNotEmpty == true
                 ? null
                 : context.t('A title is required.'),
           ),
           const SizedBox(height: 10),
-          TextFormField(
+          _metadataField(
             controller: _artist,
-            enabled: !_saving,
-            textCapitalization: TextCapitalization.words,
-            decoration: InputDecoration(
-              labelText: context.t('Artist'),
-              prefixIcon: const Icon(Icons.person_outline_rounded),
-            ),
+            label: 'Artist',
+            icon: Icons.person_outline_rounded,
+            capitalization: TextCapitalization.words,
           ),
           const SizedBox(height: 10),
-          TextFormField(
+          _metadataField(
             controller: _album,
-            enabled: !_saving,
-            textCapitalization: TextCapitalization.words,
-            decoration: InputDecoration(
-              labelText: context.t('Album'),
-              prefixIcon: const Icon(Icons.album_outlined),
-            ),
+            label: 'Album',
+            icon: Icons.album_outlined,
+            capitalization: TextCapitalization.words,
           ),
           const SizedBox(height: 10),
-          TextFormField(
+          _metadataField(
             controller: _albumArtist,
-            enabled: !_saving,
-            textCapitalization: TextCapitalization.words,
-            decoration: InputDecoration(
-              labelText: context.t('Album artist'),
-              prefixIcon: const Icon(Icons.groups_outlined),
-            ),
+            label: 'Album artist',
+            icon: Icons.groups_outlined,
+            capitalization: TextCapitalization.words,
           ),
           const SizedBox(height: 10),
-          TextFormField(
+          _metadataField(
             controller: _genre,
-            enabled: !_saving,
-            textCapitalization: TextCapitalization.words,
-            decoration: InputDecoration(
-              labelText: context.t('Genre'),
-              prefixIcon: const Icon(Icons.category_outlined),
-            ),
+            label: 'Genre',
+            icon: Icons.category_outlined,
+            capitalization: TextCapitalization.words,
           ),
           const SizedBox(height: 10),
-          TextFormField(
+          _metadataField(
             controller: _trackNumber,
-            enabled: !_saving,
+            label: 'Track number',
+            icon: Icons.numbers_rounded,
             keyboardType: TextInputType.number,
-            decoration: InputDecoration(
-              labelText: context.t('Track number'),
-              prefixIcon: const Icon(Icons.numbers_rounded),
-            ),
             validator: (value) {
               final text = value?.trim() ?? '';
               final number = int.tryParse(text);
@@ -262,16 +309,27 @@ class _EditMetadataPanelState extends State<_EditMetadataPanel> {
             },
           ),
           const SizedBox(height: 18),
-          FilledButton.icon(
-            onPressed: _saving ? null : _save,
-            icon: _saving
-                ? const SizedBox.square(
-                    dimension: 18,
-                    child: CircularProgressIndicator(strokeWidth: 2),
-                  )
-                : const Icon(Icons.check_rounded),
-            label: Text(context.t('Save changes')),
-          ),
+          AuralisGlassAppearance.isLiquid(context)
+              ? LiquidAction.icon(
+                  onPressed: _saving ? null : _save,
+                  icon: _saving
+                      ? const SizedBox.square(
+                          dimension: 18,
+                          child: CircularProgressIndicator(strokeWidth: 2),
+                        )
+                      : const Icon(Icons.check_rounded),
+                  label: Text(context.t('Save changes')),
+                )
+              : FilledButton.icon(
+                  onPressed: _saving ? null : _save,
+                  icon: _saving
+                      ? const SizedBox.square(
+                          dimension: 18,
+                          child: CircularProgressIndicator(strokeWidth: 2),
+                        )
+                      : const Icon(Icons.check_rounded),
+                  label: Text(context.t('Save changes')),
+                ),
         ],
       ),
     ),
