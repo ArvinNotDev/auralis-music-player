@@ -2,7 +2,6 @@ import 'package:flutter/foundation.dart';
 // ignore: deprecated_member_use
 import 'package:flutter/material.dart';
 import 'package:file_picker/file_picker.dart';
-import 'package:audio_service/audio_service.dart';
 
 import '../app/auralis_theme.dart';
 import '../app/strings.dart';
@@ -10,7 +9,6 @@ import '../music/app_controller.dart';
 import '../music/library_store.dart';
 import '../music/picked_file.dart';
 import 'audio_effects.dart';
-import 'lyrics.dart';
 import 'components.dart';
 import 'import_music.dart';
 import 'player.dart';
@@ -132,23 +130,6 @@ class SettingsPage extends StatelessWidget {
               'Audio effects',
               context.t('Android equalizer and sound presets'),
               () => openAudioEffects(context, app),
-            ),
-            StreamBuilder<MediaItem?>(
-              stream: app.playback.mediaItem,
-              initialData: app.playback.mediaItem.value,
-              builder: (context, snapshot) => _setting(
-                context,
-                Icons.lyrics_outlined,
-                'Lyrics',
-                context.t(
-                  snapshot.data == null
-                      ? 'Start playback to find or edit lyrics.'
-                      : 'Online and synced LRC lyrics',
-                ),
-                snapshot.data == null
-                    ? null
-                    : () => openLyrics(context, app, snapshot.data!),
-              ),
             ),
           ]),
           const SizedBox(height: 10),
