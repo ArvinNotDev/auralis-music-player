@@ -226,6 +226,14 @@ class _MaterialShellState extends State<_MaterialShell>
       theme: widget.liquidGlass
           ? const liquid.GlassThemeData.ios27()
           : const liquid.GlassThemeData.minimal(),
+      adaptiveQuality: widget.liquidGlass,
+      adaptiveConfig: widget.liquidGlass
+          ? const liquid.GlassAdaptiveScopeConfig(
+              initialQuality: liquid.GlassQuality.standard,
+              allowStepUp: true,
+              frostStep: true,
+            )
+          : null,
       brightnessResolver: Theme.maybeBrightnessOf,
     );
   }
