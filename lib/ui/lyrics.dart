@@ -524,7 +524,8 @@ class _LyricsPanelState extends State<_LyricsPanel> {
             child: ListView.builder(
               controller: scroll,
               itemCount: _lines.length,
-              itemExtentBuilder: (index, _) => itemExtents[index],
+              itemExtentBuilder: (index, _) =>
+                  index < itemExtents.length ? itemExtents[index] : null,
               itemBuilder: (context, index) {
                 final line = _lines[index];
                 final selected = index == active;
