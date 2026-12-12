@@ -237,7 +237,7 @@ class _TabPageScrollPhysics extends ScrollPhysics {
   // Require a more deliberate horizontal fling to avoid accidental tab changes.
   @override
   double get minFlingVelocity =>
-      (parent?.minFlingVelocity ?? kMinFlingVelocity) * 1.35;
+      (parent?.minFlingVelocity ?? 50.0) * 1.35;
 }
 
 enum _Destination {

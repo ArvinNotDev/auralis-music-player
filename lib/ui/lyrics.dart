@@ -184,14 +184,11 @@ class _LyricsPanelState extends State<_LyricsPanel> {
       var plain = _record?.plain ?? '';
       var synced = _record?.synced ?? '';
       if (importFile) {
-        final result = await FilePicker.pickFiles(
+        final file = await FilePicker.pickFile(
           dialogTitle: context.t('Import LRC file'),
           type: FileType.any,
-          withData: false,
-          withReadStream: true,
         );
-        if (!mounted || result == null) return;
-        final file = result.files.single;
+        if (!mounted || file == null) return;
         if (!file.name.toLowerCase().endsWith('.lrc'))
           throw const FormatException();
         synced = utf8.decode(await readPickedFile(file, maxBytes: 512 * 1024));

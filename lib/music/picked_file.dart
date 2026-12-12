@@ -7,16 +7,16 @@ Future<Uint8List> readPickedFile(
   PlatformFile file, {
   required int maxBytes,
 }) async {
-  if (file.size > maxBytes) throw const PickedFileTooLarge();
-  final path = file.path;
-  final stream =
-      file.readStream ?? (path == null ? null : File(path).openRead());
-  if (stream == null)
-    throw const FileSystemException('Could not open selection');
+  final reportedLength = file.lengthSync() ?? await file.length();
+  if (reportedLength != null && reportedLength > maxBytes) {
+    throw const PickedFileTooLarge();
+  }
+
   final bytes = BytesBuilder(copy: false);
-  await for (final chunk in stream) {
-    if (chunk.length > maxBytes - bytes.length)
+  await for (final chunk in file.readAsByteStream()) {
+    if (chunk.length > maxBytes - bytes.length) {
       throw const PickedFileTooLarge();
+    }
     bytes.add(chunk);
   }
   return bytes.takeBytes();
