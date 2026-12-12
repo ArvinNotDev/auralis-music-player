@@ -1766,51 +1766,51 @@ class _TimelineState extends State<_Timeline> {
           return RepaintBoundary(
             child: Directionality(
               textDirection: TextDirection.ltr,
-            child: Column(
-              children: [
-                SliderTheme(
-                  data: SliderTheme.of(context).copyWith(
-                    trackHeight: widget.compact ? 3 : 4,
-                    thumbShape: RoundSliderThumbShape(
-                      enabledThumbRadius: widget.compact ? 5 : 8,
-                    ),
-                    overlayShape: RoundSliderOverlayShape(
-                      overlayRadius: widget.compact ? 18 : 30,
-                    ),
-                  ),
-                  child: Slider(
-                    padding: EdgeInsets.symmetric(
-                      horizontal: widget.compact ? 12 : 0,
-                      vertical: widget.compact ? 17 : 28,
-                    ),
-                    value: value,
-                    max: max,
-                    semanticFormatterCallback: (value) =>
-                        context.time(Duration(milliseconds: value.round())),
-                    onChanged: duration <= Duration.zero
-                        ? null
-                        : (value) => setState(() {
-                            _revision++;
-                            _scrub = value;
-                          }),
-                    onChangeEnd: duration <= Duration.zero ? null : _commit,
-                  ),
-                ),
-                if (!widget.compact)
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    children: [
-                      Text(
-                        context.time(Duration(milliseconds: value.round())),
-                        style: context.muted,
+              child: Column(
+                children: [
+                  SliderTheme(
+                    data: SliderTheme.of(context).copyWith(
+                      trackHeight: widget.compact ? 3 : 4,
+                      thumbShape: RoundSliderThumbShape(
+                        enabledThumbRadius: widget.compact ? 5 : 8,
                       ),
-                      Text(context.time(duration), style: context.muted),
-                    ],
+                      overlayShape: RoundSliderOverlayShape(
+                        overlayRadius: widget.compact ? 18 : 30,
+                      ),
+                    ),
+                    child: Slider(
+                      padding: EdgeInsets.symmetric(
+                        horizontal: widget.compact ? 12 : 0,
+                        vertical: widget.compact ? 17 : 28,
+                      ),
+                      value: value,
+                      max: max,
+                      semanticFormatterCallback: (value) =>
+                          context.time(Duration(milliseconds: value.round())),
+                      onChanged: duration <= Duration.zero
+                          ? null
+                          : (value) => setState(() {
+                              _revision++;
+                              _scrub = value;
+                            }),
+                      onChangeEnd: duration <= Duration.zero ? null : _commit,
+                    ),
                   ),
-              ],
-            ),
-          ),
-        );
+                  if (!widget.compact)
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: [
+                        Text(
+                          context.time(Duration(milliseconds: value.round())),
+                          style: context.muted,
+                        ),
+                        Text(context.time(duration), style: context.muted),
+                      ],
+                    ),
+                ],
+              ),
+              ),
+          );
         },
       ),
     );
