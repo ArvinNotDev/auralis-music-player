@@ -1,6 +1,7 @@
 // ignore: deprecated_member_use
 import 'dart:async';
 import 'package:flutter/material.dart';
+import 'package:flutter/physics.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 
@@ -211,6 +212,24 @@ class _MaterialShellState extends State<_MaterialShell>
       home: widget.home,
     );
   }
+}
+
+class _TabPageScrollPhysics extends ScrollPhysics {
+  const _TabPageScrollPhysics({super.parent});
+
+  static final SpringDescription _snapSpring =
+      SpringDescription.withDampingRatio(
+        mass: 0.5,
+        stiffness: 170,
+        ratio: 1.05,
+      );
+
+  @override
+  _TabPageScrollPhysics applyTo(ScrollPhysics? ancestor) =>
+      _TabPageScrollPhysics(parent: buildParent(ancestor));
+
+  @override
+  SpringDescription get spring => _snapSpring;
 }
 
 enum _Destination {
@@ -446,6 +465,7 @@ class _AuralisShellState extends State<AuralisShell>
               },
               child: PageView(
                 controller: _pageController,
+                physics: const _TabPageScrollPhysics(),
                 onPageChanged: _handlePageChanged,
                 children: [
                   for (final (index, page) in pages.indexed)
