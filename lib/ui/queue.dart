@@ -210,7 +210,7 @@ class _QueueState extends State<_Queue> {
                               ),
                             ),
                           ),
-                        ListTile(
+                        withoutTapFeedback(context, ListTile(
                           selected: active,
                           selectedTileColor: context.colors.primary.withValues(
                             alpha: .10,
@@ -288,7 +288,7 @@ class _QueueState extends State<_Queue> {
                               ),
                             ],
                           ),
-                        ),
+                        )),
                       ],
                     );
                   },

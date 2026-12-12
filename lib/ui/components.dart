@@ -20,6 +20,17 @@ extension AuralisStyle on BuildContext {
       type.bodyMedium?.copyWith(color: colors.onSurfaceVariant);
 }
 
+Widget withoutTapFeedback(BuildContext context, Widget child) => Theme(
+  data: Theme.of(context).copyWith(
+    splashFactory: NoSplash.splashFactory,
+    splashColor: Colors.transparent,
+    highlightColor: Colors.transparent,
+    hoverColor: Colors.transparent,
+    focusColor: Colors.transparent,
+  ),
+  child: child,
+);
+
 class AmbientBackground extends StatelessWidget {
   const AmbientBackground({required this.child, super.key});
   final Widget child;
@@ -373,30 +384,35 @@ class BlankState extends StatelessWidget {
   );
 }
 
-Future<T?> present<T>(BuildContext context, Widget page) =>
-    Navigator.of(context).push<T>(
-      PageRouteBuilder<T>(
-        pageBuilder: (_, _, _) => AmbientBackground(child: page),
-        transitionDuration: MediaQuery.disableAnimationsOf(context)
-            ? Duration.zero
-            : const Duration(milliseconds: 340),
-        reverseTransitionDuration: MediaQuery.disableAnimationsOf(context)
-            ? Duration.zero
-            : gentle,
-        transitionsBuilder: (context, animation, _, child) {
-          final eased = animation.drive(CurveTween(curve: Curves.easeOutCubic));
-          return SlideTransition(
-            position: eased.drive(
-              Tween(begin: const Offset(0, .026), end: Offset.zero),
-            ),
-            child: ScaleTransition(
-              scale: eased.drive(Tween(begin: .985, end: 1.0)),
-              child: child,
-            ),
-          );
-        },
-      ),
-    );
+Future<T?> present<T>(
+  BuildContext context,
+  Widget page, {
+  bool animate = true,
+}) {
+  final animationsEnabled =
+      animate && !MediaQuery.disableAnimationsOf(context);
+  return Navigator.of(context).push<T>(
+    PageRouteBuilder<T>(
+      pageBuilder: (_, _, _) => AmbientBackground(child: page),
+      transitionDuration: animationsEnabled
+          ? const Duration(milliseconds: 340)
+          : Duration.zero,
+      reverseTransitionDuration: animationsEnabled ? gentle : Duration.zero,
+      transitionsBuilder: (context, animation, _, child) {
+        final eased = animation.drive(CurveTween(curve: Curves.easeOutCubic));
+        return SlideTransition(
+          position: eased.drive(
+            Tween(begin: const Offset(0, .026), end: Offset.zero),
+          ),
+          child: ScaleTransition(
+            scale: eased.drive(Tween(begin: .985, end: 1.0)),
+            child: child,
+          ),
+        );
+      },
+    ),
+  );
+}
 
 Future<T?> sheet<T>(
   BuildContext context,
@@ -489,7 +505,7 @@ Future<T?> options<T>(
     padding: const EdgeInsets.fromLTRB(10, 0, 10, 10),
     children: [
       for (final item in options)
-        LiquidPress(
+        withoutTapFeedback(context, LiquidPress(
           radius: 16,
           onTap: () => Navigator.pop(context, item.value),
           child: ListTile(
@@ -498,7 +514,7 @@ Future<T?> options<T>(
             selected: item.selected,
             trailing: item.selected ? const Icon(Icons.check_rounded) : null,
           ),
-        ),
+        )),
     ],
   ),
 );

@@ -35,7 +35,7 @@ class TrackRow extends StatelessWidget {
       builder: (context, playingSnapshot) {
       final active = snapshot.data?.id == track.id;
       final isPlaying = active && playingSnapshot.data == true;
-      return Material(
+      return withoutTapFeedback(context, Material(
         color: context.colors.surface,
         borderRadius: BorderRadius.circular(14),
         child: ListTile(
@@ -131,7 +131,7 @@ class TrackRow extends StatelessWidget {
             ],
           ),
         ),
-      );
+      ));
       },
     ),
   );

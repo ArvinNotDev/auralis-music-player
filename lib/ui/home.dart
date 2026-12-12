@@ -119,7 +119,7 @@ class HomePage extends StatelessWidget {
           const SizedBox(height: 8),
           _heading(context, CollectionTab.played),
           for (final (index, track) in most.take(3).indexed)
-            Card(
+            withoutTapFeedback(context, Card(
               margin: const EdgeInsets.fromLTRB(20, 0, 20, 4),
               child: ListTile(
                 leading: Text(
@@ -151,7 +151,7 @@ class HomePage extends StatelessWidget {
                   error: playbackError,
                 ),
               ),
-            ),
+            )),
         ],
       ],
     );
@@ -536,7 +536,7 @@ class _RecentTrackCard extends StatelessWidget {
       splashFactory: NoSplash.splashFactory,
       shape: const CircleBorder(),
     );
-    return LiquidPress(
+    return withoutTapFeedback(context, LiquidPress(
       radius: 16,
       onTap: () => attempt(
         context,
@@ -636,7 +636,7 @@ class _RecentTrackCard extends StatelessWidget {
           ),
         ],
       ),
-    );
+    ));
   }
 }
 

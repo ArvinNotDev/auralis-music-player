@@ -107,7 +107,7 @@ class PlaylistOverview extends StatelessWidget {
                           final id = playlist['id']! as String;
                           final name = playlist['name']! as String;
                           final songs = app.playlistTracks[id] ?? const [];
-                          return Glass(
+                          return withoutTapFeedback(context, Glass(
                             radius: 23,
                             elevation: false,
                             blur: false,
@@ -144,7 +144,7 @@ class PlaylistOverview extends StatelessWidget {
                                 ),
                               ),
                             ),
-                          );
+                          ));
                         },
                       ),
                     ),
@@ -157,7 +157,11 @@ class PlaylistOverview extends StatelessWidget {
 }
 
 Future<void> openPlaylist(BuildContext context, AppController app, String id) =>
-    present<void>(context, _PlaylistDetails(app: app, id: id));
+    present<void>(
+      context,
+      _PlaylistDetails(app: app, id: id),
+      animate: false,
+    );
 
 Widget playlistTile(
   BuildContext context,
@@ -166,7 +170,7 @@ Widget playlistTile(
 ) {
   final id = playlist['id']! as String;
   final tracks = app.playlistTracks[id] ?? const [];
-  return Card(
+  return withoutTapFeedback(context, Card(
     margin: const EdgeInsets.only(bottom: 3),
     child: ListTile(
       leading: SizedBox.square(dimension: 48, child: PlaylistCover(tracks)),
@@ -183,7 +187,7 @@ Widget playlistTile(
       ),
       onTap: () => openPlaylist(context, app, id),
     ),
-  );
+  ));
 }
 
 enum _PlaylistAction { rename, delete }
@@ -402,7 +406,7 @@ class _AddTracksState extends State<_AddTracks> {
                     itemCount: tracks.length,
                     itemBuilder: (context, index) {
                       final track = tracks[index];
-                      return ListTile(
+                      return withoutTapFeedback(context, ListTile(
                         enabled: !_saving,
                         leading: SizedBox.square(
                           dimension: 43,
@@ -423,7 +427,7 @@ class _AddTracksState extends State<_AddTracks> {
                           color: context.colors.primary,
                         ),
                         onTap: _saving ? null : () => _add(track),
-                      );
+                      ));
                     },
                   ),
           ),

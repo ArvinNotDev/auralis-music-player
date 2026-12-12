@@ -440,7 +440,7 @@ Widget groupSliver(
     itemCount: groups.length,
     itemBuilder: (context, index) {
       final group = groups[index];
-      return Material(
+      return withoutTapFeedback(context, Material(
         color: context.colors.surface,
         borderRadius: BorderRadius.circular(20),
         clipBehavior: Clip.antiAlias,
@@ -481,7 +481,7 @@ Widget groupSliver(
             ),
           ),
         ),
-      );
+      ));
     },
   );
 }
@@ -491,7 +491,7 @@ Widget groupTile(
   AppController app,
   CollectionTab category,
   MusicGroup group,
-) => Card(
+) => withoutTapFeedback(context, Card(
   margin: const EdgeInsets.only(bottom: 4),
   child: ListTile(
     leading: SizedBox.square(
@@ -523,7 +523,7 @@ Widget groupTile(
     ),
     onTap: () => openGroup(context, app, category, group),
   ),
-);
+));
 
 void openGroup(
   BuildContext context,
@@ -599,5 +599,6 @@ void openGroup(
         );
       },
     ),
+    animate: false,
   );
 }
