@@ -462,7 +462,7 @@ class _AuralisShellState extends State<AuralisShell>
                       ),
                     ),
                 ],
-              ),,
+              ),
             ),
             PositionedDirectional(
               top: 0,
