@@ -201,7 +201,7 @@ class DeviceDiscovery extends ChangeNotifier {
           examined += rows.length;
           delta = delta || result.changed;
           if (DateTime.now().difference(lastPublish) >
-              const Duration(milliseconds: 550)) {
+              const Duration(milliseconds: 1000)) {
             if (delta) await refresh();
             delta = false;
             indexed = await store.indexedMediaCount();

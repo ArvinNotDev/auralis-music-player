@@ -1,9 +1,12 @@
 // ignore: deprecated_member_use
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:path/path.dart' as p;
 
 import '../app/strings.dart';
 import '../music/app_controller.dart';
+import '../music/track.dart';
 import 'components.dart';
 import 'library.dart';
 import 'playlists.dart';
@@ -12,59 +15,137 @@ import 'tracks.dart';
 class SearchPage extends StatefulWidget {
   const SearchPage({required this.app, super.key});
   final AppController app;
+
   @override
   State<SearchPage> createState() => _SearchPageState();
+}
+
+String _foldSearchText(String text) => text
+    .toLowerCase()
+    .replaceAll('ي', 'ی')
+    .replaceAll('ك', 'ک')
+    .replaceAll('\u200c', '')
+    .trim();
+
+class _SearchIndex {
+  _SearchIndex(List<Track> tracks, List<Map<String, Object?>> playlists)
+    : trackSource = tracks,
+      playlistSource = playlists,
+      songs = tracks
+          .map(
+            (track) => (
+              track: track,
+              title: _foldSearchText(track.title),
+              fileName: _foldSearchText(
+                track.fileName ?? p.basename(track.path),
+              ),
+            ),
+          )
+          .toList(growable: false),
+      artists = musicGroups(tracks, CollectionTab.artists),
+      albums = musicGroups(tracks, CollectionTab.albums),
+      playlistEntries = playlists
+          .map(
+            (row) => (
+              row: row,
+              name: _foldSearchText(row['name']! as String),
+            ),
+          )
+          .toList(growable: false);
+
+  final List<Track> trackSource;
+  final List<Map<String, Object?>> playlistSource;
+  final List<({Track track, String title, String fileName})> songs;
+  final List<MusicGroup> artists;
+  final List<MusicGroup> albums;
+  final List<({Map<String, Object?> row, String name})> playlistEntries;
 }
 
 class _SearchPageState extends State<SearchPage> {
   final _input = TextEditingController();
   String _query = '';
-
-  static String _fold(String text) => text
-      .toLowerCase()
-      .replaceAll('ي', 'ی')
-      .replaceAll('ك', 'ک')
-      .replaceAll('\u200c', '')
-      .trim();
+  Timer? _queryDebounce;
+  _SearchIndex? _index;
 
   @override
   void dispose() {
+    _queryDebounce?.cancel();
     _input.dispose();
     super.dispose();
   }
 
+  _SearchIndex get _searchIndex {
+    final tracks = widget.app.tracks;
+    final playlists = widget.app.playlists;
+    final current = _index;
+    if (current == null ||
+        !identical(current.trackSource, tracks) ||
+        !identical(current.playlistSource, playlists)) {
+      _index = _SearchIndex(tracks, playlists);
+    }
+    return _index!;
+  }
+
+  void _queueSearch(String text) {
+    final next = _foldSearchText(text);
+    _queryDebounce?.cancel();
+
+    if (next.isEmpty) {
+      if (_query.isNotEmpty) setState(() => _query = '');
+      return;
+    }
+    if (next == _query) return;
+
+    _queryDebounce = Timer(const Duration(milliseconds: 180), () {
+      if (!mounted || _query == next) return;
+      setState(() => _query = next);
+    });
+  }
+
+  void _submitSearch(String text) {
+    _queryDebounce?.cancel();
+    final next = _foldSearchText(text);
+    if (_query != next) setState(() => _query = next);
+    FocusScope.of(context).unfocus();
+  }
+
+  void _clearSearch() {
+    _queryDebounce?.cancel();
+    _input.clear();
+    if (_query.isNotEmpty) setState(() => _query = '');
+  }
+
   @override
-  Widget build(BuildContext context) => ListenableBuilder(
-    listenable: widget.app,
-    builder: (context, _) => Column(
-      children: [
-        PageHeader(context.t('Search'), eyebrow: context.t('Local library')),
-        Padding(
-          padding: const EdgeInsets.fromLTRB(20, 0, 20, 8),
-          child: TextField(
-            controller: _input,
-            onChanged: (text) => setState(() => _query = _fold(text)),
-            onSubmitted: (_) => FocusScope.of(context).unfocus(),
-            textInputAction: TextInputAction.search,
-            decoration: InputDecoration(
-              hintText: context.t('Search your music'),
-              prefixIcon: const Icon(Icons.search_rounded),
-              suffixIcon: _input.text.isEmpty
-                  ? null
-                  : LiquidIcon(
-                      tooltip: context.t('Clear search'),
-                      onPressed: () {
-                        _input.clear();
-                        setState(() => _query = '');
-                      },
-                      icon: const Icon(Icons.close_rounded),
-                    ),
-            ),
+  Widget build(BuildContext context) => Column(
+    children: [
+      PageHeader(context.t('Search'), eyebrow: context.t('Local library')),
+      Padding(
+        padding: const EdgeInsets.fromLTRB(20, 0, 20, 8),
+        child: TextField(
+          controller: _input,
+          onChanged: _queueSearch,
+          onSubmitted: _submitSearch,
+          textInputAction: TextInputAction.search,
+          decoration: InputDecoration(
+            hintText: context.t('Search your music'),
+            prefixIcon: const Icon(Icons.search_rounded),
+            suffixIcon: _input.text.isEmpty
+                ? null
+                : LiquidIcon(
+                    tooltip: context.t('Clear search'),
+                    onPressed: _clearSearch,
+                    icon: const Icon(Icons.close_rounded),
+                  ),
           ),
         ),
-        Expanded(child: _results(context)),
-      ],
-    ),
+      ),
+      Expanded(
+        child: ListenableBuilder(
+          listenable: widget.app,
+          builder: (context, _) => _results(context),
+        ),
+      ),
+    ],
   );
 
   Widget _results(BuildContext context) {
@@ -75,28 +156,32 @@ class _SearchPageState extends State<SearchPage> {
         'Search by song, artist, album, playlist, or file name.',
       );
     }
-    final app = widget.app;
-    bool matches(String item) => _fold(item).contains(_query);
-    final songs = app.tracks
+
+    final index = _searchIndex;
+    bool matches(String item) => _foldSearchText(item).contains(_query);
+    final songs = index.songs
         .where(
-          (track) =>
-              matches(track.title) ||
-              matches(track.fileName ?? p.basename(track.path)),
+          (entry) =>
+              entry.title.contains(_query) || entry.fileName.contains(_query),
         )
-        .toList();
-    final artists = musicGroups(app.tracks, CollectionTab.artists)
+        .map((entry) => entry.track)
+        .toList(growable: false);
+    final artists = index.artists
         .where(
-          (group) => matches(groupTitle(context, CollectionTab.artists, group)),
+          (group) =>
+              matches(groupTitle(context, CollectionTab.artists, group)),
         )
-        .toList();
-    final albums = musicGroups(app.tracks, CollectionTab.albums)
+        .toList(growable: false);
+    final albums = index.albums
         .where(
           (group) => matches(groupTitle(context, CollectionTab.albums, group)),
         )
-        .toList();
-    final playlists = app.playlists
-        .where((row) => matches(row['name']! as String))
-        .toList();
+        .toList(growable: false);
+    final playlists = index.playlistEntries
+        .where((entry) => entry.name.contains(_query))
+        .map((entry) => entry.row)
+        .toList(growable: false);
+
     if (songs.isEmpty &&
         artists.isEmpty &&
         albums.isEmpty &&
@@ -107,6 +192,7 @@ class _SearchPageState extends State<SearchPage> {
         'Try a different spelling or search for another title.',
       );
     }
+
     return CustomScrollView(
       keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
       slivers: [
@@ -114,7 +200,7 @@ class _SearchPageState extends State<SearchPage> {
           _heading(context, 'Songs'),
           SliverPadding(
             padding: pageInsets.copyWith(bottom: 0),
-            sliver: songSliver(app, songs, showAlbum: true),
+            sliver: songSliver(widget.app, songs, showAlbum: true),
           ),
         ],
         for (final (tab, groups) in [
@@ -128,7 +214,7 @@ class _SearchPageState extends State<SearchPage> {
               sliver: SliverList.builder(
                 itemCount: groups.length,
                 itemBuilder: (context, index) =>
-                    groupTile(context, app, tab, groups[index]),
+                    groupTile(context, widget.app, tab, groups[index]),
               ),
             ),
           ],
@@ -139,11 +225,11 @@ class _SearchPageState extends State<SearchPage> {
             sliver: SliverList.builder(
               itemCount: playlists.length,
               itemBuilder: (context, index) =>
-                  playlistTile(context, app, playlists[index]),
+                  playlistTile(context, widget.app, playlists[index]),
             ),
           ),
         ],
-        const SliverToBoxAdapter(child: SizedBox(height: 170)),
+        const SliverToBoxAdapter(child: _KeyboardBottomSpacer(height: 170)),
       ],
     );
   }
@@ -155,13 +241,25 @@ class _SearchPageState extends State<SearchPage> {
 
   Widget _empty(BuildContext context, String title, String detail) => ListView(
     keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
-    padding: pageInsets.copyWith(bottom: 170),
+    padding: pageInsets.copyWith(bottom: 0),
     children: [
       BlankState(
         icon: Icons.manage_search_rounded,
         title: context.t(title),
         detail: context.t(detail),
       ),
+      const _KeyboardBottomSpacer(height: 170),
     ],
+  );
+}
+
+class _KeyboardBottomSpacer extends StatelessWidget {
+  const _KeyboardBottomSpacer({required this.height});
+
+  final double height;
+
+  @override
+  Widget build(BuildContext context) => SizedBox(
+    height: height + MediaQuery.viewInsetsOf(context).bottom,
   );
 }

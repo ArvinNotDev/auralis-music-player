@@ -405,7 +405,6 @@ class _AuralisShellState extends State<AuralisShell>
 
   @override
   Widget build(BuildContext context) {
-    final keyboard = MediaQuery.viewInsetsOf(context).bottom > 0;
     final destinations = _Destination.values;
     final pages = <Widget>[
       HomePage(
@@ -452,6 +451,7 @@ class _AuralisShellState extends State<AuralisShell>
           );
       },
       child: Scaffold(
+        resizeToAvoidBottomInset: false,
         body: Stack(
           fit: StackFit.expand,
           clipBehavior: Clip.none,
@@ -540,31 +540,12 @@ class _AuralisShellState extends State<AuralisShell>
                     : const SizedBox.shrink(),
               ),
             ),
-            if (!keyboard)
-              PositionedDirectional(
-                start: 12,
-                end: 12,
-                bottom: MediaQuery.paddingOf(context).bottom + 8,
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    MiniPlayer(app: app),
-                    const SizedBox(height: 9),
-                    LiquidDock(
-                      index: _destination.index,
-                      items: [
-                        for (final item in destinations)
-                          (
-                            label: context.t(item.label),
-                            icon: item.icon,
-                            activeIcon: item.activeIcon,
-                          ),
-                      ],
-                      onSelect: (index) => _select(destinations[index]),
-                    ),
-                  ],
-                ),
-              ),
+            _KeyboardAwareBottomControls(
+              app: app,
+              index: _destination.index,
+              destinations: destinations,
+              onSelect: (index) => _select(destinations[index]),
+            ),
           ],
         ),
       ),
@@ -572,6 +553,52 @@ class _AuralisShellState extends State<AuralisShell>
   }
 
   DateTime? _lastBackAt;
+}
+
+class _KeyboardAwareBottomControls extends StatelessWidget {
+  const _KeyboardAwareBottomControls({
+    required this.app,
+    required this.index,
+    required this.destinations,
+    required this.onSelect,
+  });
+
+  final AppController app;
+  final int index;
+  final List<_Destination> destinations;
+  final ValueChanged<int> onSelect;
+
+  @override
+  Widget build(BuildContext context) {
+    if (MediaQuery.viewInsetsOf(context).bottom > 0) {
+      return const SizedBox.shrink();
+    }
+
+    return PositionedDirectional(
+      start: 12,
+      end: 12,
+      bottom: MediaQuery.paddingOf(context).bottom + 8,
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          MiniPlayer(app: app),
+          const SizedBox(height: 9),
+          LiquidDock(
+            index: index,
+            items: [
+              for (final item in destinations)
+                (
+                  label: context.t(item.label),
+                  icon: item.icon,
+                  activeIcon: item.activeIcon,
+                ),
+            ],
+            onSelect: onSelect,
+          ),
+        ],
+      ),
+    );
+  }
 }
 
 class _PersistentPage extends StatefulWidget {
