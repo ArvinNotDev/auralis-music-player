@@ -41,6 +41,7 @@ void main() {
       );
       expect(theme.sliderTheme.activeTrackColor, preset.accent);
       expect(theme.progressIndicatorTheme.color, preset.accent);
+      expect(theme.splashFactory, InkRipple.splashFactory);
     }
   });
 

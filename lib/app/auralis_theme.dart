@@ -288,6 +288,8 @@ class AuralisTheme {
       useMaterial3: true,
       brightness: brightness,
       colorScheme: scheme,
+      splashFactory: InkRipple.splashFactory,
+      splashColor: accent.withValues(alpha: isLight ? .10 : .14),
       scaffoldBackgroundColor: Colors.transparent,
       canvasColor: background,
       cardTheme: CardThemeData(

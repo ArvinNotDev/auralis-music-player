@@ -4,6 +4,26 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:auralis/ui/liquid_glass.dart';
 
 void main() {
+  testWidgets('LiquidPress uses a simple ripple without scale animation', (
+    tester,
+  ) async {
+    var taps = 0;
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Material(
+          child: LiquidPress(
+            onTap: () => taps++,
+            child: const SizedBox(width: 80, height: 48),
+          ),
+        ),
+      ),
+    );
+
+    expect(find.byType(AnimatedScale), findsNothing);
+    await tester.tap(find.byType(InkWell));
+    expect(taps, 1);
+  });
+
   testWidgets('Glass does not use real blur by default', (tester) async {
     await tester.pumpWidget(
       const MaterialApp(
