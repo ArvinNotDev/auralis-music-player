@@ -1,4 +1,3 @@
-// ignore: deprecated_member_use
 import 'package:flutter/material.dart';
 import 'package:flutter/physics.dart';
 
@@ -24,10 +23,11 @@ class _LiquidDockState extends State<LiquidDock>
     with SingleTickerProviderStateMixin {
   static const _spring = SpringDescription(
     mass: 1,
-    stiffness: 300,
-    damping: 19,
+    stiffness: 320,
+    damping: 24,
   );
-  late final _motion = AnimationController.unbounded(
+
+  late final AnimationController _motion = AnimationController.unbounded(
     vsync: this,
     value: widget.index.toDouble(),
   );
@@ -41,23 +41,32 @@ class _LiquidDockState extends State<LiquidDock>
   }
 
   @override
-  void didUpdateWidget(LiquidDock oldWidget) {
+  void didUpdateWidget(covariant LiquidDock oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (oldWidget.index == widget.index) return;
+
     final target = widget.index.toDouble();
-    if (MediaQuery.disableAnimationsOf(context)) {
+    final hadSelection =
+        oldWidget.index >= 0 && oldWidget.index < oldWidget.items.length;
+    final hasSelection =
+        widget.index >= 0 && widget.index < widget.items.length;
+
+    if (!hadSelection ||
+        !hasSelection ||
+        MediaQuery.disableAnimationsOf(context)) {
       _motion.value = target;
-    } else {
-      _motion.animateWith(
-        SpringSimulation(
-          _spring,
-          _motion.value,
-          target,
-          _motion.velocity,
-          snapToEnd: true,
-        ),
-      );
+      return;
     }
+
+    _motion.animateWith(
+      SpringSimulation(
+        _spring,
+        _motion.value,
+        target,
+        _motion.velocity,
+        snapToEnd: true,
+      ),
+    );
   }
 
   @override
@@ -68,145 +77,167 @@ class _LiquidDockState extends State<LiquidDock>
 
   @override
   Widget build(BuildContext context) {
+    if (widget.items.isEmpty) return const SizedBox.shrink();
+
     final colors = Theme.of(context).colorScheme;
+    final light = colors.brightness == Brightness.light;
+    final rtl = Directionality.of(context) == TextDirection.rtl;
     final reduced = MediaQuery.disableAnimationsOf(context);
-    final height =
-        60.0 +
-        (MediaQuery.textScalerOf(context).scale(11) - 11).clamp(0.0, 24.0);
+    final scaledLabel = MediaQuery.textScalerOf(context).scale(11);
+    final height = 60.0 + (scaledLabel > 11 ? scaledLabel - 11 : 0.0);
+    final count = widget.items.length;
+    final showIndicator = widget.index >= 0 && widget.index < count;
+
     return Glass(
       radius: 34,
-      blurSigma: 1,
+      blurSigma: 3,
       child: Padding(
         padding: const EdgeInsets.all(5),
         child: SizedBox(
           height: height,
           child: LayoutBuilder(
             builder: (context, bounds) {
-              final slot = bounds.maxWidth / widget.items.length;
+              final slot = bounds.maxWidth / count;
+              final pillWidth = slot * .86;
+
               return Stack(
                 fit: StackFit.expand,
                 children: [
-                  IgnorePointer(
-                    child: AnimatedBuilder(
-                      animation: _motion,
-                      builder: (context, _) {
-                        final position = reduced
-                            ? widget.index.toDouble()
-                            : _motion.value;
-                        final speed = reduced
-                            ? 0.0
-                            : (_motion.velocity.abs() / 28).clamp(0.0, 1.0);
-                        final width = slot * (.84 + .18 * speed);
-                        final inset = 2 + 2.4 * speed;
-                        final radius = height / 2;
-                        final light = colors.brightness == Brightness.light;
-                        final drift =
-                            _motion.velocity.sign * slot * .035 * speed;
-                        final start =
-                            ((position + .5) * slot - width / 2 + drift)
-                                .clamp(0.0, bounds.maxWidth - width);
-                        return Stack(
-                          children: [
-                            PositionedDirectional(
-                              start: start,
-                              width: width,
-                              top: inset,
-                              bottom: inset,
-                              child: CustomPaint(
-                                foregroundPainter: LensCoating(
-                                  light,
-                                  radius: radius,
-                                ),
-                                child: DecoratedBox(
-                                  decoration: BoxDecoration(
-                                    gradient: LinearGradient(
-                                      begin: Alignment.topCenter,
-                                      end: Alignment.bottomCenter,
-                                      colors: [
-                                        Color.alphaBlend(
-                                          Colors.white.withValues(
-                                            alpha: light ? .40 : .12,
-                                          ),
-                                          colors.primary.withValues(alpha: .20),
-                                        ),
-                                        colors.primary.withValues(alpha: .10),
-                                        colors.primary.withValues(alpha: .22),
-                                      ],
-                                      stops: const [0, .62, 1],
+                  if (showIndicator)
+                    PositionedDirectional(
+                      start: (slot - pillWidth) / 2,
+                      top: 2,
+                      bottom: 2,
+                      width: pillWidth,
+                      child: IgnorePointer(
+                        child: AnimatedBuilder(
+                          animation: _motion,
+                          child: DecoratedBox(
+                            decoration: BoxDecoration(
+                              borderRadius: BorderRadius.circular(height / 2),
+                              gradient: LinearGradient(
+                                begin: Alignment.topCenter,
+                                end: Alignment.bottomCenter,
+                                colors: [
+                                  Color.alphaBlend(
+                                    Colors.white.withValues(
+                                      alpha: light ? .38 : .13,
                                     ),
-                                    borderRadius: BorderRadius.circular(radius),
+                                    colors.primary.withValues(alpha: .20),
                                   ),
-                                ),
+                                  colors.primary.withValues(alpha: .12),
+                                  colors.primary.withValues(alpha: .23),
+                                ],
+                                stops: const [0, .56, 1],
                               ),
-                            ),
-                          ],
-                        );
-                      },
-                    ),
-                  ),
-                  Row(
-                    children: [
-                      for (final (index, item) in widget.items.indexed)
-                        Expanded(
-                          child: Semantics(
-                            selected: index == widget.index,
-                            button: true,
-                            label: item.label,
-                            child: Material(
-                              type: MaterialType.transparency,
-                              child: InkWell(
-                                borderRadius: BorderRadius.circular(28),
-                                splashFactory: NoSplash.splashFactory,
-                                overlayColor: const WidgetStatePropertyAll(
-                                  Colors.transparent,
+                              border: Border.all(
+                                color: Colors.white.withValues(
+                                  alpha: light ? .55 : .22,
                                 ),
-                                focusColor: colors.primary.withValues(
-                                  alpha: .14,
-                                ),
-                                onTap: () => widget.onSelect(index),
-                                child: ExcludeSemantics(
-                                  child: Center(
-                                    child: Column(
-                                      mainAxisSize: MainAxisSize.min,
-                                      children: [
-                                        Icon(
-                                          index == widget.index
-                                              ? item.activeIcon
-                                              : item.icon,
-                                          color: index == widget.index
-                                              ? colors.primary
-                                              : colors.onSurfaceVariant,
-                                          size: 23,
-                                        ),
-                                        const SizedBox(height: 3),
-                                        Text(
-                                          item.label,
-                                          maxLines: 1,
-                                          overflow: TextOverflow.ellipsis,
-                                          style: TextStyle(
-                                            color: index == widget.index
-                                                ? colors.primary
-                                                : colors.onSurfaceVariant,
-                                            fontSize: 11,
-                                            height: 1.1,
-                                            fontWeight: index == widget.index
-                                                ? FontWeight.w700
-                                                : FontWeight.w500,
-                                          ),
-                                        ),
-                                      ],
-                                    ),
-                                  ),
-                                ),
+                                width: .8,
                               ),
                             ),
                           ),
+                          builder: (context, child) {
+                            final position = reduced
+                                ? widget.index.toDouble()
+                                : _motion.value
+                                    .clamp(0.0, count - 1.0)
+                                    .toDouble();
+
+                            return Transform.translate(
+                              offset: Offset(
+                                position * slot * (rtl ? -1 : 1),
+                                0,
+                              ),
+                              child: child,
+                            );
+                          },
                         ),
-                    ],
+                      ),
+                    ),
+                  Material(
+                    type: MaterialType.transparency,
+                    child: Row(
+                      children: [
+                        for (final (index, item) in widget.items.indexed)
+                          Expanded(
+                            child: _DockItem(
+                              label: item.label,
+                              icon: index == widget.index
+                                  ? item.activeIcon
+                                  : item.icon,
+                              selected: index == widget.index,
+                              onTap: () => widget.onSelect(index),
+                            ),
+                          ),
+                      ],
+                    ),
                   ),
                 ],
               );
             },
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _DockItem extends StatelessWidget {
+  const _DockItem({
+    required this.label,
+    required this.icon,
+    required this.selected,
+    required this.onTap,
+  });
+
+  final String label;
+  final IconData icon;
+  final bool selected;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
+    final foreground = selected ? colors.primary : colors.onSurfaceVariant;
+
+    return Semantics(
+      button: true,
+      selected: selected,
+      label: label,
+      onTap: onTap,
+      child: InkWell(
+        onTap: onTap,
+        excludeFromSemantics: true,
+        borderRadius: BorderRadius.circular(28),
+        splashFactory: NoSplash.splashFactory,
+        overlayColor: WidgetStateProperty.resolveWith<Color?>(
+          (states) => states.contains(WidgetState.focused)
+              ? colors.primary.withValues(alpha: .14)
+              : Colors.transparent,
+        ),
+        child: ExcludeSemantics(
+          child: Center(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Icon(icon, color: foreground, size: 23),
+                const SizedBox(height: 3),
+                Text(
+                  label,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    color: foreground,
+                    fontSize: 11,
+                    height: 1.1,
+                    fontWeight:
+                        selected ? FontWeight.w700 : FontWeight.w500,
+                  ),
+                ),
+              ],
+            ),
           ),
         ),
       ),

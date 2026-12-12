@@ -1,10 +1,8 @@
 import 'dart:ui' as ui;
 
-// ignore: deprecated_member_use
 import 'package:flutter/material.dart';
 
-/// Lightweight edge treatment shared by artwork fallbacks and frosted chrome.
-/// It avoids animated refraction and multi-pass light simulation.
+/// Inexpensive edge treatment for artwork or other custom-painted surfaces.
 class LensCoating extends CustomPainter {
   const LensCoating(
     this.light, {
@@ -17,40 +15,43 @@ class LensCoating extends CustomPainter {
 
   final bool light;
   final double radius, press, sheen;
+  // Kept for compatibility with existing callers.
   final Offset focus;
   final Color accent;
 
   @override
   void paint(Canvas canvas, Size size) {
-    if (size.isEmpty) return;
+    if (size.shortestSide <= 1) return;
     final shape = RRect.fromRectAndRadius(
-      (Offset.zero & size).deflate(.55),
+      (Offset.zero & size).deflate(.5),
       Radius.circular(radius),
     );
-    final border = Paint()
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = 1
-      ..color = Colors.white.withValues(alpha: light ? .42 : .12);
-    canvas.drawRRect(shape, border);
-    if (press > .01 && accent != Colors.transparent) {
-      canvas.drawRRect(
-        shape,
-        Paint()..color = accent.withValues(alpha: .045 * press * sheen),
-      );
+    final glow = (.045 * press * sheen).clamp(0.0, 1.0).toDouble();
+    if (press > .01 && glow > 0 && accent.a > 0) {
+      canvas.drawRRect(shape, Paint()..color = accent.withValues(alpha: glow));
     }
+    canvas.drawRRect(
+      shape,
+      Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 1
+        ..color = Colors.white.withValues(alpha: light ? .46 : .16),
+    );
   }
 
   @override
-  bool shouldRepaint(LensCoating old) =>
-      old.light != light ||
-      old.press != press ||
-      old.radius != radius ||
-      old.accent != accent ||
-      old.sheen != sheen;
+  bool shouldRepaint(LensCoating oldDelegate) =>
+      oldDelegate.light != light ||
+      oldDelegate.press != press ||
+      oldDelegate.radius != radius ||
+      oldDelegate.accent != accent ||
+      oldDelegate.sheen != sheen;
 }
 
+/// Disables backdrop sampling while retaining the static glass finish.
 class GlassQuality extends InheritedWidget {
   const GlassQuality({required this.enabled, required super.child, super.key});
+
   final bool enabled;
 
   static bool of(BuildContext context) =>
@@ -62,16 +63,17 @@ class GlassQuality extends InheritedWidget {
       enabled != oldWidget.enabled;
 }
 
-/// A restrained frosted surface. Blur is local to chrome rather than applied
-/// to every card or row in the application.
+/// Use real blur for a few small floating surfaces, not every list item.
 class Glass extends StatelessWidget {
   const Glass({
     required this.child,
     this.radius = 24,
     this.elevation = true,
     this.blur = true,
-    this.blurSigma = 1,
+    this.blurSigma = 3,
     this.accented = false,
+    this.clipContent = true,
+    this.backdropKey,
     super.key,
   });
 
@@ -79,60 +81,87 @@ class Glass extends StatelessWidget {
   final double radius, blurSigma;
   final bool elevation, blur, accented;
 
+  /// May be disabled for non-blurred content that stays inside the corners.
+  final bool clipContent;
+
+  /// Optionally share a key across non-overlapping filters with the same blur.
+  /// Leave null for surfaces that can overlap (including during animations).
+  final BackdropKey? backdropKey;
+
   @override
   Widget build(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
     final light = colors.brightness == Brightness.light;
-    final shape = BorderRadius.circular(radius);
-    final useBlur = blur && GlassQuality.of(context);
-    final tint = accented
+    final corners = BorderRadius.circular(radius);
+    final useBlur = blur && blurSigma > 0 && GlassQuality.of(context);
+    final base = accented
         ? Color.alphaBlend(
             colors.primary.withValues(alpha: light ? .10 : .15),
             colors.surface,
           )
         : colors.surface;
-    final opacity = useBlur ? (light ? .84 : .80) : 1.0;
+    final highlight = Color.alphaBlend(
+      Colors.white.withValues(alpha: light ? .32 : .12),
+      base,
+    );
+    final foot = Color.alphaBlend(
+      colors.onSurface.withValues(alpha: light ? .055 : .025),
+      base,
+    );
     final surface = DecoratedBox(
       decoration: BoxDecoration(
-        color: tint.withValues(alpha: opacity),
-        borderRadius: shape,
+        borderRadius: corners,
+        gradient: LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          stops: const [0, .48, 1],
+          colors: [
+            highlight.withValues(alpha: useBlur ? (light ? .83 : .78) : 1),
+            base.withValues(alpha: useBlur ? (light ? .64 : .68) : 1),
+            foot.withValues(alpha: useBlur ? (light ? .79 : .85) : 1),
+          ],
+        ),
         border: Border.all(
-          color: colors.onSurface.withValues(alpha: light ? .075 : .10),
-          width: .8,
+          color: light
+              ? colors.onSurface.withValues(alpha: .085)
+              : Colors.white.withValues(alpha: .17),
+          width: .75,
         ),
       ),
       child: child,
     );
 
-    return RepaintBoundary(
-      child: DecoratedBox(
-        decoration: BoxDecoration(
-          borderRadius: shape,
-          boxShadow: [
-            if (elevation)
-              BoxShadow(
-                color: colors.shadow.withValues(alpha: light ? .075 : .13),
-                blurRadius: 12,
-                offset: const Offset(0, 4),
-              ),
-          ],
-        ),
-        child: ClipRRect(
-          borderRadius: shape,
-          child: useBlur
-              ? BackdropFilter(
-                  filter: ui.ImageFilter.blur(sigmaX: blurSigma, sigmaY: blurSigma),
-                  child: surface,
-                )
-              : surface,
-        ),
+    final filtered = useBlur
+        ? BackdropFilter(
+            backdropGroupKey: backdropKey,
+            filter: ui.ImageFilter.blur(sigmaX: blurSigma, sigmaY: blurSigma),
+            child: surface,
+          )
+        : surface;
+    final clipped = useBlur || clipContent
+        ? ClipRRect(borderRadius: corners, child: filtered)
+        : filtered;
+    if (!elevation) return clipped;
+
+    // Keep the shadow outside the clip. No blanket RepaintBoundary: changing
+    // pixels behind a BackdropFilter still require backdrop work.
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        borderRadius: corners,
+        boxShadow: [
+          BoxShadow(
+            color: colors.shadow.withValues(alpha: light ? .095 : .19),
+            blurRadius: 9,
+            offset: const Offset(0, 3),
+          ),
+        ],
       ),
+      child: clipped,
     );
   }
 }
 
-/// Tap feedback is limited to a short scale response: no ink splash, hover
-/// tint, optical distortion, or per-frame custom painting.
+/// A short transform-only press response, without animated optics.
 class LiquidPress extends StatefulWidget {
   const LiquidPress({
     required this.child,
@@ -146,7 +175,9 @@ class LiquidPress extends StatefulWidget {
 
   final Widget child;
   final VoidCallback? onTap, onLongPress;
-  final double radius, strength;
+  final double strength;
+  // Preserved for existing callers; the finish belongs to the surface.
+  final double radius;
   final bool glint;
 
   @override
@@ -157,27 +188,37 @@ class _LiquidPressState extends State<LiquidPress> {
   bool _pressed = false;
 
   void _setPressed(bool value) {
-    if (MediaQuery.disableAnimationsOf(context) || _pressed == value) return;
-    setState(() => _pressed = value);
+    if (_pressed != value) setState(() => _pressed = value);
   }
 
   @override
-  Widget build(BuildContext context) => GestureDetector(
-    behavior: HitTestBehavior.opaque,
-    onTap: widget.onTap,
-    onLongPress: widget.onLongPress,
-    onTapDown: widget.onTap == null ? null : (_) => _setPressed(true),
-    onTapUp: widget.onTap == null ? null : (_) => _setPressed(false),
-    onTapCancel: () => _setPressed(false),
-    child: AnimatedScale(
-      scale: _pressed ? 1 - widget.strength : 1,
-      duration: MediaQuery.disableAnimationsOf(context)
-          ? Duration.zero
-          : const Duration(milliseconds: 105),
-      curve: Curves.easeOutCubic,
-      child: widget.child,
-    ),
-  );
+  void didUpdateWidget(covariant LiquidPress oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.onTap == null) _pressed = false;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final animate = !MediaQuery.disableAnimationsOf(context) &&
+        widget.strength > 0;
+    final trackPress = animate && widget.onTap != null;
+    return GestureDetector(
+      behavior: HitTestBehavior.opaque,
+      onTap: widget.onTap,
+      onLongPress: widget.onLongPress,
+      onTapDown: trackPress ? (_) => _setPressed(true) : null,
+      onTapUp: trackPress ? (_) => _setPressed(false) : null,
+      onTapCancel: widget.onTap != null ? () => _setPressed(false) : null,
+      child: animate && widget.onTap != null
+          ? AnimatedScale(
+              scale: _pressed ? 1 - widget.strength : 1,
+              duration: const Duration(milliseconds: 105),
+              curve: Curves.easeOutCubic,
+              child: widget.child,
+            )
+          : widget.child,
+    );
+  }
 }
 
 class LiquidIcon extends StatelessWidget {
@@ -221,34 +262,18 @@ class LiquidIcon extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
+    final enabled = onPressed != null;
     final glyph = SizedBox.square(
       dimension: size,
       child: Center(
         child: IconTheme.merge(
           data: IconThemeData(
             size: iconSize,
-            color: onPressed == null
+            color: !enabled
                 ? colors.onSurface.withValues(alpha: .38)
                 : color ?? (prominent ? colors.onPrimary : colors.onSurface),
           ),
-          child: AnimatedSwitcher(
-            duration: MediaQuery.disableAnimationsOf(context)
-                ? Duration.zero
-                : const Duration(milliseconds: 145),
-            switchInCurve: Curves.easeOutCubic,
-            switchOutCurve: Curves.easeInCubic,
-            transitionBuilder: (child, animation) => FadeTransition(
-              opacity: animation,
-              child: ScaleTransition(
-                scale: Tween(begin: .92, end: 1.0).animate(animation),
-                child: child,
-              ),
-            ),
-            child: KeyedSubtree(
-              key: ValueKey(isSelected),
-              child: isSelected == true ? selectedIcon ?? icon : icon,
-            ),
-          ),
+          child: isSelected == true ? selectedIcon ?? icon : icon,
         ),
       ),
     );
@@ -258,14 +283,8 @@ class LiquidIcon extends StatelessWidget {
       surface = DecoratedBox(
         decoration: BoxDecoration(
           shape: BoxShape.circle,
-          color: colors.primary,
-          boxShadow: [
-            BoxShadow(
-              color: colors.primary.withValues(alpha: .16),
-              blurRadius: 10,
-              offset: const Offset(0, 3),
-            ),
-          ],
+          gradient: enabled ? _primaryFinish(colors) : null,
+          color: enabled ? null : colors.surfaceContainerHigh,
         ),
         child: glyph,
       );
@@ -274,7 +293,8 @@ class LiquidIcon extends StatelessWidget {
         radius: size / 2,
         blur: false,
         elevation: false,
-        accented: true,
+        clipContent: false,
+        accented: enabled,
         child: glyph,
       );
     }
@@ -282,13 +302,12 @@ class LiquidIcon extends StatelessWidget {
     return Semantics(
       button: true,
       selected: isSelected,
-      enabled: onPressed != null,
+      enabled: enabled,
       child: Tooltip(
         message: tooltip,
         child: LiquidPress(
-          radius: size / 2,
-          strength: size >= 60 ? .045 : .025,
           onTap: onPressed,
+          strength: size >= 60 ? .04 : .025,
           child: surface,
         ),
       ),
@@ -321,63 +340,66 @@ class LiquidAction extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
-    final foreground = onPressed == null
+    final enabled = onPressed != null;
+    final primary = enabled && !secondary;
+    final foreground = !enabled
         ? colors.onSurface.withValues(alpha: .44)
         : secondary
         ? colors.onSurface
         : colors.onPrimary;
 
-    return Semantics(
-      button: true,
-      enabled: onPressed != null,
-      child: LiquidPress(
-        onTap: onPressed,
-        radius: 17,
-        strength: .025,
-        child: DecoratedBox(
-          decoration: BoxDecoration(
-            color: onPressed == null
-                ? colors.surfaceContainerHigh
-                : secondary
-                ? colors.surfaceContainerHigh
-                : colors.primary,
-            borderRadius: BorderRadius.circular(17),
-            border: Border.all(
-              color: colors.onSurface.withValues(alpha: secondary ? .09 : .055),
-            ),
-          ),
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(minHeight: 50),
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 9),
-              child: Center(
-                child: DefaultTextStyle.merge(
-                  textAlign: TextAlign.center,
-                  style: TextStyle(
-                    color: foreground,
-                    fontWeight: FontWeight.w700,
+    final content = ConstrainedBox(
+      constraints: const BoxConstraints(minHeight: 50),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 9),
+        child: Center(
+          child: DefaultTextStyle.merge(
+            textAlign: TextAlign.center,
+            style: TextStyle(color: foreground, fontWeight: FontWeight.w700),
+            child: icon == null
+                ? label
+                : Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      IconTheme(
+                        data: IconThemeData(color: foreground, size: 19),
+                        child: icon!,
+                      ),
+                      const SizedBox(width: 8),
+                      Flexible(child: label),
+                    ],
                   ),
-                  child: icon == null
-                      ? label
-                      : Row(
-                          mainAxisSize: MainAxisSize.min,
-                          mainAxisAlignment: MainAxisAlignment.center,
-                          crossAxisAlignment: CrossAxisAlignment.center,
-                          children: [
-                            IconTheme(
-                              data: IconThemeData(color: foreground, size: 19),
-                              child: icon!,
-                            ),
-                            const SizedBox(width: 8),
-                            label,
-                          ],
-                        ),
-                ),
-              ),
-            ),
           ),
         ),
       ),
     );
+
+    return Semantics(
+      button: true,
+      enabled: enabled,
+      child: LiquidPress(
+        onTap: onPressed,
+        strength: .025,
+        child: enabled && secondary
+            ? Glass(radius: 17, blur: false, elevation: false, child: content)
+            : DecoratedBox(
+                decoration: BoxDecoration(
+                  borderRadius: BorderRadius.circular(17),
+                  gradient: primary ? _primaryFinish(colors) : null,
+                  color: primary ? null : colors.surfaceContainerHigh,
+                ),
+                child: content,
+              ),
+      ),
+    );
   }
 }
+
+LinearGradient _primaryFinish(ColorScheme colors) => LinearGradient(
+  begin: Alignment.topLeft,
+  end: Alignment.bottomRight,
+  colors: [
+    Color.alphaBlend(colors.onPrimary.withValues(alpha: .07), colors.primary),
+    colors.primary,
+  ],
+);
