@@ -340,7 +340,7 @@ class AppController extends ChangeNotifier {
   }
 
   Future<int?> importFiles() async {
-    final result = await FilePicker.pickFiles(
+    final files = await FilePicker.pickFiles(
       type: FileType.custom,
       allowedExtensions: const [
         'mp3',
@@ -352,11 +352,10 @@ class AppController extends ChangeNotifier {
         'opus',
         'wma',
       ],
-      allowMultiple: true,
     );
-    if (result == null) return null;
+    if (files.isEmpty) return null;
     return _importPaths(
-      result.files.map((file) => file.path).whereType<String>(),
+      files.map((file) => file.path).whereType<String>(),
     );
   }
 

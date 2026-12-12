@@ -277,17 +277,14 @@ class _BackupRestorePageState extends State<_BackupRestorePage> {
       _exporting = false;
     });
     try {
-      final selection = await FilePicker.pickFiles(
+      final selection = await FilePicker.pickFile(
         dialogTitle: context.t('Choose an Auralis backup'),
         type: FileType.custom,
         allowedExtensions: const ['json'],
-        allowMultiple: false,
-        withData: false,
-        withReadStream: true,
       );
       if (!mounted || selection == null) return;
       final bytes = await readPickedFile(
-        selection.files.single,
+        selection,
         maxBytes: LibraryStore.maxBackupBytes,
       );
       if (!mounted) return;

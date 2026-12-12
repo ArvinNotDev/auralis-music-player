@@ -68,12 +68,11 @@ class _EditMetadataPanelState extends State<_EditMetadataPanel> {
 
   Future<void> _chooseArtwork() async {
     try {
-      final selection = await FilePicker.pickFiles(
+      final selection = await FilePicker.pickFile(
         type: FileType.image,
-        allowMultiple: false,
       );
-      if (!mounted || selection == null || selection.files.isEmpty) return;
-      final path = selection.files.single.path;
+      if (!mounted || selection == null) return;
+      final path = selection.path;
       if (path == null || path.isEmpty) {
         feedback(context, context.t('The selected image could not be read.'));
         return;
