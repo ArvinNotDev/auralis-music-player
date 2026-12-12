@@ -223,8 +223,8 @@ class _TabPageScrollPhysics extends ScrollPhysics {
   static final SpringDescription _snapSpring =
       SpringDescription.withDampingRatio(
         mass: 0.5,
-        stiffness: 170,
-        ratio: 1.05,
+        stiffness: 300,
+        ratio: 1.0,
       );
 
   @override
@@ -233,6 +233,11 @@ class _TabPageScrollPhysics extends ScrollPhysics {
 
   @override
   SpringDescription get spring => _snapSpring;
+
+  // Require a more deliberate horizontal fling to avoid accidental tab changes.
+  @override
+  double get minFlingVelocity =>
+      (parent?.minFlingVelocity ?? kMinFlingVelocity) * 1.35;
 }
 
 enum _Destination {
