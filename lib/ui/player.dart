@@ -597,6 +597,7 @@ class _PlayerState extends State<_Player> {
                                     const SizedBox(height: 7),
                                     Glass(
                                       radius: 32,
+                                      blur: true,
                                       elevation: false,
                                       child: Padding(
                                         padding: const EdgeInsets.symmetric(
@@ -998,7 +999,7 @@ class _Atmosphere extends StatelessWidget {
         fit: StackFit.expand,
         children: [
           ColoredBox(color: artTint),
-          if (path != null && GlassQuality.of(context))
+          if (path != null)
             ClipRect(
               child: Opacity(
                 opacity: .20,
@@ -1682,6 +1683,21 @@ class _PlayButton extends StatelessWidget {
         duration: MediaQuery.disableAnimationsOf(context)
             ? Duration.zero
             : const Duration(milliseconds: 175),
+        transitionBuilder: (child, animation) {
+          final motion = CurvedAnimation(
+            parent: animation,
+            curve: Curves.easeOutCubic,
+          );
+          return SlideTransition(
+            position: motion.drive(
+              Tween(begin: const Offset(0, .08), end: Offset.zero),
+            ),
+            child: ScaleTransition(
+              scale: motion.drive(Tween(begin: .88, end: 1.0)),
+              child: child,
+            ),
+          );
+        },
         child: icon,
       );
       return LiquidIcon(

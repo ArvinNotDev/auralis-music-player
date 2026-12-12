@@ -156,7 +156,7 @@ class _LibraryPageState extends State<LibraryPage> {
                 child: Glass(
                   key: _headerKey,
                   radius: 25,
-                  blur: true,
+                  blur: false,
                   elevation: false,
                   child: Column(
                     mainAxisSize: MainAxisSize.min,

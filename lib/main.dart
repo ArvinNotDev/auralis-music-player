@@ -112,7 +112,7 @@ class AuralisApp extends StatelessWidget {
     builder: (context, child) => _MaterialShell(
       theme: controller.currentTheme,
       persian: controller.preferPersian,
-      glass: controller.glassEffects,
+      glassBlurEnabled: controller.glassBlurEnabled,
       home: child!,
     ),
   );
@@ -123,11 +123,11 @@ class _MaterialShell extends StatefulWidget {
     required this.theme,
     required this.home,
     this.persian,
-    this.glass = true,
+    this.glassBlurEnabled = true,
   });
   final AuralisTheme theme;
   final bool? persian;
-  final bool glass;
+  final bool glassBlurEnabled;
   final Widget home;
 
   @override
@@ -204,7 +204,7 @@ class _MaterialShellState extends State<_MaterialShell>
             persian: persian,
             child: Directionality(
               textDirection: persian ? TextDirection.rtl : TextDirection.ltr,
-              child: GlassQuality(enabled: widget.glass, child: navigator!),
+              child: GlassQuality(realBlurEnabled: widget.glassBlurEnabled, child: navigator!),
             ),
           ),
         ),

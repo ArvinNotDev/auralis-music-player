@@ -90,6 +90,7 @@ class _LiquidDockState extends State<LiquidDock>
 
     return Glass(
       radius: 34,
+      blur: true,
       blurSigma: 3,
       child: Padding(
         padding: const EdgeInsets.all(5),

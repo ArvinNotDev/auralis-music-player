@@ -167,11 +167,14 @@ class _QueueState extends State<_Queue> {
                   proxyDecorator: (child, _, animation) => AnimatedBuilder(
                     animation: animation,
                     child: child,
-                    builder: (context, child) => Material(
-                      elevation: animation.value * 5,
-                      color: context.colors.surface,
-                      borderRadius: BorderRadius.circular(14),
-                      child: child,
+                    builder: (context, child) => Transform.scale(
+                      scale: 1 + animation.value * .025,
+                      child: Material(
+                        elevation: 0,
+                        color: context.colors.surface,
+                        borderRadius: BorderRadius.circular(14),
+                        child: child,
+                      ),
                     ),
                   ),
                   itemBuilder: (context, index) {

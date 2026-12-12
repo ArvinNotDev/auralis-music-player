@@ -146,8 +146,7 @@ class _ThemeCard extends StatelessWidget {
     clipBehavior: Clip.antiAlias,
     child: InkWell(
       onTap: onSelect,
-      child: AnimatedContainer(
-        duration: gentle,
+      child: Container(
         padding: const EdgeInsets.all(12),
         decoration: BoxDecoration(
           borderRadius: BorderRadius.circular(21),

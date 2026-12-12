@@ -89,6 +89,21 @@ class _ImportPageState extends State<_ImportPage> {
               duration: MediaQuery.disableAnimationsOf(context)
                   ? Duration.zero
                   : gentle,
+              transitionBuilder: (child, animation) {
+                final motion = CurvedAnimation(
+                  parent: animation,
+                  curve: Curves.easeOutCubic,
+                );
+                return SlideTransition(
+                  position: motion.drive(
+                    Tween(begin: const Offset(0, .035), end: Offset.zero),
+                  ),
+                  child: ScaleTransition(
+                    scale: motion.drive(Tween(begin: .98, end: 1.0)),
+                    child: child,
+                  ),
+                );
+              },
               child: busy
                   ? Card(
                       key: const ValueKey('progress'),

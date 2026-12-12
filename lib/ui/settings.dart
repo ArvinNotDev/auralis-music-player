@@ -87,9 +87,9 @@ class SettingsPage extends StatelessWidget {
               subtitle: Text(
                 context.t('Turn off backdrop blur for a lighter interface.'),
               ),
-              value: app.glassEffects,
+              value: app.glassBlurEnabled,
               onChanged: (enabled) =>
-                  attempt(context, () => app.setGlassEffects(enabled)),
+                  attempt(context, () => app.setGlassBlurEnabled(enabled)),
             ),
             _setting(
               context,

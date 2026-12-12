@@ -432,15 +432,18 @@ class _AnimatedRecentShelfState extends State<_AnimatedRecentShelf> {
   }) {
     final rtl = Directionality.of(context) == TextDirection.rtl;
     final travel = rtl ? 0.24 : -0.24;
+    final motion = CurvedAnimation(
+      parent: animation,
+      curve: Curves.easeOutCubic,
+    );
     final slide = Tween<Offset>(
       begin: removing ? Offset.zero : Offset(travel, 0),
       end: removing ? Offset(travel, 0) : Offset.zero,
-    ).animate(
-      CurvedAnimation(
-        parent: animation,
-        curve: Curves.easeOutCubic,
-      ),
-    );
+    ).animate(motion);
+    final scale = Tween<double>(
+      begin: removing ? 1 : .96,
+      end: removing ? .96 : 1,
+    ).animate(motion);
     final width = (MediaQuery.sizeOf(context).width * .39)
         .clamp(112.0, 175.0)
         .toDouble();
@@ -450,25 +453,21 @@ class _AnimatedRecentShelfState extends State<_AnimatedRecentShelf> {
                 .scale(1)
                 .clamp(1.0, 2.0)
                 .toDouble();
-    return SizeTransition(
-      axis: Axis.horizontal,
-      axisAlignment: rtl ? 1.0 : -1.0,
-      sizeFactor: animation,
-      child: FadeTransition(
-        opacity: animation,
-        child: SlideTransition(
-          position: slide,
-          child: Padding(
-            padding: const EdgeInsetsDirectional.only(end: 12),
-            child: SizedBox(
-              width: width,
-              height: height,
-              child: _RecentTrackCard(
-                app: widget.app,
-                song: song,
-                source: widget.tracks,
-                isPlaying: isPlaying,
-              ),
+    return SlideTransition(
+      position: slide,
+      child: ScaleTransition(
+        scale: scale,
+        alignment: rtl ? Alignment.centerRight : Alignment.centerLeft,
+        child: Padding(
+          padding: const EdgeInsetsDirectional.only(end: 12),
+          child: SizedBox(
+            width: width,
+            height: height,
+            child: _RecentTrackCard(
+              app: widget.app,
+              song: song,
+              source: widget.tracks,
+              isPlaying: isPlaying,
             ),
           ),
         ),
@@ -644,34 +643,15 @@ class _RecentTrackCard extends StatelessWidget {
   }
 }
 
-class _SettingsAction extends StatefulWidget {
+class _SettingsAction extends StatelessWidget {
   const _SettingsAction({required this.onPressed});
 
   final VoidCallback onPressed;
 
   @override
-  State<_SettingsAction> createState() => _SettingsActionState();
-}
-
-class _SettingsActionState extends State<_SettingsAction> {
-  double _turns = 0;
-
-  void _activate() {
-    setState(() => _turns = (_turns + .14) % 1);
-    widget.onPressed();
-  }
-
-  @override
   Widget build(BuildContext context) => LiquidIcon.filledTonal(
     tooltip: context.t('Settings'),
-    onPressed: _activate,
-    icon: AnimatedRotation(
-      turns: _turns,
-      duration: MediaQuery.disableAnimationsOf(context)
-          ? Duration.zero
-          : const Duration(milliseconds: 380),
-      curve: Curves.easeOutBack,
-      child: const Icon(Icons.settings_outlined),
-    ),
+    onPressed: onPressed,
+    icon: const Icon(Icons.settings_outlined),
   );
 }

@@ -134,7 +134,7 @@ class AppController extends ChangeNotifier {
     load,
     canScan: () => !importing,
   );
-  bool get glassEffects => preferences.getBool('glass_effects') ?? true;
+  bool get glassBlurEnabled => preferences.getBool('glass_effects') ?? true;
 
   bool get equalizerEnabled =>
       preferences.getBool('audio_equalizer_enabled') ?? false;
@@ -164,7 +164,7 @@ class AppController extends ChangeNotifier {
         gains.map((gain) => gain.toString()).toList(growable: false),
       );
 
-  Future<void> setGlassEffects(bool enabled) async {
+  Future<void> setGlassBlurEnabled(bool enabled) async {
     await preferences.setBool('glass_effects', enabled);
     notifyListeners();
   }

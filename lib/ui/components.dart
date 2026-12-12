@@ -385,12 +385,12 @@ Future<T?> present<T>(BuildContext context, Widget page) =>
             : gentle,
         transitionsBuilder: (context, animation, _, child) {
           final eased = animation.drive(CurveTween(curve: Curves.easeOutCubic));
-          return FadeTransition(
-            opacity: eased,
-            child: SlideTransition(
-              position: eased.drive(
-                Tween(begin: const Offset(0, .026), end: Offset.zero),
-              ),
+          return SlideTransition(
+            position: eased.drive(
+              Tween(begin: const Offset(0, .026), end: Offset.zero),
+            ),
+            child: ScaleTransition(
+              scale: eased.drive(Tween(begin: .985, end: 1.0)),
               child: child,
             ),
           );
@@ -426,6 +426,7 @@ Future<T?> sheet<T>(
       top: false,
       child: Glass(
         radius: 29,
+        blur: true,
         child: ConstrainedBox(
           constraints: BoxConstraints(
             maxHeight:

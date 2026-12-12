@@ -48,19 +48,25 @@ class LensCoating extends CustomPainter {
       oldDelegate.sheen != sheen;
 }
 
-/// Disables backdrop sampling while retaining the static glass finish.
+/// Controls whether compact glass surfaces may sample the backdrop.
 class GlassQuality extends InheritedWidget {
-  const GlassQuality({required this.enabled, required super.child, super.key});
+  const GlassQuality({
+    required this.realBlurEnabled,
+    required super.child,
+    super.key,
+  });
 
-  final bool enabled;
+  final bool realBlurEnabled;
 
-  static bool of(BuildContext context) =>
-      context.dependOnInheritedWidgetOfExactType<GlassQuality>()?.enabled ??
-      true;
+  static bool allowsRealBlur(BuildContext context) =>
+      context
+          .dependOnInheritedWidgetOfExactType<GlassQuality>()
+          ?.realBlurEnabled ??
+      false;
 
   @override
   bool updateShouldNotify(GlassQuality oldWidget) =>
-      enabled != oldWidget.enabled;
+      realBlurEnabled != oldWidget.realBlurEnabled;
 }
 
 /// Use real blur for a few small floating surfaces, not every list item.
@@ -69,7 +75,7 @@ class Glass extends StatelessWidget {
     required this.child,
     this.radius = 24,
     this.elevation = true,
-    this.blur = true,
+    this.blur = false,
     this.blurSigma = 3,
     this.accented = false,
     this.clipContent = true,
@@ -93,7 +99,7 @@ class Glass extends StatelessWidget {
     final colors = Theme.of(context).colorScheme;
     final light = colors.brightness == Brightness.light;
     final corners = BorderRadius.circular(radius);
-    final useBlur = blur && blurSigma > 0 && GlassQuality.of(context);
+    final useBlur = blur && blurSigma > 0 && GlassQuality.allowsRealBlur(context);
     final base = accented
         ? Color.alphaBlend(
             colors.primary.withValues(alpha: light ? .10 : .15),
