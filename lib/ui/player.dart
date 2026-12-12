@@ -1809,7 +1809,7 @@ class _TimelineState extends State<_Timeline> {
                     ),
                 ],
               ),
-              ),
+            ),
           );
         },
       ),
