@@ -180,8 +180,8 @@ class AuralisPlaybackHandler extends BaseAudioHandler
 
   Future<void> playTracks(List<Track> tracks, {int initialIndex = 0}) async {
     if (tracks.isEmpty) return;
-    await _queueSelectionTail.catchError((Object _) {});
     _queueSelectionRevision++;
+    await _queueSelectionTail.catchError((Object _) {});
     _tracks = List.unmodifiable(tracks);
     final index = initialIndex.clamp(0, tracks.length - 1).toInt();
     _selectedQueueIndex = index;
@@ -275,8 +275,8 @@ class AuralisPlaybackHandler extends BaseAudioHandler
   // A full stop clears the active media session so Android can dismiss the
   // playback notification. Pause remains available through [pause].
   Future<void> stop() async {
-    await _queueSelectionTail.catchError((Object _) {});
     _queueSelectionRevision++;
+    await _queueSelectionTail.catchError((Object _) {});
     await _player.stop();
     await _player.clearAudioSources();
     _tracks = const [];
@@ -520,8 +520,8 @@ class AuralisPlaybackHandler extends BaseAudioHandler
   }
 
   Future<void> clearQueue() async {
-    await _queueSelectionTail.catchError((Object _) {});
     _queueSelectionRevision++;
+    await _queueSelectionTail.catchError((Object _) {});
     await _player.pause();
     await _player.stop();
     _tracks = const [];
