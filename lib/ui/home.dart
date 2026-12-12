@@ -321,155 +321,16 @@ class _AnimatedRecentShelf extends StatefulWidget {
 }
 
 class _AnimatedRecentShelfState extends State<_AnimatedRecentShelf> {
-  final _listKey = GlobalKey<AnimatedListState>();
-  late List<Track> _items = widget.tracks.take(12).toList();
-  bool _syncScheduled = false;
+  late List<Track> _items = widget.tracks.take(12).toList(growable: false);
 
-  static const _motionDuration = Duration(milliseconds: 300);
+  static const _motionDuration = Duration(milliseconds: 360);
+  static const _itemGap = 12.0;
 
   @override
   void didUpdateWidget(_AnimatedRecentShelf oldWidget) {
     super.didUpdateWidget(oldWidget);
-    final next = widget.tracks.take(12).toList();
-    final sameOrder = _items.length == next.length &&
-        List.generate(_items.length, (index) => index).every(
-          (index) => _items[index].id == next[index].id,
-        );
-    if (sameOrder) {
-      _items = next;
-    } else {
-      _scheduleSync();
-    }
-  }
-
-  void _scheduleSync() {
-    if (_syncScheduled) return;
-    _syncScheduled = true;
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      _syncScheduled = false;
-      if (!mounted) return;
-
-      final next = widget.tracks.take(12).toList();
-      final targetIds = next.map((track) => track.id).toSet();
-      final list = _listKey.currentState;
-      final duration = MediaQuery.disableAnimationsOf(context)
-          ? Duration.zero
-          : _motionDuration;
-      if (list == null) {
-        setState(() => _items = next);
-        return;
-      }
-
-      for (var index = _items.length - 1; index >= 0; index--) {
-        if (targetIds.contains(_items[index].id)) continue;
-        final removed = _items.removeAt(index);
-        list.removeItem(
-          index,
-          (context, animation) => _animatedCard(
-            context,
-            removed,
-            animation,
-            isPlaying: false,
-          ),
-          duration: duration,
-        );
-      }
-
-      for (var index = 0; index < next.length; index++) {
-        if (index < _items.length && _items[index].id == next[index].id) {
-          _items[index] = next[index];
-          continue;
-        }
-
-        final existingIndex = _items.indexWhere(
-          (track) => track.id == next[index].id,
-        );
-        if (existingIndex >= 0) {
-          final moved = _items.removeAt(existingIndex);
-          list.removeItem(
-            existingIndex,
-            (context, animation) => _animatedCard(
-              context,
-              moved,
-              animation,
-              isPlaying: false,
-            ),
-            duration: duration,
-          );
-        }
-
-        _items.insert(index, next[index]);
-        list.insertItem(index, duration: duration);
-      }
-
-      if (_items.length > next.length) {
-        for (var index = _items.length - 1; index >= next.length; index--) {
-          final removed = _items.removeAt(index);
-          list.removeItem(
-            index,
-            (context, animation) => _animatedCard(
-              context,
-              removed,
-              animation,
-              isPlaying: false,
-            ),
-            duration: duration,
-          );
-        }
-      }
-      setState(() {});
-    });
-  }
-
-  Widget _animatedCard(
-    BuildContext context,
-    Track song,
-    Animation<double> animation, {
-    required bool isPlaying,
-  }) {
-    final rtl = Directionality.of(context) == TextDirection.rtl;
-    final travel = rtl ? 0.24 : -0.24;
-    final motion = CurvedAnimation(
-      parent: animation,
-      curve: Curves.easeOutCubic,
-    );
-    final slide = Tween<Offset>(
-      begin: Offset(travel, 0),
-      end: Offset.zero,
-    ).animate(motion);
-    final scale = Tween<double>(
-      begin: .96,
-      end: 1,
-    ).animate(motion);
-    final width = (MediaQuery.sizeOf(context).width * .39)
-        .clamp(112.0, 175.0)
-        .toDouble();
-    final height = width +
-        64 *
-            MediaQuery.textScalerOf(context)
-                .scale(1)
-                .clamp(1.0, 2.0)
-                .toDouble();
-    return SlideTransition(
-      position: slide,
-      child: ScaleTransition(
-        scale: scale,
-        alignment: rtl ? Alignment.centerRight : Alignment.centerLeft,
-        child: Padding(
-          padding: const EdgeInsetsDirectional.only(end: 12),
-          child: SizedBox(
-            width: width,
-            height: height,
-            child: _RecentTrackCard(
-              app: widget.app,
-              song: song,
-              source: widget.tracks,
-              isPlaying: isPlaying,
-            ),
-          ),
-        ),
-      ),
-    );
+    // Keep keyed cards alive; each card animates only its paint offset.
+    _items = widget.tracks.take(12).toList(growable: false);
   }
 
   @override
@@ -483,33 +344,154 @@ class _AnimatedRecentShelfState extends State<_AnimatedRecentShelf> {
         final currentTrackId = playingSnapshot.data == true
             ? mediaSnapshot.data?.id
             : null;
+        final width = (MediaQuery.sizeOf(context).width * .39)
+            .clamp(112.0, 175.0)
+            .toDouble();
+        final height = width +
+            64 *
+                MediaQuery.textScalerOf(context)
+                    .scale(1)
+                    .clamp(1.0, 2.0)
+                    .toDouble();
+        final duration = MediaQuery.disableAnimationsOf(context)
+            ? Duration.zero
+            : _motionDuration;
+        final contentWidth = _items.isEmpty
+            ? 0.0
+            : width * _items.length + _itemGap * (_items.length - 1);
+
         return SizedBox(
-          height:
-              (MediaQuery.sizeOf(context).width * .39)
-                  .clamp(112.0, 175.0)
-                  .toDouble() +
-              64 *
-                  MediaQuery.textScalerOf(context)
-                      .scale(1)
-                      .clamp(1.0, 2.0)
-                      .toDouble(),
-          child: AnimatedList(
-            key: _listKey,
-            padding: const EdgeInsets.symmetric(horizontal: 20),
+          height: height,
+          child: SingleChildScrollView(
             scrollDirection: Axis.horizontal,
-            initialItemCount: _items.length,
-            itemBuilder: (context, index, animation) {
-              final song = _items[index];
-              return _animatedCard(
-                context,
-                song,
-                animation,
-                isPlaying: currentTrackId == song.id,
-              );
-            },
+            padding: const EdgeInsets.symmetric(horizontal: 20),
+            child: SizedBox(
+              width: contentWidth,
+              height: height,
+              child: Stack(
+                alignment: AlignmentDirectional.topStart,
+                clipBehavior: Clip.none,
+                children: [
+                  for (final (index, song) in _items.indexed)
+                    _RecentShelfEntry(
+                      key: ValueKey(song.id),
+                      app: widget.app,
+                      song: song,
+                      source: widget.tracks,
+                      isPlaying: currentTrackId == song.id,
+                      targetOffset: index * (width + _itemGap),
+                      width: width,
+                      height: height,
+                      rightToLeft:
+                          Directionality.of(context) == TextDirection.rtl,
+                      motionDuration: duration,
+                    ),
+                ],
+              ),
+            ),
           ),
         );
       },
+    ),
+  );
+}
+
+class _RecentShelfEntry extends StatefulWidget {
+  const _RecentShelfEntry({
+    required this.app,
+    required this.song,
+    required this.source,
+    required this.isPlaying,
+    required this.targetOffset,
+    required this.width,
+    required this.height,
+    required this.rightToLeft,
+    required this.motionDuration,
+    super.key,
+  });
+
+  final AppController app;
+  final Track song;
+  final List<Track> source;
+  final bool isPlaying;
+  final double targetOffset;
+  final double width;
+  final double height;
+  final bool rightToLeft;
+  final Duration motionDuration;
+
+  @override
+  State<_RecentShelfEntry> createState() => _RecentShelfEntryState();
+}
+
+class _RecentShelfEntryState extends State<_RecentShelfEntry>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _motion = AnimationController(
+    vsync: this,
+    duration: widget.motionDuration,
+  );
+  late Animation<double> _offset = AlwaysStoppedAnimation(
+    widget.targetOffset,
+  );
+
+  @override
+  void didUpdateWidget(_RecentShelfEntry oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.targetOffset == widget.targetOffset) return;
+
+    _motion.stop();
+    if (widget.motionDuration == Duration.zero) {
+      _offset = AlwaysStoppedAnimation(widget.targetOffset);
+      return;
+    }
+
+    _motion.duration = widget.motionDuration;
+    _offset = Tween<double>(
+      begin: _offset.value,
+      end: widget.targetOffset,
+    ).animate(CurvedAnimation(parent: _motion, curve: Curves.easeOutCubic));
+    _motion.forward(from: 0);
+  }
+
+  @override
+  void dispose() {
+    _motion.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => AnimatedBuilder(
+    animation: _motion,
+    child: RepaintBoundary(
+      child: SizedBox(
+        width: widget.width,
+        height: widget.height,
+        child: TweenAnimationBuilder<double>(
+          tween: Tween(begin: .96, end: 1),
+          duration: widget.motionDuration == Duration.zero
+              ? Duration.zero
+              : const Duration(milliseconds: 260),
+          curve: Curves.easeOutCubic,
+          builder: (context, scale, child) => Transform.scale(
+            scale: scale,
+            alignment: AlignmentDirectional.centerStart,
+            child: child,
+          ),
+          child: _RecentTrackCard(
+            app: widget.app,
+            song: widget.song,
+            source: widget.source,
+            isPlaying: widget.isPlaying,
+          ),
+        ),
+      ),
+    ),
+    builder: (context, child) => Transform.translate(
+      offset: Offset(
+        widget.rightToLeft ? -_offset.value : _offset.value,
+        0,
+      ),
+      child: child,
     ),
   );
 }
