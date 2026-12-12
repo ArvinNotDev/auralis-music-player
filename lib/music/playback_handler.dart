@@ -59,6 +59,8 @@ class AuralisPlaybackHandler extends BaseAudioHandler
   int? _selectedQueueIndex;
   int? _pendingStartIndex;
   Duration? _pendingStartPosition;
+  int _queueSelectionRevision = 0;
+  Future<void> _queueSelectionTail = Future<void>.value();
   bool _shuffle = false;
   AudioServiceRepeatMode _repeat = AudioServiceRepeatMode.none;
 
@@ -178,6 +180,8 @@ class AuralisPlaybackHandler extends BaseAudioHandler
 
   Future<void> playTracks(List<Track> tracks, {int initialIndex = 0}) async {
     if (tracks.isEmpty) return;
+    await _queueSelectionTail.catchError((Object _) {});
+    _queueSelectionRevision++;
     _tracks = List.unmodifiable(tracks);
     final index = initialIndex.clamp(0, tracks.length - 1).toInt();
     _selectedQueueIndex = index;
@@ -203,15 +207,18 @@ class AuralisPlaybackHandler extends BaseAudioHandler
     Duration initialPosition = Duration.zero,
   }) async {
     if (tracks.isEmpty) return;
+    _queueSelectionRevision++;
     _tracks = List.unmodifiable(tracks);
     queue.add(tracks.map(_mediaItem).toList());
     final index = initialIndex.clamp(0, tracks.length - 1).toInt();
     _selectedQueueIndex = index;
     _pendingStartIndex = null;
     _pendingStartPosition = null;
+    // Preload the restored current track so navigation never tries to seek
+    // while just_audio is still loading its initial source.
     await _player.setAudioSources(
       tracks.map(_source).toList(),
-      preload: false,
+      preload: true,
       initialIndex: index,
       initialPosition: initialPosition,
     );
@@ -235,17 +242,22 @@ class AuralisPlaybackHandler extends BaseAudioHandler
 
   @override
   Future<void> play() async {
+    // A previous Next/Previous tap may still be waiting for initial loading.
+    await _queueSelectionTail.catchError((Object _) {});
+
     final pendingIndex = _pendingStartIndex;
     if (pendingIndex != null &&
         pendingIndex >= 0 &&
         pendingIndex < _tracks.length) {
+      await _ensureAudioReadyForSeek();
+      final selectedIndex = _selectedQueueIndex ?? pendingIndex;
       await _player.seek(
         _pendingStartPosition ?? Duration.zero,
-        index: pendingIndex,
+        index: selectedIndex,
       );
-      _selectedQueueIndex = pendingIndex;
-      mediaItem.add(_mediaItem(_tracks[pendingIndex]));
-      if (_player.currentIndex == pendingIndex) {
+      _selectedQueueIndex = selectedIndex;
+      mediaItem.add(_mediaItem(_tracks[selectedIndex]));
+      if (_player.currentIndex == selectedIndex) {
         _pendingStartIndex = null;
         _pendingStartPosition = null;
       }
@@ -263,6 +275,8 @@ class AuralisPlaybackHandler extends BaseAudioHandler
   // A full stop clears the active media session so Android can dismiss the
   // playback notification. Pause remains available through [pause].
   Future<void> stop() async {
+    await _queueSelectionTail.catchError((Object _) {});
+    _queueSelectionRevision++;
     await _player.stop();
     await _player.clearAudioSources();
     _tracks = const [];
@@ -358,28 +372,61 @@ class AuralisPlaybackHandler extends BaseAudioHandler
     await play();
   }
 
-  Future<void> _selectQueueIndex(int index) async {
-    if (index < 0 || index >= _tracks.length) return;
-    final previousIndex = _selectedQueueIndex;
-    final previousPendingIndex = _pendingStartIndex;
-    final previousPendingPosition = _pendingStartPosition;
+  Future<void> _selectQueueIndex(int index) {
+    if (index < 0 || index >= _tracks.length) return Future<void>.value();
+
+    // Update the logical selection immediately so repeated Next taps advance
+    // from the latest requested track, even while the native player is loading.
+    final revision = ++_queueSelectionRevision;
     _selectedQueueIndex = index;
     _pendingStartIndex = index;
     _pendingStartPosition = Duration.zero;
-    try {
-      await _player.seek(Duration.zero, index: index);
-    } on Object {
-      _selectedQueueIndex = previousIndex;
-      _pendingStartIndex = previousPendingIndex;
-      _pendingStartPosition = previousPendingPosition;
-      rethrow;
+
+    final operation = _queueSelectionTail
+        .catchError((Object _) {})
+        .then((_) async {
+          if (revision != _queueSelectionRevision) return;
+
+          await _ensureAudioReadyForSeek();
+          if (revision != _queueSelectionRevision) return;
+
+          // just_audio 0.10.6 drops seek requests received during Loading and
+          // clears the queued initial seek values. Never seek before Ready.
+          await _player.seek(Duration.zero, index: index);
+          if (revision != _queueSelectionRevision) return;
+
+          _selectedQueueIndex = index;
+          mediaItem.add(_mediaItem(_tracks[index]));
+          if (_player.currentIndex == index) {
+            _pendingStartIndex = null;
+            _pendingStartPosition = null;
+          }
+          _publishPlaybackState();
+        });
+
+    _queueSelectionTail = operation;
+    return operation;
+  }
+
+  Future<void> _ensureAudioReadyForSeek() async {
+    if (_player.audioSource == null) {
+      throw StateError('There is no audio source to select.');
     }
-    mediaItem.add(_mediaItem(_tracks[index]));
-    if (_player.currentIndex == index) {
-      _pendingStartIndex = null;
-      _pendingStartPosition = null;
+
+    if (_player.processingState == ProcessingState.idle) {
+      await _player.load();
     }
-    _publishPlaybackState();
+
+    if (_player.processingState == ProcessingState.loading) {
+      await _player.processingStateStream.firstWhere(
+        (state) => state != ProcessingState.loading,
+      );
+    }
+
+    if (_player.processingState != ProcessingState.ready &&
+        _player.processingState != ProcessingState.completed) {
+      throw StateError('The audio source could not be loaded.');
+    }
   }
 
   @override
@@ -473,6 +520,8 @@ class AuralisPlaybackHandler extends BaseAudioHandler
   }
 
   Future<void> clearQueue() async {
+    await _queueSelectionTail.catchError((Object _) {});
+    _queueSelectionRevision++;
     await _player.pause();
     await _player.stop();
     _tracks = const [];
