@@ -70,12 +70,13 @@ class Glass extends StatelessWidget {
     this.radius = 24,
     this.elevation = true,
     this.blur = true,
+    this.blurSigma = 5,
     this.accented = false,
     super.key,
   });
 
   final Widget child;
-  final double radius;
+  final double radius, blurSigma;
   final bool elevation, blur, accented;
 
   @override
@@ -120,7 +121,7 @@ class Glass extends StatelessWidget {
           borderRadius: shape,
           child: useBlur
               ? BackdropFilter(
-                  filter: ui.ImageFilter.blur(sigmaX: 5, sigmaY: 5),
+                  filter: ui.ImageFilter.blur(sigmaX: blurSigma, sigmaY: blurSigma),
                   child: surface,
                 )
               : surface,
