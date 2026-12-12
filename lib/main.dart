@@ -270,6 +270,11 @@ class _AuralisShellState extends State<AuralisShell>
 
   Future<void> _startStartupFlow() async {
     try {
+      unawaited(
+        app.restoreQueue().catchError((Object error, StackTrace stackTrace) {
+          debugPrint('Could not restore the playback queue: $error');
+        }),
+      );
       final firstRun = app.tracks.isEmpty &&
           !(app.preferences.getBool('initial_import_page_shown') ?? false);
       if (firstRun) {

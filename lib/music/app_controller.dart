@@ -45,6 +45,16 @@ class AppController extends ChangeNotifier {
   bool? _lastSnapshotPlaying;
   DateTime _lastSnapshotAt = DateTime.fromMillisecondsSinceEpoch(0);
   bool _disposed = false;
+  int _loadRevision = 0;
+  Timer? _playStatsNotifyTimer;
+
+  void _schedulePlayStatsNotification() {
+    if (_playStatsNotifyTimer != null) return;
+    _playStatsNotifyTimer = Timer(const Duration(milliseconds: 220), () {
+      _playStatsNotifyTimer = null;
+      if (!_disposed) notifyListeners();
+    });
+  }
 
   List<String> get recentIds =>
       preferences.getStringList('recent_track_ids') ?? const [];
@@ -122,7 +132,8 @@ class AppController extends ChangeNotifier {
           : item;
       tracks = List<Track>.unmodifiable(tracks.map(updatePlayCount));
       favorites = List<Track>.unmodifiable(favorites.map(updatePlayCount));
-      notifyListeners();
+      // Rapid track changes should not rebuild every library row each time.
+      _schedulePlayStatsNotification();
     } on Exception {
       // A history write failure must not interrupt playback.
     }
@@ -246,14 +257,51 @@ class AppController extends ChangeNotifier {
     return AuralisTheme.fromPreset(readThemePreset(preferences));
   }
 
-  Future<void> load() async {
+  Future<void> load({bool deferSecondary = false}) async {
+    final revision = ++_loadRevision;
     await library.reconcileBackupTracks();
-    tracks = await library.tracks();
-    favorites = await library.favorites();
-    playlists = await library.playlists();
-    playlistTracks = await library.playlistPreviews();
+    final loadedTracks = await library.tracks();
+    if (_disposed || revision != _loadRevision) return;
+
+    tracks = loadedTracks;
+    // The full track query already contains the favorite flag; avoid a
+    // duplicate database query and preserve the same title ordering.
+    favorites = loadedTracks
+        .where((track) => track.favorite)
+        .toList(growable: false);
+
+    if (deferSecondary) {
+      notifyListeners();
+      unawaited(_loadSecondaryCollections(revision));
+      // Queue restoration is scheduled after the first frame by the shell.
+      return;
+    }
+
+    final secondary = await Future.wait<Object>([
+      library.playlists(),
+      library.playlistPreviews(),
+    ]);
+    if (_disposed || revision != _loadRevision) return;
+    playlists = secondary[0] as List<Map<String, Object?>>;
+    playlistTracks = secondary[1] as Map<String, List<Track>>;
     notifyListeners();
     await restoreQueue();
+  }
+
+  Future<void> _loadSecondaryCollections(int revision) async {
+    try {
+      final secondary = await Future.wait<Object>([
+        library.playlists(),
+        library.playlistPreviews(),
+      ]);
+      if (_disposed || revision != _loadRevision) return;
+      playlists = secondary[0] as List<Map<String, Object?>>;
+      playlistTracks = secondary[1] as Map<String, List<Track>>;
+      notifyListeners();
+    } on Object catch (error) {
+      // Secondary collections should not prevent the core music library opening.
+      debugPrint('Could not load playlist data: $error');
+    }
   }
 
   Future<void> restoreQueue() async {
@@ -524,6 +572,8 @@ class AppController extends ChangeNotifier {
 
   Future<void> disposeAsync() async {
     _disposed = true;
+    _playStatsNotifyTimer?.cancel();
+    _playStatsNotifyTimer = null;
     await discovery.close();
     await _playSubscription.cancel();
     await _queueSubscription.cancel();
@@ -533,8 +583,11 @@ class AppController extends ChangeNotifier {
 }
 
 Future<AppController> initializeApp() async {
-  final library = await LibraryStore.open();
-  final preferences = await SharedPreferences.getInstance();
+  // Start independent storage initialization together to reduce cold-start wait.
+  final libraryFuture = LibraryStore.open();
+  final preferencesFuture = SharedPreferences.getInstance();
+  final library = await libraryFuture;
+  final preferences = await preferencesFuture;
   await migrateThemePreference(preferences);
   final notificationAccent = AppController.readCurrentTheme(preferences).accent;
   final handler = await AudioService.init(
@@ -556,13 +609,16 @@ Future<AppController> initializeApp() async {
   );
   final playback = handler;
   final controller = AppController(library, playback, preferences);
+  // Device permission lookup does not depend on audio setup; overlap it
+  // with the sequential audio initialization before decoding stored tracks.
+  final discoveryPreparation = controller.discovery.prepare();
   await playback.restoreAudioEffects(
     equalizerEnabled: controller.equalizerEnabled,
     gains: controller.equalizerGains,
   );
   await playback.initAudioSession();
-  await controller.discovery.prepare();
-  await controller.load();
+  await discoveryPreparation;
+  await controller.load(deferSecondary: true);
   return controller;
 }
 

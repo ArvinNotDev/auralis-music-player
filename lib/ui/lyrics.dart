@@ -46,12 +46,15 @@ Future<void> openLyrics(
             minimum: const EdgeInsets.fromLTRB(10, 8, 10, 8),
             child: Glass(
               radius: 34,
-              blur: false,
+              blur: true,
+              blurSigma: 1.7,
               elevation: false,
-              child: _LyricsPanel(
-                app: app,
-                item: item,
-                scrollController: controller,
+              child: RepaintBoundary(
+                child: _LyricsPanel(
+                  app: app,
+                  item: item,
+                  scrollController: controller,
+                ),
               ),
             ),
           ),
@@ -340,14 +343,16 @@ class _LyricsPanelState extends State<_LyricsPanel> {
             const SizedBox(height: 8),
             if (_loading) const LinearProgressIndicator(minHeight: 2),
             Expanded(
-              child: _lines.isNotEmpty && current
-                  ? StreamBuilder<Duration>(
-                      stream: widget.app.playback.player.positionStream,
-                      initialData: widget.app.playback.player.position,
-                      builder: (context, snapshot) =>
-                          _content(context, snapshot.data),
-                    )
-                  : _content(context, null),
+              child: RepaintBoundary(
+                child: _lines.isNotEmpty && current
+                    ? StreamBuilder<Duration>(
+                        stream: widget.app.playback.player.positionStream,
+                        initialData: widget.app.playback.player.position,
+                        builder: (context, snapshot) =>
+                            _content(context, snapshot.data),
+                      )
+                    : _content(context, null),
+              ),
             ),
             if (_record?.isEmpty == false)
               Text(

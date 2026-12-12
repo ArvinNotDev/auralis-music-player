@@ -57,6 +57,9 @@ class AuralisPlaybackHandler extends BaseAudioHandler
   late final StreamSubscription<int?> _indexSubscription;
   late final StreamSubscription<Duration> _positionSubscription;
   List<Track> _tracks = const [];
+  List<Track>? _queueSource;
+  List<Track>? _queueTrackSnapshot;
+  List<Track>? _loadedQueueSnapshot;
   int? _selectedQueueIndex;
   int? _pendingStartIndex;
   Duration? _pendingStartPosition;
@@ -69,6 +72,26 @@ class AuralisPlaybackHandler extends BaseAudioHandler
       equalizer.parameters;
   List<Track> get currentQueue => _tracks;
   int? get currentTrackIndex => _player.currentIndex;
+
+  bool _hasSameTrackSequence(List<Track>? snapshot, List<Track> tracks) {
+    if (snapshot == null || snapshot.length != tracks.length) return false;
+    for (var index = 0; index < snapshot.length; index++) {
+      final cached = snapshot[index];
+      final next = tracks[index];
+      if (cached.id != next.id ||
+          cached.playbackLocation != next.playbackLocation ||
+          cached.title != next.title ||
+          cached.artist != next.artist ||
+          cached.album != next.album ||
+          cached.durationMs != next.durationMs ||
+          cached.artworkPath != next.artworkPath ||
+          cached.available != next.available ||
+          cached.favorite != next.favorite) {
+        return false;
+      }
+    }
+    return true;
+  }
 
   Track? get nextTrack {
     final index = _adjacentTrackIndex(next: true);
@@ -181,21 +204,58 @@ class AuralisPlaybackHandler extends BaseAudioHandler
   Future<void> playTracks(List<Track> tracks, {int initialIndex = 0}) {
     if (tracks.isEmpty) return Future<void>.value();
 
-    final requestedTracks = List<Track>.unmodifiable(tracks);
+    // Lists supplied by one list view are stable while the user selects rows.
+    // Reuse the immutable internal snapshot instead of copying and publishing
+    // the entire queue for every tap.
+    final sameQueue =
+        identical(_queueSource, tracks) ||
+        _hasSameTrackSequence(_queueTrackSnapshot, tracks);
+    final requestedTracks = sameQueue
+        ? _tracks
+        : List<Track>.unmodifiable(tracks);
     final index = initialIndex.clamp(0, requestedTracks.length - 1).toInt();
 
     return _queueOperations.enqueue(
       (revision) async {
         try {
-          if (_player.playing) await _player.pause();
-          if (!_queueOperations.isCurrent(revision)) return;
+          final reuseLoadedQueue =
+              _hasSameTrackSequence(_loadedQueueSnapshot, tracks) &&
+              _player.audioSource != null;
 
-          // Only one setAudioSources call may mutate this player at a time.
-          await _player.setAudioSources(
-            requestedTracks.map(_source).toList(),
-            initialIndex: index,
-            initialPosition: Duration.zero,
-          );
+          if (reuseLoadedQueue) {
+            final state = _player.processingState;
+            if (state == ProcessingState.ready ||
+                state == ProcessingState.buffering ||
+                state == ProcessingState.completed) {
+              // Selecting within the active list only requires a seek.
+              await _player.seek(Duration.zero, index: index);
+            } else {
+              // A lazy-restored or still-loading queue can be re-indexed
+              // without rebuilding AudioSource objects or decoding a file.
+              if (_player.playing) await _player.pause();
+              if (!_queueOperations.isCurrent(revision)) return;
+              await _player.setAudioSources(
+                _player.audioSources.toList(growable: false),
+                preload: false,
+                initialIndex: index,
+                initialPosition: Duration.zero,
+              );
+            }
+          } else {
+            if (_player.playing) await _player.pause();
+            if (!_queueOperations.isCurrent(revision)) return;
+
+            _loadedQueueSnapshot = null;
+            // Keep selection responsive: just_audio loads the selected file
+            // when play() is called instead of blocking this queue mutation.
+            await _player.setAudioSources(
+              requestedTracks.map(_source).toList(growable: false),
+              preload: false,
+              initialIndex: index,
+              initialPosition: Duration.zero,
+            );
+            _loadedQueueSnapshot = requestedTracks;
+          }
         } on Object catch (error, stackTrace) {
           // A newer tap supersedes this request; its interruption is expected.
           if (!_queueOperations.isCurrent(revision)) return;
@@ -212,18 +272,22 @@ class AuralisPlaybackHandler extends BaseAudioHandler
           _pendingStartIndex = index;
           _pendingStartPosition = Duration.zero;
         }
-        mediaItem.add(_mediaItem(requestedTracks[index]));
+        if (mediaItem.value?.id != requestedTracks[index].id) {
+          mediaItem.add(_mediaItem(requestedTracks[index]));
+        }
         _publishPlaybackState();
         await _startPlaybackForRevision(revision);
       },
       onRequested: (_) {
-        // Publish the newest logical queue immediately, even while a previous
-        // source is finishing its load and waiting to be replaced.
-        _tracks = requestedTracks;
+        _queueSource = tracks;
+        if (!sameQueue) {
+          _queueTrackSnapshot = requestedTracks;
+          _tracks = requestedTracks;
+          queue.add(requestedTracks.map(_mediaItem).toList(growable: false));
+        }
         _selectedQueueIndex = index;
         _pendingStartIndex = index;
         _pendingStartPosition = Duration.zero;
-        queue.add(requestedTracks.map(_mediaItem).toList());
       },
     );
   }
@@ -241,13 +305,15 @@ class AuralisPlaybackHandler extends BaseAudioHandler
     return _queueOperations.enqueue(
       (revision) async {
         try {
-          // Restore with the selected source ready so the resume seek is safe.
+          // Restore queue metadata now; load the audio file on first play.
+          _loadedQueueSnapshot = null;
           await _player.setAudioSources(
-            restoredTracks.map(_source).toList(),
-            preload: true,
+            restoredTracks.map(_source).toList(growable: false),
+            preload: false,
             initialIndex: index,
             initialPosition: initialPosition,
           );
+          _loadedQueueSnapshot = restoredTracks;
         } on Object catch (error, stackTrace) {
           if (!_queueOperations.isCurrent(revision)) return;
           Error.throwWithStackTrace(error, stackTrace);
@@ -267,11 +333,13 @@ class AuralisPlaybackHandler extends BaseAudioHandler
         _publishPlaybackState();
       },
       onRequested: (_) {
+        _queueSource = restoredTracks;
+        _queueTrackSnapshot = restoredTracks;
         _tracks = restoredTracks;
         _selectedQueueIndex = index;
         _pendingStartIndex = index;
         _pendingStartPosition = initialPosition;
-        queue.add(restoredTracks.map(_mediaItem).toList());
+        queue.add(restoredTracks.map(_mediaItem).toList(growable: false));
       },
     );
   }
@@ -357,6 +425,9 @@ class AuralisPlaybackHandler extends BaseAudioHandler
       if (!_queueOperations.isCurrent(revision)) return;
 
       _tracks = const [];
+      _queueSource = null;
+      _queueTrackSnapshot = null;
+      _loadedQueueSnapshot = null;
       _selectedQueueIndex = null;
       _pendingStartIndex = null;
       _pendingStartPosition = null;
@@ -475,7 +546,9 @@ class AuralisPlaybackHandler extends BaseAudioHandler
         if (!_queueOperations.isCurrent(revision)) return;
 
         _selectedQueueIndex = index;
-        mediaItem.add(_mediaItem(_tracks[index]));
+        if (mediaItem.value?.id != _tracks[index].id) {
+          mediaItem.add(_mediaItem(_tracks[index]));
+        }
         if (_player.currentIndex == index) {
           _pendingStartIndex = null;
           _pendingStartPosition = null;
@@ -531,6 +604,9 @@ class AuralisPlaybackHandler extends BaseAudioHandler
       _pendingStartIndex = pendingIndex + 1;
     }
     _tracks = [..._tracks]..insert(safeIndex, track);
+    _queueSource = null;
+    _queueTrackSnapshot = null;
+    _loadedQueueSnapshot = null;
     if (_player.audioSource == null) {
       await _player.setAudioSources([_source(track)]);
       _selectedQueueIndex = _player.currentIndex ?? 0;
@@ -551,6 +627,9 @@ class AuralisPlaybackHandler extends BaseAudioHandler
       return;
     }
     _tracks = [..._tracks]..removeAt(index);
+    _queueSource = null;
+    _queueTrackSnapshot = null;
+    _loadedQueueSnapshot = null;
     final selectedIndex = _selectedQueueIndex;
     if (selectedIndex != null) {
       _selectedQueueIndex = index < selectedIndex
@@ -590,6 +669,9 @@ class AuralisPlaybackHandler extends BaseAudioHandler
     final track = reordered.removeAt(oldIndex);
     reordered.insert(newIndex, track);
     _tracks = reordered;
+    _queueSource = null;
+    _queueTrackSnapshot = null;
+    _loadedQueueSnapshot = null;
     if (selectedId != null) {
       final selectedIndex = _tracks.indexWhere((item) => item.id == selectedId);
       _selectedQueueIndex = selectedIndex < 0 ? null : selectedIndex;
@@ -611,6 +693,9 @@ class AuralisPlaybackHandler extends BaseAudioHandler
       if (!_queueOperations.isCurrent(revision)) return;
 
       _tracks = const [];
+      _queueSource = null;
+      _queueTrackSnapshot = null;
+      _loadedQueueSnapshot = null;
       _selectedQueueIndex = null;
       _pendingStartIndex = null;
       _pendingStartPosition = null;
@@ -631,6 +716,9 @@ class AuralisPlaybackHandler extends BaseAudioHandler
     final updatedTracks = [..._tracks];
     updatedTracks[index] = track;
     _tracks = List.unmodifiable(updatedTracks);
+    _queueSource = null;
+    _queueTrackSnapshot = null;
+    _loadedQueueSnapshot = null;
 
     final updatedQueue = _tracks.map(_mediaItem).toList(growable: false);
     queue.add(updatedQueue);
