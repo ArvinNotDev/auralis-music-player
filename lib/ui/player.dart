@@ -217,44 +217,15 @@ class _MiniPlayerState extends State<MiniPlayer> {
       return AnimatedSize(
         duration: reduceMotion
             ? Duration.zero
-            : const Duration(milliseconds: 320),
+            : const Duration(milliseconds: 190),
         curve: Curves.easeOutCubic,
         alignment: Alignment.bottomCenter,
-        child: AnimatedSwitcher(
-          duration: reduceMotion
-              ? Duration.zero
-              : const Duration(milliseconds: 380),
-          reverseDuration: reduceMotion
-              ? Duration.zero
-              : const Duration(milliseconds: 250),
-          switchInCurve: Curves.easeOutCubic,
-          switchOutCurve: Curves.easeInCubic,
-          transitionBuilder: (child, animation) {
-            final curved = CurvedAnimation(
-              parent: animation,
-              curve: Curves.easeOutCubic,
-              reverseCurve: Curves.easeInCubic,
-            );
-            return FadeTransition(
-              opacity: curved,
-              child: SlideTransition(
-                position: Tween<Offset>(
-                  begin: const Offset(0, .16),
-                  end: Offset.zero,
-                ).animate(curved),
-                child: ScaleTransition(
-                  scale: Tween<double>(begin: .965, end: 1).animate(curved),
-                  child: child,
-                ),
-              ),
-            );
-          },
-          child: !visible
-              ? const SizedBox(
-                  key: ValueKey('mini-player-empty'),
-                  width: double.infinity,
-                )
-              : GestureDetector(
+        child: !visible
+            ? const SizedBox(
+                key: ValueKey('mini-player-empty'),
+                width: double.infinity,
+              )
+            : GestureDetector(
                 key: const ValueKey('mini-player-visible'),
                 behavior: HitTestBehavior.translucent,
                 onVerticalDragStart: _startVerticalDrag,
@@ -276,17 +247,7 @@ class _MiniPlayerState extends State<MiniPlayer> {
                     _verticalOffset.clamp(0.0, 150.0) * .72,
                     0,
                   ),
-                  child: TweenAnimationBuilder<double>(
-                    tween: Tween(begin: 4, end: 23),
-                    duration: MediaQuery.disableAnimationsOf(context)
-                        ? Duration.zero
-                        : const Duration(milliseconds: 420),
-                    curve: Curves.easeOutCubic,
-                    builder: (context, radius, child) => ClipRRect(
-                      borderRadius: BorderRadius.circular(radius),
-                      child: child,
-                    ),
-                    child: Glass(
+                  child: Glass(
                       radius: 23,
                       blur: true,
                       elevation: true,
@@ -404,11 +365,9 @@ class _MiniPlayerState extends State<MiniPlayer> {
                         ],
                       ),
                     ),
-                  ),
                 ),
               ),
-        ),
-      );
+      );;
     },
   );
 }
@@ -468,7 +427,8 @@ class _PlayerState extends State<_Player> {
 
   @override
   Widget build(BuildContext context) => Scaffold(
-    body: StreamBuilder<MediaItem?>(
+    body: AmbientBackground(
+      child: StreamBuilder<MediaItem?>(
       stream: app.playback.mediaItem,
       initialData: app.playback.mediaItem.value,
       builder: (context, snapshot) {
@@ -693,6 +653,7 @@ class _PlayerState extends State<_Player> {
           ),
         );
       },
+      ),
     ),
   );
 
