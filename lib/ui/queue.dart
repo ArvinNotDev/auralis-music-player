@@ -13,6 +13,7 @@ Future<void> openQueue(BuildContext context, AppController app) => sheet<void>(
   context.t('Queue'),
   (_) => _Queue(app: app),
   fraction: .84,
+  blur: false,
 );
 
 class _Queue extends StatefulWidget {

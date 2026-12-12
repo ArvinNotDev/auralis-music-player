@@ -419,6 +419,7 @@ Future<T?> sheet<T>(
   String title,
   WidgetBuilder content, {
   double fraction = .76,
+  bool blur = true,
 }) => showModalBottomSheet<T>(
   context: context,
   isScrollControlled: true,
@@ -442,7 +443,7 @@ Future<T?> sheet<T>(
       top: false,
       child: Glass(
         radius: 29,
-        blur: true,
+        blur: blur,
         elevation: true,
         child: ConstrainedBox(
           constraints: BoxConstraints(

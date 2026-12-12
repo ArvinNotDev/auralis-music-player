@@ -46,8 +46,7 @@ Future<void> openLyrics(
             minimum: const EdgeInsets.fromLTRB(10, 8, 10, 8),
             child: Glass(
               radius: 34,
-              blur: true,
-              blurSigma: 1.7,
+              blur: false,
               elevation: false,
               child: RepaintBoundary(
                 child: _LyricsPanel(
@@ -407,8 +406,8 @@ class _LyricsPanelState extends State<_LyricsPanel> {
             unawaited(
               scroll.animateTo(
                 target,
-                duration: gentle,
-                curve: Curves.easeOutCubic,
+                duration: const Duration(milliseconds: 360),
+                curve: Curves.easeInOutCubic,
               ),
             );
           }
@@ -446,11 +445,11 @@ class _LyricsPanelState extends State<_LyricsPanel> {
                 child: Center(
                   child: Padding(
                     padding: const EdgeInsets.symmetric(horizontal: 10),
-                    child: Text(
-                      line.text.isEmpty ? '♪' : line.text,
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
-                      textAlign: TextAlign.center,
+                    child: AnimatedDefaultTextStyle(
+                      duration: reduceMotion
+                          ? Duration.zero
+                          : const Duration(milliseconds: 280),
+                      curve: Curves.easeInOutCubic,
                       style: TextStyle(
                         fontSize: selected ? 22 : 17,
                         height: 1.15,
@@ -460,6 +459,12 @@ class _LyricsPanelState extends State<_LyricsPanel> {
                         color: selected
                             ? context.colors.onSurface
                             : context.colors.onSurfaceVariant,
+                      ),
+                      child: Text(
+                        line.text.isEmpty ? '♪' : line.text,
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        textAlign: TextAlign.center,
                       ),
                     ),
                   ),
