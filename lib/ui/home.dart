@@ -399,7 +399,7 @@ class _AnimatedRecentShelfState extends State<_AnimatedRecentShelf> {
         }
 
         _items.insert(index, next[index]);
-        list.insertItem(index, duration: _motionDuration);
+        list.insertItem(index, duration: duration);
       }
 
       if (_items.length > next.length) {
