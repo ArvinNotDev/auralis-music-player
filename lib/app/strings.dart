@@ -333,8 +333,16 @@ const _fa = <String, String>{
   'Audio effects': 'جلوه‌های صوتی',
   'Android equalizer and sound presets': 'اکولایزر اندروید و حالت‌های صدا',
   'Equalizer': 'اکولایزر',
-  'Adjust the sound of the currently playing music.':
-      'صدای موسیقی در حال پخش را تنظیم کنید.',
+  'Customize the sound of every track in Auralis.':
+      'صدای همهٔ آهنگ‌های آرالیس را تنظیم کنید.',
+  'Your sound profile is saved globally and will be applied automatically when playback starts.':
+      'پروفایل صدای شما به‌صورت سراسری ذخیره می‌شود و با شروع پخش به‌طور خودکار اعمال خواهد شد.',
+  'The device equalizer could not be queried. Your settings are still saved and will be applied when available.':
+      'دریافت اطلاعات اکولایزر دستگاه ممکن نشد؛ بااین‌حال تنظیمات ذخیره می‌شوند و در صورت دسترس بودن اعمال خواهند شد.',
+  'Changes affect every track played in Auralis.':
+      'تغییرها برای تمام آهنگ‌هایی که در آرالیس پخش می‌شوند اعمال می‌شوند.',
+  'You can adjust your sound profile even while the equalizer is off.':
+      'حتی زمانی که اکولایزر خاموش است می‌توانید پروفایل صدا را تنظیم کنید.',
   'Presets': 'حالت‌های آماده',
   'Flat': 'متعادل',
   'Bass': 'باس',

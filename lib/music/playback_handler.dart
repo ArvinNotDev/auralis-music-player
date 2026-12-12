@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:audio_service/audio_service.dart';
 import 'package:audio_session/audio_session.dart';
@@ -35,7 +36,7 @@ class AuralisPlaybackHandler extends BaseAudioHandler
             _equalizerSessionId = null;
           } else {
             unawaited(
-              _applyEqualizerGains().catchError((Object _) {
+              _activateEqualizerForSession().catchError((Object _) {
                 // A device may not offer an equalizer for every output.
               }),
             );
@@ -47,7 +48,15 @@ class AuralisPlaybackHandler extends BaseAudioHandler
   late final AudioPlayer _player = AudioPlayer(
     audioPipeline: AudioPipeline(androidAudioEffects: [equalizer]),
   );
+  static const List<double> _equalizerControlFrequencies = [
+    60.0,
+    230.0,
+    910.0,
+    3600.0,
+    14000.0,
+  ];
   List<double>? _pendingEqualizerGains;
+  bool _equalizerEnabled = false;
   int? _equalizerSessionId;
   int _equalizerRevision = 0;
   int _appliedEqualizerRevision = -1;
@@ -136,19 +145,30 @@ class AuralisPlaybackHandler extends BaseAudioHandler
     required bool equalizerEnabled,
     required List<double> gains,
   }) async {
+    _equalizerEnabled = equalizerEnabled;
     _pendingEqualizerGains = List.unmodifiable(gains);
     _equalizerRevision++;
+    if (_player.androidAudioSessionId == null) return;
     try {
-      await equalizer.setEnabled(equalizerEnabled);
-      await _applyEqualizerGains();
+      await _activateEqualizerForSession();
     } on Exception {
       // Optional hardware support must not prevent the library from opening.
     }
   }
 
   Future<void> setEqualizerEnabled(bool enabled) async {
+    _equalizerEnabled = enabled;
+    // Keep the preference while no output session exists. It will be applied
+    // as soon as Android creates a session for the next track.
+    if (_player.androidAudioSessionId == null) return;
     await equalizer.setEnabled(enabled);
     if (enabled) await _applyEqualizerGains();
+  }
+
+  Future<void> _activateEqualizerForSession() async {
+    if (_player.androidAudioSessionId == null) return;
+    await equalizer.setEnabled(_equalizerEnabled);
+    await _applyEqualizerGains();
   }
 
   Future<void> setEqualizerGains(List<double> gains) {
@@ -160,6 +180,36 @@ class AuralisPlaybackHandler extends BaseAudioHandler
   Future<void> _applyEqualizerGains() => _equalizerJob ??=
       _drainEqualizerGains().whenComplete(() => _equalizerJob = null);
 
+  double _gainAtFrequency(List<double> gains, double frequency) {
+    if (gains.isEmpty) return 0.0;
+
+    double controlGain(int index) {
+      if (gains.length == 1) return gains.first;
+      final position =
+          index * (gains.length - 1) / (_equalizerControlFrequencies.length - 1);
+      final lower = position.floor();
+      final upper = math.min(lower + 1, gains.length - 1).toInt();
+      final fraction = position - lower;
+      return gains[lower] + (gains[upper] - gains[lower]) * fraction;
+    }
+
+    if (frequency <= _equalizerControlFrequencies.first) return controlGain(0);
+    for (var index = 0;
+        index < _equalizerControlFrequencies.length - 1;
+        index++) {
+      final lowerFrequency = _equalizerControlFrequencies[index];
+      final upperFrequency = _equalizerControlFrequencies[index + 1];
+      if (frequency <= upperFrequency) {
+        final ratio = (math.log(frequency) - math.log(lowerFrequency)) /
+            (math.log(upperFrequency) - math.log(lowerFrequency));
+        final lowerGain = controlGain(index);
+        final upperGain = controlGain(index + 1);
+        return lowerGain + (upperGain - lowerGain) * ratio;
+      }
+    }
+    return controlGain(_equalizerControlFrequencies.length - 1);
+  }
+
   Future<void> _drainEqualizerGains() async {
     while (true) {
       final session = _player.androidAudioSessionId;
@@ -169,28 +219,31 @@ class AuralisPlaybackHandler extends BaseAudioHandler
           gains == null ||
           gains.isEmpty ||
           (session == _equalizerSessionId &&
-              revision == _appliedEqualizerRevision))
+              revision == _appliedEqualizerRevision)) {
         return;
+      }
       try {
         final parameters = await equalizerParameters.timeout(
           const Duration(seconds: 5),
         );
-        for (
-          var index = 0;
-          index < parameters.bands.length && index < gains.length;
-          index++
-        ) {
+        for (var index = 0; index < parameters.bands.length; index++) {
           if (session != _player.androidAudioSessionId ||
-              revision != _equalizerRevision)
+              revision != _equalizerRevision) {
             break;
+          }
+          final gain = _gainAtFrequency(
+            gains,
+            parameters.bands[index].centerFrequency,
+          );
           await parameters.bands[index].setGain(
-            gains[index].clamp(parameters.minDecibels, parameters.maxDecibels),
+            gain.clamp(parameters.minDecibels, parameters.maxDecibels),
           );
         }
       } on Exception {
         if (session != _player.androidAudioSessionId ||
-            revision != _equalizerRevision)
+            revision != _equalizerRevision) {
           continue;
+        }
         rethrow;
       }
       if (session == _player.androidAudioSessionId &&

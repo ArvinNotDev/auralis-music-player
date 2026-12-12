@@ -2,7 +2,6 @@ import 'dart:async';
 
 // ignore: deprecated_member_use
 import 'package:flutter/material.dart';
-import 'package:just_audio/just_audio.dart';
 
 import '../app/strings.dart';
 import '../music/app_controller.dart';
@@ -20,9 +19,12 @@ class _AudioEffectsPage extends StatefulWidget {
 }
 
 class _AudioEffectsPageState extends State<_AudioEffectsPage> {
-  AndroidEqualizerParameters? _parameters;
+  static const List<double> _bandFrequencies = [60.0, 230.0, 910.0, 3600.0, 14000.0];
+
   Object? _error;
-  List<double> _gains = const [];
+  List<double> _gains = List<double>.filled(5, 0.0);
+  double _minDecibels = -15.0;
+  double _maxDecibels = 15.0;
   bool _loading = false;
   bool _isEnabled = false;
   String? _selectedPreset;
@@ -36,9 +38,12 @@ class _AudioEffectsPageState extends State<_AudioEffectsPage> {
   void initState() {
     super.initState();
     _isEnabled = widget.app.equalizerEnabled;
+    _gains = _restoreGains(widget.app.equalizerGains);
+
     final player = widget.app.playback.player;
     _session = player.androidAudioSessionId;
     if (_session != null) unawaited(_load());
+
     _sessions = player.androidAudioSessionIdStream.distinct().listen((session) {
       if (!mounted || _session == session) return;
       _preview?.cancel();
@@ -46,12 +51,27 @@ class _AudioEffectsPageState extends State<_AudioEffectsPage> {
         _session = session;
         _loadRevision++;
         _selectedPreset = null;
-        _parameters = null;
+        _minDecibels = -15.0;
+        _maxDecibels = 15.0;
         _error = null;
         _loading = false;
       });
       if (session != null) unawaited(_load());
     });
+  }
+
+  List<double> _restoreGains(List<double> saved) {
+    if (saved.isEmpty) return List<double>.filled(_bandFrequencies.length, 0.0);
+    return List<double>.generate(_bandFrequencies.length, (index) {
+      final position = saved.length <= 1
+          ? 0.0
+          : index * (saved.length - 1) / (_bandFrequencies.length - 1);
+      final lower = position.floor();
+      final upper = (lower + 1).clamp(0, saved.length - 1).toInt();
+      final fraction = position - lower;
+      final gain = saved[lower] + (saved[upper] - saved[lower]) * fraction;
+      return gain.clamp(_minDecibels, _maxDecibels).toDouble();
+    }, growable: false);
   }
 
   @override
@@ -77,46 +97,32 @@ class _AudioEffectsPageState extends State<_AudioEffectsPage> {
           parameters.minDecibels >= parameters.maxDecibels) {
         throw StateError('This session has no adjustable bands.');
       }
-      final saved = widget.app.equalizerGains;
       setState(() {
-        _parameters = parameters;
-        _gains = List.generate(
-          parameters.bands.length,
-          (index) => index < saved.length
-              ? saved[index].clamp(
-                  parameters.minDecibels,
-                  parameters.maxDecibels,
-                )
-              : parameters.bands[index].gain,
-        );
+        _minDecibels = parameters.minDecibels;
+        _maxDecibels = parameters.maxDecibels;
+        _gains = _gains
+            .map((gain) => gain.clamp(_minDecibels, _maxDecibels).toDouble())
+            .toList(growable: false);
       });
     } on Object catch (error) {
       if (mounted && revision == _loadRevision) setState(() => _error = error);
     } finally {
-      if (mounted && revision == _loadRevision)
+      if (mounted && revision == _loadRevision) {
         setState(() => _loading = false);
+      }
     }
   }
 
   Future<void> _preset(String preset) async {
-    final parameters = _parameters;
-    if (parameters == null) return;
     final shape = switch (preset) {
       'Bass' => const [4.0, 3.0, 0.0, -1.0, -2.0],
       'Vocals' => const [-2.0, 0.0, 3.0, 2.0, -1.0],
       'Treble' => const [-2.0, -1.0, 0.0, 2.0, 4.0],
       _ => const [0.0, 0.0, 0.0, 0.0, 0.0],
     };
-    final gains = List.generate(parameters.bands.length, (index) {
-      final sourceIndex = parameters.bands.length <= 1
-          ? 2
-          : (index * (shape.length - 1) / (parameters.bands.length - 1))
-                .round();
-      return shape[sourceIndex].clamp(
-        parameters.minDecibels,
-        parameters.maxDecibels,
-      );
-    });
+    final gains = shape
+        .map((gain) => gain.clamp(_minDecibels, _maxDecibels).toDouble())
+        .toList(growable: false);
     setState(() {
       _gains = gains;
       _selectedPreset = preset;
@@ -129,8 +135,9 @@ class _AudioEffectsPageState extends State<_AudioEffectsPage> {
     try {
       await widget.app.setEqualizerGains(List<double>.unmodifiable(_gains));
     } on Object {
-      if (mounted)
+      if (mounted) {
         feedback(context, context.t('Audio effect could not be applied.'));
+      }
     }
   }
 
@@ -175,24 +182,40 @@ class _AudioEffectsPageState extends State<_AudioEffectsPage> {
     child: ListView(
       padding: pageInsets,
       children: [
-        if (_session == null)
-          BlankState(
-            icon: Icons.graphic_eq_rounded,
-            title: context.t('Play a track to open the equalizer.'),
-            detail: context.t(
-              'Audio effects run on the Android player and your settings are saved on this device.',
+        Glass(
+          blur: false,
+          elevation: false,
+          child: SwitchListTile.adaptive(
+            secondary: Icon(
+              Icons.graphic_eq_rounded,
+              color: context.colors.primary,
             ),
+            title: Text(context.t('Equalizer')),
+            subtitle: Text(
+              context.t('Customize the sound of every track in Auralis.'),
+              style: context.muted,
+            ),
+            value: _isEnabled,
+            onChanged: _toggling ? null : _enabled,
+          ),
+        ),
+        const SizedBox(height: 12),
+        if (_session == null)
+          _statusMessage(
+            context,
+            Icons.tune_rounded,
+            'Your sound profile is saved globally and will be applied automatically when playback starts.',
           )
         else if (_loading)
           const Padding(
-            padding: EdgeInsets.all(48),
-            child: Center(child: CircularProgressIndicator()),
+            padding: EdgeInsets.symmetric(vertical: 8),
+            child: LinearProgressIndicator(),
           )
         else if (_error != null)
-          BlankState(
-            icon: Icons.graphic_eq_rounded,
-            title: context.t('Equalizer could not be opened.'),
-            detail: context.t('Try again while a track is loaded.'),
+          _statusMessage(
+            context,
+            Icons.info_outline_rounded,
+            'The device equalizer could not be queried. Your settings are still saved and will be applied when available.',
             action: LiquidAction.icon(
               onPressed: _load,
               label: Text(context.t('Retry')),
@@ -200,98 +223,103 @@ class _AudioEffectsPageState extends State<_AudioEffectsPage> {
               secondary: true,
             ),
           )
-        else if (_parameters case final parameters?) ...[
-          Glass(
-            blur: false,
-            elevation: false,
-            child: SwitchListTile.adaptive(
-              secondary: Icon(
-                Icons.graphic_eq_rounded,
-                color: context.colors.primary,
-              ),
-              title: Text(context.t('Equalizer')),
-              subtitle: Text(
-                context.t('Adjust the sound of the currently playing music.'),
-                style: context.muted,
-              ),
-              value: _isEnabled,
-              onChanged: _toggling ? null : _enabled,
-            ),
+        else
+          _statusMessage(
+            context,
+            Icons.check_circle_outline_rounded,
+            'Changes affect every track played in Auralis.',
           ),
-          const SizedBox(height: 16),
-          SectionTitle(context.t('Presets')),
-          Wrap(
-            spacing: 8,
-            runSpacing: 8,
-            children: [
-              for (final preset in const ['Flat', 'Bass', 'Vocals', 'Treble'])
-                LiquidAction.icon(
-                  onPressed: _toggling ? null : () => _preset(preset),
-                  label: Text(context.t(preset)),
-                  icon: Icon(
-                    preset == 'Bass'
-                        ? Icons.graphic_eq_rounded
-                        : preset == 'Vocals'
-                        ? Icons.mic_none_rounded
-                        : preset == 'Treble'
-                        ? Icons.multitrack_audio_rounded
-                        : Icons.tune_rounded,
-                  ),
-                  secondary: _selectedPreset != preset,
+        const SizedBox(height: 18),
+        SectionTitle(context.t('Presets')),
+        Wrap(
+          spacing: 8,
+          runSpacing: 8,
+          children: [
+            for (final preset in const ['Flat', 'Bass', 'Vocals', 'Treble'])
+              LiquidAction.icon(
+                onPressed: _toggling ? null : () => _preset(preset),
+                label: Text(context.t(preset)),
+                icon: Icon(
+                  preset == 'Bass'
+                      ? Icons.graphic_eq_rounded
+                      : preset == 'Vocals'
+                      ? Icons.mic_none_rounded
+                      : preset == 'Treble'
+                      ? Icons.multitrack_audio_rounded
+                      : Icons.tune_rounded,
                 ),
-            ],
-          ),
-          const SizedBox(height: 16),
-          SectionTitle(context.t('Equalizer bands')),
-          Glass(
-            blur: false,
-            elevation: false,
-            child: LayoutBuilder(
-              builder: (context, constraints) {
-                final scale = MediaQuery.textScalerOf(context).scale(12) / 12;
-                final width =
-                    (parameters.bands.length * 62.0 * scale.clamp(1.0, 3.0))
-                        .clamp(constraints.maxWidth, double.infinity)
-                        .toDouble();
-                return SingleChildScrollView(
-                  scrollDirection: Axis.horizontal,
-                  child: SizedBox(
-                    width: width,
-                    height: 188 + 48 * scale,
-                    child: Row(
-                      children: [
-                        for (
-                          var index = 0;
-                          index < parameters.bands.length;
-                          index++
-                        )
-                          Expanded(
-                            child: _bandControl(context, parameters, index),
-                          ),
-                      ],
-                    ),
+                secondary: _selectedPreset != preset,
+              ),
+          ],
+        ),
+        const SizedBox(height: 16),
+        SectionTitle(context.t('Equalizer bands')),
+        Glass(
+          blur: false,
+          elevation: false,
+          child: LayoutBuilder(
+            builder: (context, constraints) {
+              final scale = MediaQuery.textScalerOf(context).scale(12) / 12;
+              final width =
+                  (_bandFrequencies.length * 62.0 * scale.clamp(1.0, 3.0))
+                      .clamp(constraints.maxWidth, double.infinity)
+                      .toDouble();
+              return SingleChildScrollView(
+                scrollDirection: Axis.horizontal,
+                child: SizedBox(
+                  width: width,
+                  height: 188 + 48 * scale,
+                  child: Row(
+                    children: [
+                      for (var index = 0;
+                          index < _bandFrequencies.length;
+                          index++)
+                        Expanded(child: _bandControl(context, index)),
+                    ],
                   ),
-                );
-              },
-            ),
+                ),
+              );
+            },
           ),
-          const SizedBox(height: 8),
-          Text(
-            context.t('Changes affect real Android playback and stay saved.'),
-            textAlign: TextAlign.center,
-            style: context.muted,
+        ),
+        const SizedBox(height: 8),
+        Text(
+          context.t(
+            'You can adjust your sound profile even while the equalizer is off.',
           ),
-        ],
+          textAlign: TextAlign.center,
+          style: context.muted,
+        ),
       ],
     ),
   );
 
-  Widget _bandControl(
+  Widget _statusMessage(
     BuildContext context,
-    AndroidEqualizerParameters parameters,
-    int index,
-  ) {
-    final band = parameters.bands[index];
+    IconData icon,
+    String message, {
+    Widget? action,
+  }) => Glass(
+    blur: false,
+    elevation: false,
+    child: Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+      child: Row(
+        children: [
+          Icon(icon, size: 20, color: context.colors.primary),
+          const SizedBox(width: 10),
+          Expanded(child: Text(context.t(message), style: context.muted)),
+          if (action != null) ...[
+            const SizedBox(width: 8),
+            action,
+          ],
+        ],
+      ),
+    ),
+  );
+
+  Widget _bandControl(BuildContext context, int index) {
+    final frequency = _bandFrequencies[index];
     final gain = _gains[index];
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 12),
@@ -308,24 +336,21 @@ class _AudioEffectsPageState extends State<_AudioEffectsPage> {
               child: SizedBox(
                 width: 172,
                 child: Slider(
-                  value: gain.clamp(
-                    parameters.minDecibels,
-                    parameters.maxDecibels,
-                  ),
-                  min: parameters.minDecibels,
-                  max: parameters.maxDecibels,
+                  value: gain.clamp(_minDecibels, _maxDecibels).toDouble(),
+                  min: _minDecibels,
+                  max: _maxDecibels,
                   semanticFormatterCallback: (value) =>
-                      '${_frequency(context, band.centerFrequency)}, ${context.digits(value.toStringAsFixed(1))} dB',
-                  onChanged: _isEnabled && !_toggling
-                      ? (value) => _previewBand(index, value)
-                      : null,
-                  onChangeEnd: _isEnabled ? (_) => _commit() : null,
+                      '${_frequency(context, frequency)}, ${context.digits(value.toStringAsFixed(1))} dB',
+                  onChanged: _toggling
+                      ? null
+                      : (value) => _previewBand(index, value),
+                  onChangeEnd: _toggling ? null : (_) => _commit(),
                 ),
               ),
             ),
           ),
           Text(
-            _frequency(context, band.centerFrequency),
+            _frequency(context, frequency),
             textAlign: TextAlign.center,
             style: context.type.labelSmall,
           ),
@@ -333,4 +358,3 @@ class _AudioEffectsPageState extends State<_AudioEffectsPage> {
       ),
     );
   }
-}
