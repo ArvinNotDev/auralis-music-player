@@ -335,10 +335,10 @@ const _fa = <String, String>{
   'Equalizer': 'اکولایزر',
   'Customize the sound of every track in Auralis.':
       'صدای همهٔ آهنگ‌های آرالیس را تنظیم کنید.',
-  'Your sound profile is saved globally and will be applied automatically when playback starts.':
-      'پروفایل صدای شما به‌صورت سراسری ذخیره می‌شود و با شروع پخش به‌طور خودکار اعمال خواهد شد.',
-  'The device equalizer could not be queried. Your settings are still saved and will be applied when available.':
-      'دریافت اطلاعات اکولایزر دستگاه ممکن نشد؛ بااین‌حال تنظیمات ذخیره می‌شوند و در صورت دسترس بودن اعمال خواهند شد.',
+  'Your sound profile is saved for all tracks and applies automatically when the equalizer is enabled.':
+      'پروفایل صدا برای همهٔ آهنگ‌ها ذخیره می‌شود و هر زمان اکولایزر روشن باشد به‌طور خودکار اعمال خواهد شد.',
+  'The device equalizer could not be queried. Your profile stays saved and applies when equalizer support is available and enabled.':
+      'اطلاعات اکولایزر دستگاه دریافت نشد؛ پروفایل ذخیره می‌ماند و هر زمان پشتیبانی اکولایزر در دسترس و روشن باشد اعمال خواهد شد.',
   'Changes affect every track played in Auralis.':
       'تغییرها برای تمام آهنگ‌هایی که در آرالیس پخش می‌شوند اعمال می‌شوند.',
   'You can adjust your sound profile even while the equalizer is off.':

@@ -19,7 +19,13 @@ class _AudioEffectsPage extends StatefulWidget {
 }
 
 class _AudioEffectsPageState extends State<_AudioEffectsPage> {
-  static const List<double> _bandFrequencies = [60.0, 230.0, 910.0, 3600.0, 14000.0];
+  static const List<double> _bandFrequencies = [
+    60.0,
+    230.0,
+    910.0,
+    3600.0,
+    14000.0,
+  ];
 
   Object? _error;
   List<double> _gains = List<double>.filled(5, 0.0);
@@ -50,7 +56,6 @@ class _AudioEffectsPageState extends State<_AudioEffectsPage> {
       setState(() {
         _session = session;
         _loadRevision++;
-        _selectedPreset = null;
         _minDecibels = -15.0;
         _maxDecibels = 15.0;
         _error = null;
@@ -204,7 +209,7 @@ class _AudioEffectsPageState extends State<_AudioEffectsPage> {
           _statusMessage(
             context,
             Icons.tune_rounded,
-            'Your sound profile is saved globally and will be applied automatically when playback starts.',
+            'Your sound profile is saved for all tracks and applies automatically when the equalizer is enabled.',
           )
         else if (_loading)
           const Padding(
@@ -215,7 +220,7 @@ class _AudioEffectsPageState extends State<_AudioEffectsPage> {
           _statusMessage(
             context,
             Icons.info_outline_rounded,
-            'The device equalizer could not be queried. Your settings are still saved and will be applied when available.',
+            'The device equalizer could not be queried. Your profile stays saved and applies when equalizer support is available and enabled.',
             action: LiquidAction.icon(
               onPressed: _load,
               label: Text(context.t('Retry')),
