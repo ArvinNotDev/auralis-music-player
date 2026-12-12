@@ -115,11 +115,14 @@ class AppController extends ChangeNotifier {
         ...recentIds.where((id) => id != track.id).take(39),
       ]);
       await library.recordPlay(track);
-      final refreshed = await library.tracks();
-      if (!_disposed) {
-        tracks = refreshed;
-        notifyListeners();
-      }
+      if (_disposed) return;
+
+      Track updatePlayCount(Track item) => item.id == track.id
+          ? item.copyWithPlayCount(item.playCount + 1)
+          : item;
+      tracks = List<Track>.unmodifiable(tracks.map(updatePlayCount));
+      favorites = List<Track>.unmodifiable(favorites.map(updatePlayCount));
+      notifyListeners();
     } on Exception {
       // A history write failure must not interrupt playback.
     }

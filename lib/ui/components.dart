@@ -91,34 +91,53 @@ class _NowPlayingEqualizerState extends State<NowPlayingEqualizer>
     child: SizedBox(
       width: widget.height * 1.05,
       height: widget.height,
-      child: AnimatedBuilder(
-        animation: _motion,
-        builder: (context, _) => Row(
-          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-          crossAxisAlignment: CrossAxisAlignment.end,
-          children: [
-            for (var index = 0; index < 3; index++)
-              Container(
-                width: widget.height * .19,
-                height: widget.height *
-                    (.28 +
-                        .68 *
-                            (0.5 +
-                                .5 *
-                                    math.sin(
-                                      (_motion.value * math.pi * 2) +
-                                          index * math.pi * .72,
-                                    )).abs()),
-                decoration: BoxDecoration(
-                  color: widget.color,
-                  borderRadius: BorderRadius.circular(3),
-                ),
-              ),
-          ],
-        ),
+      child: CustomPaint(
+        painter: _EqualizerPainter(motion: _motion, color: widget.color),
       ),
     ),
   );
+}
+
+class _EqualizerPainter extends CustomPainter {
+  _EqualizerPainter({required this.motion, required this.color})
+    : super(repaint: motion);
+
+  final Animation<double> motion;
+  final Color color;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    if (size.isEmpty) return;
+
+    final barWidth = size.height * .19;
+    final gap = (size.width - barWidth * 3) / 2;
+    final paint = Paint()..color = color;
+
+    for (var index = 0; index < 3; index++) {
+      final wave =
+          (0.5 +
+                  0.5 *
+                      math.sin(
+                        motion.value * math.pi * 2 + index * math.pi * .72,
+                      ))
+              .abs();
+      final barHeight = size.height * (.28 + .68 * wave);
+      final rect = RRect.fromRectAndRadius(
+        Rect.fromLTWH(
+          index * (barWidth + gap),
+          size.height - barHeight,
+          barWidth,
+          barHeight,
+        ),
+        const Radius.circular(3),
+      );
+      canvas.drawRRect(rect, paint);
+    }
+  }
+
+  @override
+  bool shouldRepaint(covariant _EqualizerPainter oldDelegate) =>
+      oldDelegate.motion != motion || oldDelegate.color != color;
 }
 
 class Artwork extends StatelessWidget {

@@ -48,6 +48,26 @@ class Track {
       : Uri.file(playbackLocation);
 
   Duration get duration => Duration(milliseconds: durationMs);
+  Track copyWithPlayCount(int value) => Track(
+    id: id,
+    path: path,
+    title: title,
+    artist: artist,
+    album: album,
+    durationMs: durationMs,
+    trackNumber: trackNumber,
+    favorite: favorite,
+    playCount: value,
+    artworkPath: artworkPath,
+    importOrder: importOrder,
+    mediaUri: mediaUri,
+    sourceFolder: sourceFolder,
+    fileName: fileName,
+    albumArtist: albumArtist,
+    genre: genre,
+    available: available,
+  );
+
 
   factory Track.fromMap(Map<String, Object?> map, {bool useMedia = true}) =>
       Track(

@@ -56,6 +56,9 @@ class AuralisPlaybackHandler extends BaseAudioHandler
   late final StreamSubscription<int?> _indexSubscription;
   late final StreamSubscription<Duration> _positionSubscription;
   List<Track> _tracks = const [];
+  int? _selectedQueueIndex;
+  int? _pendingStartIndex;
+  Duration? _pendingStartPosition;
   bool _shuffle = false;
   AudioServiceRepeatMode _repeat = AudioServiceRepeatMode.none;
 
@@ -81,12 +84,13 @@ class AuralisPlaybackHandler extends BaseAudioHandler
 
   int? _adjacentTrackIndex({required bool next}) {
     final state = _player.sequenceState;
-    final currentIndex = state.currentIndex;
-    if (currentIndex == null || state.sequence.isEmpty) return null;
+    final currentIndex = _selectedQueueIndex ?? state.currentIndex;
+    if (currentIndex == null || _tracks.isEmpty) return null;
 
-    final playOrder = state.shuffleModeEnabled
+    final playOrder = state.shuffleModeEnabled &&
+            state.shuffleIndices.length == _tracks.length
         ? state.shuffleIndices
-        : List<int>.generate(state.sequence.length, (index) => index);
+        : List<int>.generate(_tracks.length, (index) => index);
     final currentOrderIndex = playOrder.indexOf(currentIndex);
     if (currentOrderIndex < 0) return null;
 
@@ -175,13 +179,21 @@ class AuralisPlaybackHandler extends BaseAudioHandler
   Future<void> playTracks(List<Track> tracks, {int initialIndex = 0}) async {
     if (tracks.isEmpty) return;
     _tracks = List.unmodifiable(tracks);
+    final index = initialIndex.clamp(0, tracks.length - 1).toInt();
+    _selectedQueueIndex = index;
+    _pendingStartIndex = null;
+    _pendingStartPosition = null;
     final media = tracks.map(_mediaItem).toList();
     queue.add(media);
     final sources = tracks.map(_source).toList();
-    await _player.setAudioSources(
-      sources,
-      initialIndex: initialIndex.clamp(0, tracks.length - 1),
-    );
+    await _player.setAudioSources(sources, initialIndex: index);
+    _selectedQueueIndex = index;
+    if (_player.currentIndex != index) {
+      _pendingStartIndex = index;
+      _pendingStartPosition = Duration.zero;
+    }
+    mediaItem.add(_mediaItem(_tracks[index]));
+    _publishPlaybackState();
     await play();
   }
 
@@ -193,14 +205,23 @@ class AuralisPlaybackHandler extends BaseAudioHandler
     if (tracks.isEmpty) return;
     _tracks = List.unmodifiable(tracks);
     queue.add(tracks.map(_mediaItem).toList());
-    final index = initialIndex.clamp(0, tracks.length - 1);
+    final index = initialIndex.clamp(0, tracks.length - 1).toInt();
+    _selectedQueueIndex = index;
+    _pendingStartIndex = null;
+    _pendingStartPosition = null;
     await _player.setAudioSources(
       tracks.map(_source).toList(),
       preload: false,
       initialIndex: index,
       initialPosition: initialPosition,
     );
-    _setCurrentMediaItem(_player.currentIndex ?? index);
+    _selectedQueueIndex = index;
+    if (_player.currentIndex != index) {
+      _pendingStartIndex = index;
+      _pendingStartPosition = initialPosition;
+    }
+    mediaItem.add(_mediaItem(_tracks[index]));
+    _publishPlaybackState();
   }
 
   Future<void> playTrack(Track track, List<Track> library) async {
@@ -214,7 +235,22 @@ class AuralisPlaybackHandler extends BaseAudioHandler
 
   @override
   Future<void> play() async {
-    if (_player.processingState == ProcessingState.completed) {
+    final pendingIndex = _pendingStartIndex;
+    if (pendingIndex != null &&
+        pendingIndex >= 0 &&
+        pendingIndex < _tracks.length) {
+      await _player.seek(
+        _pendingStartPosition ?? Duration.zero,
+        index: pendingIndex,
+      );
+      _selectedQueueIndex = pendingIndex;
+      mediaItem.add(_mediaItem(_tracks[pendingIndex]));
+      if (_player.currentIndex == pendingIndex) {
+        _pendingStartIndex = null;
+        _pendingStartPosition = null;
+      }
+      _publishPlaybackState();
+    } else if (_player.processingState == ProcessingState.completed) {
       await _player.seek(Duration.zero);
     }
     await _player.play();
@@ -230,6 +266,9 @@ class AuralisPlaybackHandler extends BaseAudioHandler
     await _player.stop();
     await _player.clearAudioSources();
     _tracks = const [];
+    _selectedQueueIndex = null;
+    _pendingStartIndex = null;
+    _pendingStartPosition = null;
     queue.add(const []);
     mediaItem.add(null);
   }
@@ -269,12 +308,13 @@ class AuralisPlaybackHandler extends BaseAudioHandler
   @override
   Future<void> skipToNext() async {
     final sequenceState = _player.sequenceState;
-    final currentIndex = sequenceState.currentIndex;
-    if (currentIndex == null || sequenceState.sequence.isEmpty) return;
+    final currentIndex = _selectedQueueIndex ?? sequenceState.currentIndex;
+    if (currentIndex == null || _tracks.isEmpty) return;
 
-    final playOrder = sequenceState.shuffleModeEnabled
+    final playOrder = sequenceState.shuffleModeEnabled &&
+            sequenceState.shuffleIndices.length == _tracks.length
         ? sequenceState.shuffleIndices
-        : List<int>.generate(sequenceState.sequence.length, (index) => index);
+        : List<int>.generate(_tracks.length, (index) => index);
     final currentOrderIndex = playOrder.indexOf(currentIndex);
     if (currentOrderIndex < 0) return;
 
@@ -290,30 +330,56 @@ class AuralisPlaybackHandler extends BaseAudioHandler
         : null;
     if (nextIndex == null) return;
 
-    await _player.seek(Duration.zero, index: nextIndex);
+    await _selectQueueIndex(nextIndex);
     if (wrapsQueue) await play();
   }
 
   Future<void> skipToPreviousTrack() async {
     final index = _adjacentTrackIndex(next: false);
-    if (index == null || index < 0 || index >= _tracks.length) return;
-    await _player.seek(Duration.zero, index: index);
+    if (index == null) return;
+    await _selectQueueIndex(index);
   }
 
   @override
   Future<void> skipToPrevious() async {
-    if (_player.position > const Duration(seconds: 3)) {
+    if (_pendingStartIndex == null &&
+        _player.position > const Duration(seconds: 3)) {
       await seek(Duration.zero);
-    } else if (_player.hasPrevious) {
-      await _player.seekToPrevious();
+      return;
     }
+    final index = _adjacentTrackIndex(next: false);
+    if (index != null) await _selectQueueIndex(index);
   }
 
   @override
   Future<void> skipToQueueItem(int index) async {
     if (index < 0 || index >= _tracks.length) return;
-    await _player.seek(Duration.zero, index: index);
+    await _selectQueueIndex(index);
     await play();
+  }
+
+  Future<void> _selectQueueIndex(int index) async {
+    if (index < 0 || index >= _tracks.length) return;
+    final previousIndex = _selectedQueueIndex;
+    final previousPendingIndex = _pendingStartIndex;
+    final previousPendingPosition = _pendingStartPosition;
+    _selectedQueueIndex = index;
+    _pendingStartIndex = index;
+    _pendingStartPosition = Duration.zero;
+    try {
+      await _player.seek(Duration.zero, index: index);
+    } on Object {
+      _selectedQueueIndex = previousIndex;
+      _pendingStartIndex = previousPendingIndex;
+      _pendingStartPosition = previousPendingPosition;
+      rethrow;
+    }
+    mediaItem.add(_mediaItem(_tracks[index]));
+    if (_player.currentIndex == index) {
+      _pendingStartIndex = null;
+      _pendingStartPosition = null;
+    }
+    _publishPlaybackState();
   }
 
   @override
@@ -324,15 +390,26 @@ class AuralisPlaybackHandler extends BaseAudioHandler
   Future<void> insertQueueItem(int index, MediaItem mediaItem) async {
     final track = _trackFrom(mediaItem);
     if (track == null) return;
-    final safeIndex = index.clamp(0, _tracks.length);
+    final safeIndex = index.clamp(0, _tracks.length).toInt();
+    final selectedIndex = _selectedQueueIndex;
+    final pendingIndex = _pendingStartIndex;
+    if (selectedIndex != null && safeIndex <= selectedIndex) {
+      _selectedQueueIndex = selectedIndex + 1;
+    }
+    if (pendingIndex != null && safeIndex <= pendingIndex) {
+      _pendingStartIndex = pendingIndex + 1;
+    }
     _tracks = [..._tracks]..insert(safeIndex, track);
     if (_player.audioSource == null) {
       await _player.setAudioSources([_source(track)]);
+      _selectedQueueIndex = _player.currentIndex ?? 0;
+      _pendingStartIndex = null;
+      _pendingStartPosition = null;
     } else {
       await _player.insertAudioSource(safeIndex, _source(track));
     }
     queue.add(_tracks.map(_mediaItem).toList());
-    _setCurrentMediaItem(_player.currentIndex);
+    _setCurrentMediaItem(_player.currentIndex ?? _selectedQueueIndex);
   }
 
   @override
@@ -343,9 +420,26 @@ class AuralisPlaybackHandler extends BaseAudioHandler
       return;
     }
     _tracks = [..._tracks]..removeAt(index);
+    final selectedIndex = _selectedQueueIndex;
+    if (selectedIndex != null) {
+      _selectedQueueIndex = index < selectedIndex
+          ? selectedIndex - 1
+          : index == selectedIndex
+          ? index.clamp(0, _tracks.length - 1).toInt()
+          : selectedIndex;
+    }
+    final pendingIndex = _pendingStartIndex;
+    if (pendingIndex != null) {
+      if (index < pendingIndex) {
+        _pendingStartIndex = pendingIndex - 1;
+      } else if (index == pendingIndex) {
+        _pendingStartIndex = null;
+        _pendingStartPosition = null;
+      }
+    }
     if (_player.audioSource != null) await _player.removeAudioSourceAt(index);
     queue.add(_tracks.map(_mediaItem).toList());
-    _setCurrentMediaItem(_player.currentIndex);
+    _setCurrentMediaItem(_player.currentIndex ?? _selectedQueueIndex);
   }
 
   Future<void> reorderQueue(int oldIndex, int newIndex) async {
@@ -355,19 +449,36 @@ class AuralisPlaybackHandler extends BaseAudioHandler
         newIndex >= _tracks.length) {
       return;
     }
+    final selectedId = _selectedQueueIndex == null
+        ? null
+        : _tracks[_selectedQueueIndex!].id;
+    final pendingId = _pendingStartIndex == null
+        ? null
+        : _tracks[_pendingStartIndex!].id;
     final reordered = [..._tracks];
     final track = reordered.removeAt(oldIndex);
     reordered.insert(newIndex, track);
     _tracks = reordered;
+    if (selectedId != null) {
+      final selectedIndex = _tracks.indexWhere((item) => item.id == selectedId);
+      _selectedQueueIndex = selectedIndex < 0 ? null : selectedIndex;
+    }
+    if (pendingId != null) {
+      final pendingIndex = _tracks.indexWhere((item) => item.id == pendingId);
+      _pendingStartIndex = pendingIndex < 0 ? null : pendingIndex;
+    }
     await _player.moveAudioSource(oldIndex, newIndex);
     queue.add(_tracks.map(_mediaItem).toList());
-    _setCurrentMediaItem(_player.currentIndex);
+    _setCurrentMediaItem(_player.currentIndex ?? _selectedQueueIndex);
   }
 
   Future<void> clearQueue() async {
     await _player.pause();
     await _player.stop();
     _tracks = const [];
+    _selectedQueueIndex = null;
+    _pendingStartIndex = null;
+    _pendingStartPosition = null;
     await _player.clearAudioSources();
     queue.add(const []);
     mediaItem.add(null);
@@ -383,7 +494,7 @@ class AuralisPlaybackHandler extends BaseAudioHandler
 
     final updatedQueue = _tracks.map(_mediaItem).toList(growable: false);
     queue.add(updatedQueue);
-    if (_player.currentIndex == index) {
+    if ((_player.currentIndex ?? _selectedQueueIndex) == index) {
       mediaItem.add(updatedQueue[index]);
     }
   }
@@ -423,7 +534,14 @@ class AuralisPlaybackHandler extends BaseAudioHandler
 
   void _setCurrentMediaItem(int? index) {
     if (index == null || index < 0 || index >= _tracks.length) return;
+    if (_pendingStartIndex != null && index != _pendingStartIndex) return;
+    _selectedQueueIndex = index;
+    if (_pendingStartIndex == index) {
+      _pendingStartIndex = null;
+      _pendingStartPosition = null;
+    }
     mediaItem.add(_mediaItem(_tracks[index]));
+    _publishPlaybackState();
   }
 
   void _broadcastState(PlayerState state) => _publishPlaybackState();
@@ -478,10 +596,10 @@ class AuralisPlaybackHandler extends BaseAudioHandler
           ProcessingState.completed => AudioProcessingState.completed,
         },
         playing: _player.playing,
-        updatePosition: _player.position,
+        updatePosition: _pendingStartPosition ?? _player.position,
         bufferedPosition: _player.bufferedPosition,
         speed: _player.speed,
-        queueIndex: _player.currentIndex,
+        queueIndex: _selectedQueueIndex ?? _player.currentIndex,
         shuffleMode: _shuffle
             ? AudioServiceShuffleMode.all
             : AudioServiceShuffleMode.none,

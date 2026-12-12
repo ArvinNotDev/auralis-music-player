@@ -27,4 +27,47 @@ void main() {
     expect(restored.favorite, isTrue);
     expect(restored.playCount, 9);
   });
+
+  test('copyWithPlayCount changes only the play count', () {
+    const track = Track(
+      id: 'song-1',
+      path: '/music/song.flac',
+      title: 'Northbound',
+      artist: 'Auralis Sample',
+      album: 'Test Album',
+      durationMs: 187000,
+      trackNumber: 4,
+      favorite: true,
+      playCount: 9,
+      artworkPath: '/art/song.jpg',
+      importOrder: 12,
+      mediaUri: 'content://media/song-1',
+      sourceFolder: '/music',
+      fileName: 'song.flac',
+      albumArtist: 'Auralis Sample',
+      genre: 'Electronic',
+      available: true,
+    );
+
+    final updated = track.copyWithPlayCount(10);
+
+    expect(updated.playCount, 10);
+    expect(updated.id, track.id);
+    expect(updated.path, track.path);
+    expect(updated.title, track.title);
+    expect(updated.artist, track.artist);
+    expect(updated.album, track.album);
+    expect(updated.durationMs, track.durationMs);
+    expect(updated.trackNumber, track.trackNumber);
+    expect(updated.favorite, track.favorite);
+    expect(updated.artworkPath, track.artworkPath);
+    expect(updated.importOrder, track.importOrder);
+    expect(updated.mediaUri, track.mediaUri);
+    expect(updated.sourceFolder, track.sourceFolder);
+    expect(updated.fileName, track.fileName);
+    expect(updated.albumArtist, track.albumArtist);
+    expect(updated.genre, track.genre);
+    expect(updated.available, track.available);
+  });
+
 }
