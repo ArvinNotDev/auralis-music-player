@@ -424,6 +424,7 @@ class AuralisPlaybackHandler extends BaseAudioHandler
     }
 
     if (_player.processingState != ProcessingState.ready &&
+        _player.processingState != ProcessingState.buffering &&
         _player.processingState != ProcessingState.completed) {
       throw StateError('The audio source could not be loaded.');
     }
