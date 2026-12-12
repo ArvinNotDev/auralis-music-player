@@ -75,7 +75,7 @@ class _LiquidDockState extends State<LiquidDock>
         (MediaQuery.textScalerOf(context).scale(11) - 11).clamp(0.0, 24.0);
     return Glass(
       radius: 34,
-      blurSigma: 2,
+      blurSigma: 1,
       child: Padding(
         padding: const EdgeInsets.all(5),
         child: SizedBox(
