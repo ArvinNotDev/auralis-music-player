@@ -329,6 +329,7 @@ class _AuralisShellState extends State<AuralisShell>
 
   int _navigationRevision = 0;
   bool _programmaticPageChange = false;
+  bool _pageDragActive = false;
   _Destination _destination = _Destination.home;
   CollectionTab _collection = CollectionTab.songs;
   AppController get app => widget.controller;
@@ -397,6 +398,7 @@ class _AuralisShellState extends State<AuralisShell>
   }
 
   void _handlePageDragStart(DragStartDetails details) {
+    _pageDragActive = true;
     // A user drag takes control from any in-flight programmatic tab animation.
     _navigationRevision++;
     _programmaticPageChange = false;
@@ -410,14 +412,15 @@ class _AuralisShellState extends State<AuralisShell>
         ? -(details.primaryDelta ?? 0)
         : (details.primaryDelta ?? 0);
     final position = _pageController.position;
-    final target = (_pageController.offset + logicalDelta).clamp(
-      position.minScrollExtent,
-      position.maxScrollExtent,
-    );
+    final target = (_pageController.offset + logicalDelta)
+        .clamp(position.minScrollExtent, position.maxScrollExtent)
+        .toDouble();
     _pageController.jumpTo(target);
   }
 
   void _handlePageDragEnd(DragEndDetails details) {
+    if (!_pageDragActive) return;
+    _pageDragActive = false;
     if (!_pageController.hasClients) return;
 
     final direction = Directionality.of(context);
@@ -441,12 +444,15 @@ class _AuralisShellState extends State<AuralisShell>
   }
 
   void _handlePageDragCancel() {
+    if (!_pageDragActive) return;
+    _pageDragActive = false;
     if (!_pageController.hasClients) return;
     final currentPage =
         _pageController.page ?? _destination.index.toDouble();
     final targetIndex = currentPage
         .round()
-        .clamp(0, _Destination.values.length - 1);
+        .clamp(0, _Destination.values.length - 1)
+        .toInt();
     _select(_Destination.values[targetIndex], scrollToTop: false);
   }
 
