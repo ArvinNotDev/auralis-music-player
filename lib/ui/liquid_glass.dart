@@ -2,7 +2,7 @@ import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
 
-/// Inexpensive edge treatment for artwork or other custom-painted surfaces.
+/// Directional edge light. No backdrop sampling or offscreen layer.
 class LensCoating extends CustomPainter {
   const LensCoating(
     this.light, {
@@ -15,27 +15,53 @@ class LensCoating extends CustomPainter {
 
   final bool light;
   final double radius, press, sheen;
-  // Kept for compatibility with existing callers.
   final Offset focus;
   final Color accent;
 
   @override
   void paint(Canvas canvas, Size size) {
-    if (size.shortestSide <= 1) return;
-    final shape = RRect.fromRectAndRadius(
-      (Offset.zero & size).deflate(.5),
-      Radius.circular(radius),
+    if (size.shortestSide <= 1 || sheen <= 0) return;
+    final rect = Offset.zero & size;
+    final shape = RRect.fromRectAndRadius(rect, Radius.circular(radius));
+    final amount = press.clamp(0.0, 1.0).toDouble();
+    final gain = sheen * (1 + .24 * amount);
+    Color edge(Color color, double alpha) => color.withValues(
+      alpha: (alpha * gain).clamp(0.0, 1.0).toDouble(),
     );
-    final glow = (.045 * press * sheen).clamp(0.0, 1.0).toDouble();
-    if (press > .01 && glow > 0 && accent.a > 0) {
-      canvas.drawRRect(shape, Paint()..color = accent.withValues(alpha: glow));
+
+    if (amount > .01 && accent.a > 0) {
+      final point = Offset(
+        focus.dx.clamp(0.0, 1.0).toDouble() * size.width,
+        focus.dy.clamp(0.0, 1.0).toDouble() * size.height,
+      );
+      canvas.drawRRect(
+        shape,
+        Paint()
+          ..shader = ui.Gradient.radial(
+            point,
+            size.longestSide * .76,
+            [edge(accent, .085 * amount * accent.a), accent.withValues(alpha: 0)],
+          ),
+      );
     }
+
+    final width = light ? .9 : 1.0;
     canvas.drawRRect(
-      shape,
+      shape.deflate(width / 2),
       Paint()
         ..style = PaintingStyle.stroke
-        ..strokeWidth = 1
-        ..color = Colors.white.withValues(alpha: light ? .46 : .16),
+        ..strokeWidth = width
+        ..shader = ui.Gradient.linear(
+          rect.topLeft,
+          rect.bottomRight,
+          [
+            edge(Colors.white, light ? .84 : .35),
+            edge(Colors.white, light ? .36 : .14),
+            edge(light ? Colors.black : Colors.white, light ? .105 : .08),
+            edge(Colors.white, light ? .58 : .24),
+          ],
+          const [0, .30, .68, 1],
+        ),
     );
   }
 
@@ -44,11 +70,12 @@ class LensCoating extends CustomPainter {
       oldDelegate.light != light ||
       oldDelegate.press != press ||
       oldDelegate.radius != radius ||
+      oldDelegate.focus != focus ||
       oldDelegate.accent != accent ||
       oldDelegate.sheen != sheen;
 }
 
-/// Controls whether compact glass surfaces may sample the backdrop.
+/// Real blur stays opt-in, including when no GlassQuality is present.
 class GlassQuality extends InheritedWidget {
   const GlassQuality({
     required this.realBlurEnabled,
@@ -69,7 +96,6 @@ class GlassQuality extends InheritedWidget {
       realBlurEnabled != oldWidget.realBlurEnabled;
 }
 
-/// Use real blur for a few small floating surfaces, not every list item.
 class Glass extends StatelessWidget {
   const Glass({
     required this.child,
@@ -85,13 +111,9 @@ class Glass extends StatelessWidget {
 
   final Widget child;
   final double radius, blurSigma;
-  final bool elevation, blur, accented;
+  final bool elevation, blur, accented, clipContent;
 
-  /// May be disabled for non-blurred content that stays inside the corners.
-  final bool clipContent;
-
-  /// Optionally share a key across non-overlapping filters with the same blur.
-  /// Leave null for surfaces that can overlap (including during animations).
+  /// Share only between non-overlapping filters with the same blur.
   final BackdropKey? backdropKey;
 
   @override
@@ -108,36 +130,40 @@ class Glass extends StatelessWidget {
           )
         : colors.surface;
     final highlight = Color.alphaBlend(
-      Colors.white.withValues(alpha: light ? .32 : .12),
+      Colors.white.withValues(alpha: light ? .36 : .115),
       base,
     );
     final foot = Color.alphaBlend(
-      colors.onSurface.withValues(alpha: light ? .055 : .025),
+      colors.onSurface.withValues(alpha: light ? .055 : .029),
       base,
     );
-    final surface = DecoratedBox(
-      decoration: BoxDecoration(
-        borderRadius: corners,
-        gradient: LinearGradient(
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-          stops: const [0, .48, 1],
-          colors: [
-            highlight.withValues(alpha: useBlur ? (light ? .83 : .78) : 1),
-            base.withValues(alpha: useBlur ? (light ? .64 : .68) : 1),
-            foot.withValues(alpha: useBlur ? (light ? .79 : .85) : 1),
-          ],
-        ),
-        border: Border.all(
-          color: light
-              ? colors.onSurface.withValues(alpha: .085)
-              : Colors.white.withValues(alpha: .17),
-          width: .75,
-        ),
-      ),
-      child: child,
-    );
 
+    // A quiet centre for text and a small return of light at the lower edge.
+    // Without real blur the entire fill stays opaque, even over artwork.
+    final surface = CustomPaint(
+      foregroundPainter: LensCoating(
+        light,
+        radius: radius,
+        sheen: elevation ? 1 : .76,
+      ),
+      child: DecoratedBox(
+        decoration: BoxDecoration(
+          borderRadius: corners,
+          gradient: LinearGradient(
+            begin: const Alignment(-.75, -1),
+            end: const Alignment(.60, 1),
+            stops: const [0, .42, .83, 1],
+            colors: [
+              highlight.withValues(alpha: useBlur ? (light ? .83 : .78) : 1),
+              base.withValues(alpha: useBlur ? (light ? .64 : .68) : 1),
+              foot.withValues(alpha: useBlur ? (light ? .77 : .82) : 1),
+              base.withValues(alpha: useBlur ? (light ? .79 : .85) : 1),
+            ],
+          ),
+        ),
+        child: child,
+      ),
+    );
     final filtered = useBlur
         ? BackdropFilter(
             backdropGroupKey: backdropKey,
@@ -150,8 +176,6 @@ class Glass extends StatelessWidget {
         : filtered;
     if (!elevation) return clipped;
 
-    // Keep the shadow outside the clip. No blanket RepaintBoundary: changing
-    // pixels behind a BackdropFilter still require backdrop work.
     return DecoratedBox(
       decoration: BoxDecoration(
         borderRadius: corners,
@@ -168,9 +192,8 @@ class Glass extends StatelessWidget {
   }
 }
 
-/// A lightweight tap target. Material supplies a standard ripple without
-/// scaling or rebuilding the content on every pointer event.
-class LiquidPress extends StatelessWidget {
+/// The hit target stays fixed. Only the visual child responds to pressure.
+class LiquidPress extends StatefulWidget {
   const LiquidPress({
     required this.child,
     required this.onTap,
@@ -183,23 +206,78 @@ class LiquidPress extends StatelessWidget {
 
   final Widget child;
   final VoidCallback? onTap, onLongPress;
-
-  // Retained for source compatibility; press feedback is intentionally simple.
-  final double strength;
-  final double radius;
+  final double strength, radius;
   final bool glint;
 
   @override
-  Widget build(BuildContext context) => Material(
-    type: MaterialType.transparency,
-    child: InkWell(
-      borderRadius: BorderRadius.circular(radius),
-      onTap: onTap,
-      onLongPress: onLongPress,
-      highlightColor: Colors.transparent,
-      child: child,
-    ),
-  );
+  State<LiquidPress> createState() => _LiquidPressState();
+}
+
+class _LiquidPressState extends State<LiquidPress> {
+  bool _pressed = false;
+
+  void _highlight(bool value) {
+    if (mounted && value != _pressed) setState(() => _pressed = value);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
+    final enabled = widget.onTap != null || widget.onLongPress != null;
+    final strength = widget.strength.clamp(0.0, .10).toDouble();
+    final animate = enabled && strength > 0 &&
+        !MediaQuery.disableAnimationsOf(context);
+    final corners = BorderRadius.circular(widget.radius);
+    Widget content = widget.child;
+    final showGlint = widget.glint || !animate;
+    if (showGlint) {
+      content = DecoratedBox(
+        position: DecorationPosition.foreground,
+        decoration: BoxDecoration(
+          borderRadius: corners,
+          gradient: !_pressed || !enabled
+              ? null
+              : LinearGradient(
+                  begin: Alignment.topLeft,
+                  end: Alignment.bottomRight,
+                  colors: [
+                    Colors.white.withValues(alpha: .15),
+                    Colors.white.withValues(alpha: 0),
+                  ],
+                ),
+        ),
+        child: content,
+      );
+    }
+    if (animate) {
+      content = AnimatedScale(
+        scale: _pressed ? 1.0 - strength : 1.0,
+        duration: Duration(milliseconds: _pressed ? 85 : 260),
+        curve: _pressed ? Curves.easeOut : Curves.easeOutBack,
+        child: content,
+      );
+    }
+    return Material(
+      type: MaterialType.transparency,
+      child: InkWell(
+        borderRadius: corners,
+        onTap: widget.onTap,
+        onLongPress: widget.onLongPress,
+        onHighlightChanged: _highlight,
+        splashFactory: NoSplash.splashFactory,
+        overlayColor: WidgetStateProperty.resolveWith<Color?>((states) {
+          if (states.contains(WidgetState.focused)) {
+            return colors.primary.withValues(alpha: .14);
+          }
+          if (states.contains(WidgetState.hovered)) {
+            return colors.primary.withValues(alpha: .06);
+          }
+          return Colors.transparent;
+        }),
+        child: content,
+      ),
+    );
+  }
 }
 
 class LiquidIcon extends StatelessWidget {
@@ -272,8 +350,6 @@ class LiquidIcon extends StatelessWidget {
     } else if (lens) {
       surface = Glass(
         radius: size / 2,
-        blur: false,
-        elevation: false,
         clipContent: false,
         accented: enabled,
         child: glyph,
@@ -288,7 +364,9 @@ class LiquidIcon extends StatelessWidget {
         message: tooltip,
         child: LiquidPress(
           onTap: onPressed,
-          strength: size >= 60 ? .04 : .025,
+          radius: size / 2,
+          strength: size >= 60 ? .04 : .032,
+          glint: lens || prominent,
           child: surface,
         ),
       ),
@@ -326,9 +404,8 @@ class LiquidAction extends StatelessWidget {
     final foreground = !enabled
         ? colors.onSurface.withValues(alpha: .44)
         : secondary
-        ? colors.onSurface
-        : colors.onPrimary;
-
+            ? colors.onSurface
+            : colors.onPrimary;
     final content = ConstrainedBox(
       constraints: const BoxConstraints(minHeight: 50),
       child: Padding(
@@ -360,9 +437,11 @@ class LiquidAction extends StatelessWidget {
       enabled: enabled,
       child: LiquidPress(
         onTap: onPressed,
+        radius: 17,
         strength: .025,
+        glint: true,
         child: enabled && secondary
-            ? Glass(radius: 17, blur: false, elevation: false, child: content)
+            ? Glass(radius: 17, child: content)
             : DecoratedBox(
                 decoration: BoxDecoration(
                   borderRadius: BorderRadius.circular(17),
@@ -379,8 +458,10 @@ class LiquidAction extends StatelessWidget {
 LinearGradient _primaryFinish(ColorScheme colors) => LinearGradient(
   begin: Alignment.topLeft,
   end: Alignment.bottomRight,
+  stops: const [0, .56, 1],
   colors: [
-    Color.alphaBlend(colors.onPrimary.withValues(alpha: .07), colors.primary),
+    Color.alphaBlend(colors.onPrimary.withValues(alpha: .095), colors.primary),
     colors.primary,
+    Color.alphaBlend(colors.onPrimary.withValues(alpha: .025), colors.primary),
   ],
 );

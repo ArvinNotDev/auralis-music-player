@@ -25,6 +25,7 @@ class _AudioEffectsPageState extends State<_AudioEffectsPage> {
   List<double> _gains = const [];
   bool _loading = false;
   bool _isEnabled = false;
+  String? _selectedPreset;
   bool _toggling = false;
   int? _session;
   int _loadRevision = 0;
@@ -44,6 +45,7 @@ class _AudioEffectsPageState extends State<_AudioEffectsPage> {
       setState(() {
         _session = session;
         _loadRevision++;
+        _selectedPreset = null;
         _parameters = null;
         _error = null;
         _loading = false;
@@ -115,7 +117,10 @@ class _AudioEffectsPageState extends State<_AudioEffectsPage> {
         parameters.maxDecibels,
       );
     });
-    setState(() => _gains = gains);
+    setState(() {
+      _gains = gains;
+      _selectedPreset = preset;
+    });
     await _commit();
   }
 
@@ -130,7 +135,11 @@ class _AudioEffectsPageState extends State<_AudioEffectsPage> {
   }
 
   void _previewBand(int index, double value) {
-    setState(() => _gains[index] = value);
+    if (_gains[index] == value) return;
+    setState(() {
+      _selectedPreset = null;
+      _gains[index] = value;
+    });
     if (_preview?.isActive == true) return;
     _preview = Timer(const Duration(milliseconds: 45), () async {
       try {
@@ -217,7 +226,7 @@ class _AudioEffectsPageState extends State<_AudioEffectsPage> {
             children: [
               for (final preset in const ['Flat', 'Bass', 'Vocals', 'Treble'])
                 LiquidAction.icon(
-                  onPressed: () => _preset(preset),
+                  onPressed: _toggling ? null : () => _preset(preset),
                   label: Text(context.t(preset)),
                   icon: Icon(
                     preset == 'Bass'
@@ -228,7 +237,7 @@ class _AudioEffectsPageState extends State<_AudioEffectsPage> {
                         ? Icons.multitrack_audio_rounded
                         : Icons.tune_rounded,
                   ),
-                  secondary: true,
+                  secondary: _selectedPreset != preset,
                 ),
             ],
           ),
@@ -237,14 +246,33 @@ class _AudioEffectsPageState extends State<_AudioEffectsPage> {
           Glass(
             blur: false,
             elevation: false,
-            child: SizedBox(
-              height: 228,
-              child: Row(
-                children: [
-                  for (var index = 0; index < parameters.bands.length; index++)
-                    Expanded(child: _bandControl(context, parameters, index)),
-                ],
-              ),
+            child: LayoutBuilder(
+              builder: (context, constraints) {
+                final scale = MediaQuery.textScalerOf(context).scale(12) / 12;
+                final width =
+                    (parameters.bands.length * 62.0 * scale.clamp(1.0, 3.0))
+                        .clamp(constraints.maxWidth, double.infinity)
+                        .toDouble();
+                return SingleChildScrollView(
+                  scrollDirection: Axis.horizontal,
+                  child: SizedBox(
+                    width: width,
+                    height: 188 + 48 * scale,
+                    child: Row(
+                      children: [
+                        for (
+                          var index = 0;
+                          index < parameters.bands.length;
+                          index++
+                        )
+                          Expanded(
+                            child: _bandControl(context, parameters, index),
+                          ),
+                      ],
+                    ),
+                  ),
+                );
+              },
             ),
           ),
           const SizedBox(height: 8),
@@ -286,7 +314,9 @@ class _AudioEffectsPageState extends State<_AudioEffectsPage> {
                   ),
                   min: parameters.minDecibels,
                   max: parameters.maxDecibels,
-                  onChanged: _isEnabled
+                  semanticFormatterCallback: (value) =>
+                      '${_frequency(context, band.centerFrequency)}, ${context.digits(value.toStringAsFixed(1))} dB',
+                  onChanged: _isEnabled && !_toggling
                       ? (value) => _previewBand(index, value)
                       : null,
                   onChangeEnd: _isEnabled ? (_) => _commit() : null,

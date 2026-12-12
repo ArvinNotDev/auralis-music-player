@@ -36,7 +36,9 @@ class ThemeGalleryPage extends StatelessWidget {
     final accepted = await confirm(
       context,
       context.t('Delete this theme?'),
-      theme.name + ' · ' + context.t('This preset will be removed from this device.'),
+      theme.name +
+          ' · ' +
+          context.t('This preset will be removed from this device.'),
       context.t('Delete'),
     );
     if (!context.mounted || !accepted) return;
@@ -62,7 +64,9 @@ class ThemeGalleryPage extends StatelessWidget {
                 ),
                 const SizedBox(height: 6),
                 Text(
-                  context.t('Choose a built-in palette or create your own colors.'),
+                  context.t(
+                    'Choose a built-in palette or create your own colors.',
+                  ),
                   style: context.muted,
                 ),
                 const SizedBox(height: 16),
@@ -84,10 +88,8 @@ class ThemeGalleryPage extends StatelessWidget {
               child: _ThemeCard(
                 theme: preset.palette,
                 selected: app.currentTheme.id == preset.palette.id,
-                onSelect: () => attempt(
-                  context,
-                  () => app.selectTheme(preset.palette.id),
-                ),
+                onSelect: () =>
+                    attempt(context, () => app.selectTheme(preset.palette.id)),
               ),
             ),
           SectionTitle(context.t('Your presets')),
@@ -109,10 +111,8 @@ class ThemeGalleryPage extends StatelessWidget {
                 child: _ThemeCard(
                   theme: theme,
                   selected: app.currentTheme.id == theme.id,
-                  onSelect: () => attempt(
-                    context,
-                    () => app.selectTheme(theme.id),
-                  ),
+                  onSelect: () =>
+                      attempt(context, () => app.selectTheme(theme.id)),
                   onEdit: () => _edit(context, theme),
                   onDelete: () => _delete(context, theme),
                 ),
@@ -204,7 +204,9 @@ class _ThemeCard extends StatelessWidget {
                             color: color,
                             shape: BoxShape.circle,
                             border: Border.all(
-                              color: theme.mutedForeground.withValues(alpha: .4),
+                              color: theme.mutedForeground.withValues(
+                                alpha: .4,
+                              ),
                             ),
                           ),
                         ),
@@ -272,9 +274,7 @@ class _ThemeMiniPreview extends StatelessWidget {
       decoration: BoxDecoration(
         color: theme.background,
         borderRadius: BorderRadius.circular(13),
-        border: Border.all(
-          color: theme.mutedForeground.withValues(alpha: .22),
-        ),
+        border: Border.all(color: theme.mutedForeground.withValues(alpha: .22)),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -321,7 +321,11 @@ class _ThemeMiniPreview extends StatelessWidget {
                   ),
                 ),
                 const SizedBox(width: 4),
-                Icon(Icons.play_circle_fill_rounded, size: 14, color: theme.accent),
+                Icon(
+                  Icons.play_circle_fill_rounded,
+                  size: 14,
+                  color: theme.accent,
+                ),
               ],
             ),
           ),
@@ -379,13 +383,17 @@ class _ThemeEditorPageState extends State<ThemeEditorPage> {
   }
 
   Future<void> _save() async {
+    if (_saving) return;
     final name = _nameController.text.trim();
     if (name.isEmpty) {
       feedback(context, context.t('Enter a name for this theme.'));
       return;
     }
     if (name.length > 32) {
-      feedback(context, context.t('Theme names can contain up to 32 characters.'));
+      feedback(
+        context,
+        context.t('Theme names can contain up to 32 characters.'),
+      );
       return;
     }
 
@@ -529,9 +537,7 @@ class _LivePalettePreview extends StatelessWidget {
     decoration: BoxDecoration(
       color: theme.background,
       borderRadius: BorderRadius.circular(22),
-      border: Border.all(
-        color: theme.mutedForeground.withValues(alpha: .35),
-      ),
+      border: Border.all(color: theme.mutedForeground.withValues(alpha: .35)),
     ),
     child: Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -593,12 +599,19 @@ class _LivePalettePreview extends StatelessWidget {
                     ),
                     Text(
                       context.t('Custom palette preview'),
-                      style: TextStyle(color: theme.mutedForeground, fontSize: 12),
+                      style: TextStyle(
+                        color: theme.mutedForeground,
+                        fontSize: 12,
+                      ),
                     ),
                   ],
                 ),
               ),
-              Icon(Icons.play_circle_fill_rounded, color: theme.accent, size: 29),
+              Icon(
+                Icons.play_circle_fill_rounded,
+                color: theme.accent,
+                size: 29,
+              ),
             ],
           ),
         ),
@@ -664,7 +677,11 @@ class _AccentChip extends StatelessWidget {
         const SizedBox(width: 5),
         Text(
           context.t(label),
-          style: TextStyle(color: color, fontSize: 10, fontWeight: FontWeight.w700),
+          style: TextStyle(
+            color: color,
+            fontSize: 10,
+            fontWeight: FontWeight.w700,
+          ),
         ),
       ],
     ),
@@ -712,7 +729,9 @@ class _ContrastSummary extends StatelessWidget {
             const SizedBox(height: 5),
             Text(
               context.t('Low contrast may make text difficult to read.'),
-              style: context.type.bodySmall?.copyWith(color: context.colors.error),
+              style: context.type.bodySmall?.copyWith(
+                color: context.colors.error,
+              ),
             ),
           ],
         ],
@@ -794,9 +813,7 @@ class _ColorRoleTile extends StatelessWidget {
                 decoration: BoxDecoration(
                   color: color,
                   borderRadius: BorderRadius.circular(11),
-                  border: Border.all(
-                    color: context.colors.outlineVariant,
-                  ),
+                  border: Border.all(color: context.colors.outlineVariant),
                 ),
               ),
               const SizedBox(width: 12),
@@ -810,10 +827,7 @@ class _ColorRoleTile extends StatelessWidget {
                   ],
                 ),
               ),
-              Text(
-                '#' + _hexColor(color),
-                style: context.type.labelMedium,
-              ),
+              Text('#' + _hexColor(color), style: context.type.labelMedium),
               const SizedBox(width: 5),
               const Icon(Icons.chevron_right_rounded, size: 19),
             ],
@@ -874,23 +888,73 @@ class _ColorPickerContentsState extends State<_ColorPickerContents> {
   }
 
   @override
-  Widget build(BuildContext context) => Padding(
+  Widget build(BuildContext context) => SingleChildScrollView(
+    keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
     padding: const EdgeInsets.fromLTRB(18, 5, 18, 18),
     child: Column(
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Container(
-          height: 62,
-          decoration: BoxDecoration(
-            color: _color,
-            borderRadius: BorderRadius.circular(15),
-            border: Border.all(color: context.colors.outlineVariant),
+        ClipRRect(
+          borderRadius: BorderRadius.circular(15),
+          child: SizedBox(
+            height: 62,
+            child: Row(
+              children: [
+                Expanded(
+                  child: Material(
+                    color: widget.initialColor,
+                    child: InkWell(
+                      onTap: () =>
+                          _setFromHsv(HSVColor.fromColor(widget.initialColor)),
+                      child: Center(
+                        child: Icon(
+                          Icons.restore_rounded,
+                          semanticLabel: '#${_hexColor(widget.initialColor)}',
+                          color:
+                              ThemeData.estimateBrightnessForColor(
+                                    widget.initialColor,
+                                  ) ==
+                                  Brightness.dark
+                              ? Colors.white
+                              : Colors.black,
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+                Expanded(
+                  child: ColoredBox(
+                    color: _color,
+                    child: Center(
+                      child: Text(
+                        '#${_hexColor(_color)}',
+                        textDirection: TextDirection.ltr,
+                        style: TextStyle(
+                          fontWeight: FontWeight.w700,
+                          color:
+                              ThemeData.estimateBrightnessForColor(_color) ==
+                                  Brightness.dark
+                              ? Colors.white
+                              : Colors.black,
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              ],
+            ),
           ),
         ),
         const SizedBox(height: 13),
         TextField(
           controller: _hexController,
+          autocorrect: false,
+          enableSuggestions: false,
+          textDirection: TextDirection.ltr,
+          onSubmitted: (_) {
+            if (_hexValid) Navigator.of(context).pop(_color);
+          },
           maxLength: 6,
           textCapitalization: TextCapitalization.characters,
           keyboardType: TextInputType.visiblePassword,
@@ -900,6 +964,7 @@ class _ColorPickerContentsState extends State<_ColorPickerContents> {
           ],
           decoration: InputDecoration(
             labelText: context.t('HEX color'),
+            errorText: _hexValid ? null : '#RRGGBB',
             prefixText: '#',
             counterText: '',
           ),
@@ -958,9 +1023,13 @@ class _ColorSlider extends StatelessWidget {
     children: [
       Row(
         children: [
-          Expanded(child: Text(context.t(label), style: context.type.labelLarge)),
+          Expanded(
+            child: Text(context.t(label), style: context.type.labelLarge),
+          ),
           Text(
-            max > 1 ? value.round().toString() : (value * 100).round().toString() + '%',
+            max > 1
+                ? value.round().toString()
+                : (value * 100).round().toString() + '%',
             style: context.muted,
           ),
         ],
@@ -975,8 +1044,10 @@ class _ColorSlider extends StatelessWidget {
   );
 }
 
-String _hexColor(Color color) =>
-    (color.toARGB32() & 0x00FFFFFF).toRadixString(16).padLeft(6, '0').toUpperCase();
+String _hexColor(Color color) => (color.toARGB32() & 0x00FFFFFF)
+    .toRadixString(16)
+    .padLeft(6, '0')
+    .toUpperCase();
 
 Color? _parseHex(String value) {
   final normalized = value.trim().replaceAll('#', '');

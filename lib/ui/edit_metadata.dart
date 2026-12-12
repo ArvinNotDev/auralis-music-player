@@ -99,6 +99,7 @@ class _EditMetadataPanelState extends State<_EditMetadataPanel> {
 
   Future<void> _save() async {
     if (_saving || _formKey.currentState?.validate() != true) return;
+    FocusScope.of(context).unfocus();
     setState(() => _saving = true);
     try {
       await widget.app.updateTrackMetadata(
@@ -108,7 +109,7 @@ class _EditMetadataPanelState extends State<_EditMetadataPanel> {
         album: _album.text,
         albumArtist: _albumArtist.text,
         genre: _genre.text,
-        trackNumber: int.tryParse(_trackNumber.text.trim()),
+        trackNumber: int.tryParse(latinDigits(_trackNumber.text.trim())),
         artworkSourcePath: _artworkPath,
       );
       if (mounted) {
@@ -126,9 +127,11 @@ class _EditMetadataPanelState extends State<_EditMetadataPanel> {
 
   @override
   Widget build(BuildContext context) => SingleChildScrollView(
+    keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
     padding: const EdgeInsets.fromLTRB(18, 12, 18, 18),
     child: Form(
       key: _formKey,
+      autovalidateMode: AutovalidateMode.onUserInteraction,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         mainAxisSize: MainAxisSize.min,
@@ -187,6 +190,7 @@ class _EditMetadataPanelState extends State<_EditMetadataPanel> {
           const SizedBox(height: 16),
           TextFormField(
             controller: _title,
+            textInputAction: TextInputAction.next,
             enabled: !_saving,
             textCapitalization: TextCapitalization.sentences,
             decoration: InputDecoration(
@@ -200,6 +204,7 @@ class _EditMetadataPanelState extends State<_EditMetadataPanel> {
           const SizedBox(height: 10),
           TextFormField(
             controller: _artist,
+            textInputAction: TextInputAction.next,
             enabled: !_saving,
             textCapitalization: TextCapitalization.words,
             decoration: InputDecoration(
@@ -210,6 +215,7 @@ class _EditMetadataPanelState extends State<_EditMetadataPanel> {
           const SizedBox(height: 10),
           TextFormField(
             controller: _album,
+            textInputAction: TextInputAction.next,
             enabled: !_saving,
             textCapitalization: TextCapitalization.words,
             decoration: InputDecoration(
@@ -220,6 +226,7 @@ class _EditMetadataPanelState extends State<_EditMetadataPanel> {
           const SizedBox(height: 10),
           TextFormField(
             controller: _albumArtist,
+            textInputAction: TextInputAction.next,
             enabled: !_saving,
             textCapitalization: TextCapitalization.words,
             decoration: InputDecoration(
@@ -230,6 +237,7 @@ class _EditMetadataPanelState extends State<_EditMetadataPanel> {
           const SizedBox(height: 10),
           TextFormField(
             controller: _genre,
+            textInputAction: TextInputAction.next,
             enabled: !_saving,
             textCapitalization: TextCapitalization.words,
             decoration: InputDecoration(
@@ -242,13 +250,15 @@ class _EditMetadataPanelState extends State<_EditMetadataPanel> {
             controller: _trackNumber,
             enabled: !_saving,
             keyboardType: TextInputType.number,
+            textInputAction: TextInputAction.done,
+            onFieldSubmitted: (_) => _save(),
             decoration: InputDecoration(
               labelText: context.t('Track number'),
               prefixIcon: const Icon(Icons.numbers_rounded),
             ),
             validator: (value) {
               final text = value?.trim() ?? '';
-              final number = int.tryParse(text);
+              final number = int.tryParse(latinDigits(text));
               if (text.isEmpty || (number != null && number > 0)) return null;
               return context.t('Enter a valid track number.');
             },

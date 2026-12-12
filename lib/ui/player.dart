@@ -20,9 +20,9 @@ const _artHero = 'auralis-current-artwork';
 const _trackActions = MethodChannel('dev.auralis.auralis/track_actions');
 
 Future<void> _openPlayer(BuildContext context, AppController app) =>
-    Navigator.of(context).push<void>(
-      _PlayerRoute(app, MediaQuery.disableAnimationsOf(context)),
-    );
+    Navigator.of(
+      context,
+    ).push<void>(_PlayerRoute(app, MediaQuery.disableAnimationsOf(context)));
 
 class _PlayerRoute extends PageRouteBuilder<void> {
   _PlayerRoute(AppController app, bool reduced)
@@ -129,10 +129,7 @@ class _MiniPlayerState extends State<MiniPlayer> {
   }
 
   void _updateVerticalDrag(DragUpdateDetails details) => setState(() {
-    _verticalOffset = (_verticalOffset + details.delta.dy).clamp(
-      -220.0,
-      220.0,
-    );
+    _verticalOffset = (_verticalOffset + details.delta.dy).clamp(-220.0, 220.0);
   });
 
   void _finishVerticalDrag(DragEndDetails details) {
@@ -150,11 +147,7 @@ class _MiniPlayerState extends State<MiniPlayer> {
         _verticalOffset = 0;
       });
       unawaited(
-        attempt(
-          context,
-          widget.app.playback.stop,
-          error: playbackError,
-        ),
+        attempt(context, widget.app.playback.stop, error: playbackError),
       );
       return;
     }
@@ -273,9 +266,7 @@ class _MiniPlayerState extends State<MiniPlayer> {
                                                   context,
                                                 )
                                             ? Duration.zero
-                                            : const Duration(
-                                                milliseconds: 165,
-                                              ),
+                                            : const Duration(milliseconds: 165),
                                         curve: Curves.easeOutCubic,
                                         transform: Matrix4.translationValues(
                                           _horizontalOffset,
@@ -291,7 +282,9 @@ class _MiniPlayerState extends State<MiniPlayer> {
                                                 child: Hero(
                                                   tag: _artHero,
                                                   child: Artwork(
-                                                    path: artworkPath(item.artUri),
+                                                    path: artworkPath(
+                                                      item.artUri,
+                                                    ),
                                                     decodeSize: 176,
                                                   ),
                                                 ),
@@ -402,8 +395,7 @@ class _PlayerState extends State<_Player> {
     final velocity = details.primaryVelocity ?? 0;
     final item = _gestureItem;
     final openLyricsForGesture =
-        _dragDistance < -48 ||
-        (_dragDistance < -12 && velocity < -520);
+        _dragDistance < -48 || (_dragDistance < -12 && velocity < -520);
     final route = _dragRoute;
     _dragRoute = null;
     _gestureItem = null;
@@ -472,20 +464,18 @@ class _PlayerState extends State<_Player> {
                           padding: const EdgeInsets.fromLTRB(22, 10, 22, 16),
                           child: Center(
                             child: ConstrainedBox(
-                              constraints: const BoxConstraints(
-                                maxWidth: 440,
-                              ),
+                              constraints: const BoxConstraints(maxWidth: 440),
                               child: Column(
-                                crossAxisAlignment:
-                                    CrossAxisAlignment.stretch,
+                                crossAxisAlignment: CrossAxisAlignment.stretch,
                                 children: [
                                   Center(
                                     child: SizedBox.square(
                                       dimension: side,
                                       child: DecoratedBox(
                                         decoration: BoxDecoration(
-                                          borderRadius:
-                                              BorderRadius.circular(24),
+                                          borderRadius: BorderRadius.circular(
+                                            24,
+                                          ),
                                           boxShadow: [
                                             BoxShadow(
                                               color: context.colors.shadow
@@ -502,11 +492,8 @@ class _PlayerState extends State<_Player> {
                                           onVerticalDragEnd: _dragEnd,
                                           onVerticalDragCancel: () =>
                                               _settle(0, cancel: true),
-                                          onTap: () => openLyrics(
-                                            context,
-                                            app,
-                                            item,
-                                          ),
+                                          onTap: () =>
+                                              openLyrics(context, app, item),
                                           child: Semantics(
                                             button: true,
                                             label: context.t('Open lyrics'),
@@ -525,7 +512,9 @@ class _PlayerState extends State<_Player> {
                                                 hasNext: nextTrack != null,
                                                 onPrevious: () => attempt(
                                                   context,
-                                                  app.playback.skipToPreviousTrack,
+                                                  app
+                                                      .playback
+                                                      .skipToPreviousTrack,
                                                   error: playbackError,
                                                 ),
                                                 onNext: () => attempt(
@@ -622,18 +611,26 @@ class _PlayerState extends State<_Player> {
                                     children: [
                                       Expanded(
                                         child: LiquidAction.icon(
-                                          onPressed: () => openQueue(context, app),
+                                          onPressed: () =>
+                                              openQueue(context, app),
                                           label: Text(context.t('Queue')),
-                                          icon: const Icon(Icons.queue_music_rounded),
+                                          icon: const Icon(
+                                            Icons.queue_music_rounded,
+                                          ),
                                           secondary: true,
                                         ),
                                       ),
                                       const SizedBox(width: 12),
                                       Expanded(
                                         child: LiquidAction.icon(
-                                          onPressed: () => openAudioEffects(context, app),
-                                          label: Text(context.t('Audio effects')),
-                                          icon: const Icon(Icons.equalizer_rounded),
+                                          onPressed: () =>
+                                              openAudioEffects(context, app),
+                                          label: Text(
+                                            context.t('Audio effects'),
+                                          ),
+                                          icon: const Icon(
+                                            Icons.equalizer_rounded,
+                                          ),
                                           secondary: true,
                                         ),
                                       ),
@@ -902,9 +899,7 @@ class _QueueSwipeArtworkState extends State<_QueueSwipeArtwork>
         builder: (context, _) {
           final offset = _visibleOffset;
           final showNext = offset < 0;
-          final hasNeighbour = showNext
-              ? widget.hasNext
-              : widget.hasPrevious;
+          final hasNeighbour = showNext ? widget.hasNext : widget.hasPrevious;
           final neighbourPath = showNext
               ? widget.nextPath
               : widget.previousPath;
@@ -1139,7 +1134,10 @@ class _PlayerOptionsMenu extends StatelessWidget {
         const PopupMenuDivider(),
         PopupMenuItem(
           value: 'speed',
-          child: _MenuOption(icon: Icons.speed_rounded, label: 'Playback speed'),
+          child: _MenuOption(
+            icon: Icons.speed_rounded,
+            label: 'Playback speed',
+          ),
         ),
         if (canUseFile)
           PopupMenuItem(
@@ -1187,7 +1185,10 @@ Future<void> _runTrackPlatformAction(
     }
   } on MissingPluginException {
     if (context.mounted) {
-      feedback(context, context.t('This action is not available on this device.'));
+      feedback(
+        context,
+        context.t('This action is not available on this device.'),
+      );
     }
   }
 }
@@ -1208,7 +1209,8 @@ Future<void> _deleteCurrentTrack(
   if (!context.mounted || !accepted) return;
 
   try {
-    final wasPlaying = app.playback.mediaItem.value?.id == track.id &&
+    final wasPlaying =
+        app.playback.mediaItem.value?.id == track.id &&
         app.playback.player.playing;
     if (wasPlaying) await app.playback.pause();
 
@@ -1254,7 +1256,10 @@ void _showTrackDetails(BuildContext context, Track track) {
       ('Track number', context.digits(track.trackNumber!)),
     ('Duration', context.time(track.duration)),
     if (track.fileName?.isNotEmpty == true) ('File name', track.fileName!),
-    ('Availability', context.t(track.available ? 'Available' : 'File unavailable')),
+    (
+      'Availability',
+      context.t(track.available ? 'Available' : 'File unavailable'),
+    ),
   ];
 
   showModalBottomSheet<void>(
@@ -1314,14 +1319,9 @@ void _showTrackDetails(BuildContext context, Track track) {
                     children: [
                       SizedBox(
                         width: 112,
-                        child: Text(
-                          context.t(label),
-                          style: context.muted,
-                        ),
+                        child: Text(context.t(label), style: context.muted),
                       ),
-                      Expanded(
-                        child: SelectableText(value),
-                      ),
+                      Expanded(child: SelectableText(value)),
                     ],
                   ),
                 ),
@@ -1350,8 +1350,9 @@ class _MarqueeTitle extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final style = DefaultTextStyle.of(context).style
-        .merge(context.type.headlineSmall);
+    final style = DefaultTextStyle.of(
+      context,
+    ).style.merge(context.type.headlineSmall);
     final direction = Directionality.of(context);
     final textScaler = MediaQuery.textScalerOf(context);
 
@@ -1451,8 +1452,7 @@ class _MarqueeMotionState extends State<_MarqueeMotion>
 
   double get _distance => widget.textWidth + _gap;
 
-  late final int _travelMilliseconds = (_distance * 1000 /
-          _pixelsPerSecond)
+  late final int _travelMilliseconds = (_distance * 1000 / _pixelsPerSecond)
       .round()
       .clamp(1200, 120000);
 
@@ -1535,10 +1535,7 @@ class _MarqueeMotionState extends State<_MarqueeMotion>
                 ),
               ),
               builder: (context, child) => Transform.translate(
-                offset: Offset(
-                  initialOffset - _distance * _progress.value,
-                  0,
-                ),
+                offset: Offset(initialOffset - _distance * _progress.value, 0),
                 child: child,
               ),
             ),
@@ -1647,6 +1644,16 @@ class _Timeline extends StatefulWidget {
 
 class _TimelineState extends State<_Timeline> {
   double? _scrub;
+  bool _remaining = false;
+  @override
+  void didUpdateWidget(covariant _Timeline oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.item.id != widget.item.id) {
+      _revision++;
+      _scrub = null;
+    }
+  }
+
   int _revision = 0;
 
   Future<void> _commit(double value) async {
@@ -1689,7 +1696,9 @@ class _TimelineState extends State<_Timeline> {
                 children: [
                   SliderTheme(
                     data: SliderTheme.of(context).copyWith(
-                      trackHeight: widget.compact ? 3 : 4,
+                      trackHeight: widget.compact
+                          ? 3
+                          : (_scrub == null ? 4 : 6),
                       thumbShape: RoundSliderThumbShape(
                         enabledThumbRadius: widget.compact ? 5 : 8,
                       ),
@@ -1706,6 +1715,12 @@ class _TimelineState extends State<_Timeline> {
                       max: max,
                       semanticFormatterCallback: (value) =>
                           context.time(Duration(milliseconds: value.round())),
+                      onChangeStart: duration <= Duration.zero
+                          ? null
+                          : (start) => setState(() {
+                              _revision++;
+                              _scrub = start;
+                            }),
                       onChanged: duration <= Duration.zero
                           ? null
                           : (value) => setState(() {
@@ -1721,9 +1736,31 @@ class _TimelineState extends State<_Timeline> {
                       children: [
                         Text(
                           context.time(Duration(milliseconds: value.round())),
-                          style: context.muted,
+                          style: _scrub == null
+                              ? context.muted
+                              : context.type.bodyMedium?.copyWith(
+                                  color: context.colors.primary,
+                                  fontWeight: FontWeight.w700,
+                                ),
                         ),
-                        Text(context.time(duration), style: context.muted),
+                        InkWell(
+                          borderRadius: BorderRadius.circular(12),
+                          onTap: duration <= Duration.zero
+                              ? null
+                              : () => setState(() => _remaining = !_remaining),
+                          child: Padding(
+                            padding: const EdgeInsets.symmetric(
+                              vertical: 6,
+                              horizontal: 4,
+                            ),
+                            child: Text(
+                              _remaining && duration > Duration.zero
+                                  ? '−${context.time(duration - Duration(milliseconds: value.round()))}'
+                                  : context.time(duration),
+                              style: context.muted,
+                            ),
+                          ),
+                        ),
                       ],
                     ),
                 ],

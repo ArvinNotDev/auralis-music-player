@@ -85,6 +85,7 @@ class _LyricsPanelState extends State<_LyricsPanel> {
   bool _follow = true;
   String? _error;
   int _lastActive = -2;
+  late Stream<int> _activeLines;
 
   bool get _busy => _loading || _editing;
   bool get _current =>
@@ -99,6 +100,9 @@ class _LyricsPanelState extends State<_LyricsPanel> {
   void _setRecord(LyricsRecord? record) {
     _record = record;
     _lines = parseLrc(record?.synced ?? '');
+    _activeLines = widget.app.playback.player.positionStream
+        .map(_lineAt)
+        .distinct();
     _lastActive = -2;
   }
 
@@ -344,9 +348,12 @@ class _LyricsPanelState extends State<_LyricsPanel> {
             Expanded(
               child: RepaintBoundary(
                 child: _lines.isNotEmpty && current
-                    ? StreamBuilder<Duration>(
-                        stream: widget.app.playback.player.positionStream,
-                        initialData: widget.app.playback.player.position,
+                    ? StreamBuilder<int>(
+                        key: ObjectKey(_lines),
+                        stream: _activeLines,
+                        initialData: _lineAt(
+                          widget.app.playback.player.position,
+                        ),
                         builder: (context, snapshot) =>
                             _content(context, snapshot.data),
                       )
@@ -369,21 +376,25 @@ class _LyricsPanelState extends State<_LyricsPanel> {
     },
   );
 
-  Widget _content(BuildContext context, Duration? position) {
+  int _lineAt(Duration position) {
+    var low = 0;
+    var high = _lines.length;
+    while (low < high) {
+      final middle = (low + high) >> 1;
+      if (_lines[middle].at <= position) {
+        low = middle + 1;
+      } else {
+        high = middle;
+      }
+    }
+    return low - 1;
+  }
+
+  Widget _content(BuildContext context, int? currentLine) {
     final scroll = widget.scrollController;
     if (_lines.isNotEmpty) {
-      var low = 0;
-      var high = _lines.length;
-      while (position != null && low < high) {
-        final middle = (low + high) >> 1;
-        if (_lines[middle].at <= position) {
-          low = middle + 1;
-        } else {
-          high = middle;
-        }
-      }
-      final active = low - 1;
-      final extent = 24 + MediaQuery.textScalerOf(context).scale(22) * 2;
+      final active = currentLine ?? -1;
+      final extent = 20 + MediaQuery.textScalerOf(context).scale(22) * 2.35;
       final reduceMotion = MediaQuery.disableAnimationsOf(context);
       if (_follow && active != _lastActive) {
         _lastActive = active;
@@ -433,7 +444,8 @@ class _LyricsPanelState extends State<_LyricsPanel> {
             return Semantics(
               selected: selected,
               child: InkWell(
-                onTap: position == null
+                borderRadius: BorderRadius.circular(18),
+                onTap: currentLine == null
                     ? null
                     : () => attempt(context, () async {
                         await widget.app.playback.seekForTrack(
@@ -442,7 +454,17 @@ class _LyricsPanelState extends State<_LyricsPanel> {
                         );
                         if (mounted && !_follow) _resumeFollowing();
                       }),
-                child: Center(
+                child: AnimatedContainer(
+                  alignment: Alignment.center,
+                  duration: reduceMotion
+                      ? Duration.zero
+                      : const Duration(milliseconds: 230),
+                  decoration: BoxDecoration(
+                    borderRadius: BorderRadius.circular(18),
+                    color: context.colors.primary.withValues(
+                      alpha: selected ? .09 : 0,
+                    ),
+                  ),
                   child: Padding(
                     padding: const EdgeInsets.symmetric(horizontal: 10),
                     child: AnimatedDefaultTextStyle(

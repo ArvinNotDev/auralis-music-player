@@ -41,8 +41,9 @@ class HomePage extends StatelessWidget {
       < 22 => 'Good evening',
       _ => 'Night owl mode?',
     });
-    final byId = {for (final track in app.tracks) track.id: track};
-    final recent = app.recentIds
+    final recentIds = app.recentIds;
+    final byId = {if (recentIds.isNotEmpty) for (final track in app.tracks) track.id: track};
+    final recent = recentIds
         .map((id) => byId[id])
         .whereType<Track>()
         .toList();
@@ -82,9 +83,9 @@ class HomePage extends StatelessWidget {
               SectionTitle(context.t('Quick access')),
               LayoutBuilder(
                 builder: (context, bounds) {
-                  final columns =
-                      MediaQuery.textScalerOf(context).scale(14) > 21 ? 1 : 2;
-                  const gap = 8.0;
+                  final minTileWidth = 144.0 * (MediaQuery.textScalerOf(context).scale(14) / 14).clamp(1.0, 2.0);
+                  const gap = 10.0;
+                  final columns = ((bounds.maxWidth + gap) / (minTileWidth + gap)).floor().clamp(1, 3).toInt();
                   final width =
                       (bounds.maxWidth - gap * (columns - 1)) / columns;
                   return Wrap(
@@ -97,6 +98,7 @@ class HomePage extends StatelessWidget {
                         CollectionTab.played,
                         CollectionTab.playlists,
                         CollectionTab.albums,
+                        CollectionTab.artists,
                       ])
                         SizedBox(width: width, child: _shortcut(context, item)),
                     ],
@@ -122,12 +124,7 @@ class HomePage extends StatelessWidget {
             withoutTapFeedback(context, Card(
               margin: const EdgeInsets.fromLTRB(20, 0, 20, 4),
               child: ListTile(
-                leading: Text(
-                  context.digits(index + 1),
-                  style: context.type.titleLarge?.copyWith(
-                    color: context.colors.primary,
-                  ),
-                ),
+                leading: CircleAvatar(radius: 17, backgroundColor: context.colors.primary.withValues(alpha: .10), child: Text(context.digits(index + 1), style: context.type.titleSmall?.copyWith(color: context.colors.primary, fontWeight: FontWeight.w800))),
                 title: Text(
                   track.title,
                   maxLines: 1,

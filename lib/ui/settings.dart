@@ -168,10 +168,7 @@ class SettingsPage extends StatelessWidget {
           SectionTitle(context.t('Developer')),
           _group([
             ListTile(
-              leading: Icon(
-                Icons.code_rounded,
-                color: context.colors.primary,
-              ),
+              leading: Icon(Icons.code_rounded, color: context.colors.primary),
               title: const Text('ArvinNotDev on GitHub'),
               subtitle: Text(
                 context.t(
@@ -195,7 +192,7 @@ class SettingsPage extends StatelessWidget {
     child: Column(
       children: [
         for (final (index, item) in items.indexed) ...[
-          if (index != 0) const Divider(indent: 18, endIndent: 18),
+          if (index != 0) const Divider(height: 1, indent: 18, endIndent: 18),
           item,
         ],
       ],
@@ -209,13 +206,18 @@ class SettingsPage extends StatelessWidget {
     String? detail, [
     VoidCallback? action,
   ]) => ListTile(
-    leading: Icon(
-      icon,
-      color: action == null
+    leading: CircleAvatar(
+      radius: 19,
+      backgroundColor: context.colors.primary.withValues(alpha: .09),
+      foregroundColor: action == null
           ? context.colors.onSurfaceVariant
           : context.colors.primary,
+      child: Icon(icon, size: 21),
     ),
-    title: Text(context.t(title)),
+    title: Text(
+      context.t(title),
+      style: context.type.titleMedium?.copyWith(fontWeight: FontWeight.w600),
+    ),
     subtitle: detail == null ? null : Text(detail, style: context.muted),
     trailing: action == null
         ? null
@@ -239,9 +241,13 @@ class _BackupRestorePage extends StatefulWidget {
 class _BackupRestorePageState extends State<_BackupRestorePage> {
   bool _busy = false;
 
+  bool _exporting = false;
   Future<void> _export() async {
     if (_busy) return;
-    setState(() => _busy = true);
+    setState(() {
+      _busy = true;
+      _exporting = true;
+    });
     try {
       final bytes = await widget.app.library.exportBackup();
       if (!mounted) return;
@@ -266,7 +272,10 @@ class _BackupRestorePageState extends State<_BackupRestorePage> {
 
   Future<void> _restore() async {
     if (_busy) return;
-    setState(() => _busy = true);
+    setState(() {
+      _busy = true;
+      _exporting = false;
+    });
     try {
       final selection = await FilePicker.pickFiles(
         dialogTitle: context.t('Choose an Auralis backup'),
@@ -338,7 +347,12 @@ class _BackupRestorePageState extends State<_BackupRestorePage> {
                 leading: const Icon(Icons.file_upload_outlined),
                 title: Text(context.t('Export backup')),
                 subtitle: Text(context.t('Save a portable Auralis JSON file')),
-                trailing: const Icon(Icons.chevron_right_rounded),
+                trailing: _busy && _exporting
+                    ? const SizedBox.square(
+                        dimension: 22,
+                        child: CircularProgressIndicator(strokeWidth: 2),
+                      )
+                    : const Icon(Icons.arrow_forward_rounded),
                 enabled: !_busy,
                 onTap: _busy ? null : _export,
               ),
@@ -347,17 +361,18 @@ class _BackupRestorePageState extends State<_BackupRestorePage> {
                 leading: const Icon(Icons.file_download_outlined),
                 title: Text(context.t('Restore backup')),
                 subtitle: Text(context.t('Import an Auralis backup file')),
-                trailing: const Icon(Icons.chevron_right_rounded),
+                trailing: _busy && !_exporting
+                    ? const SizedBox.square(
+                        dimension: 22,
+                        child: CircularProgressIndicator(strokeWidth: 2),
+                      )
+                    : const Icon(Icons.arrow_forward_rounded),
                 enabled: !_busy,
                 onTap: _busy ? null : _restore,
               ),
             ],
           ),
         ),
-        if (_busy) ...[
-          const SizedBox(height: 18),
-          const Center(child: CircularProgressIndicator()),
-        ],
       ],
     ),
   );

@@ -151,7 +151,12 @@ class _QueueState extends State<_Queue> {
                     overflow: TextOverflow.ellipsis,
                   ),
                 ),
-              if (_mutating) const LinearProgressIndicator(minHeight: 2),
+              SizedBox(
+                height: 2,
+                child: _mutating
+                    ? const LinearProgressIndicator(minHeight: 2)
+                    : null,
+              ),
               const SizedBox(height: 4),
               Expanded(
                 child: ReorderableListView.builder(
@@ -169,7 +174,9 @@ class _QueueState extends State<_Queue> {
                     animation: animation,
                     child: child,
                     builder: (context, child) => Transform.scale(
-                      scale: 1 + animation.value * .025,
+                      scale: MediaQuery.disableAnimationsOf(context)
+                          ? 1.0
+                          : 1 + animation.value * .025,
                       child: Material(
                         elevation: 0,
                         color: context.colors.surface,
@@ -205,91 +212,105 @@ class _QueueState extends State<_Queue> {
                             child: Text(
                               context.t(section),
                               style: context.type.labelLarge?.copyWith(
+                                fontWeight: FontWeight.w700,
                                 color: active
                                     ? context.colors.primary
                                     : context.colors.onSurfaceVariant,
                               ),
                             ),
                           ),
-                        withoutTapFeedback(context, ListTile(
-                          selected: active,
-                          selectedTileColor: context.colors.primary.withValues(
-                            alpha: .10,
-                          ),
-                          shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(15),
-                          ),
-                          contentPadding: const EdgeInsetsDirectional.only(
-                            start: 7,
-                            end: 0,
-                          ),
-                          minLeadingWidth: 0,
-                          horizontalTitleGap: 8,
-                          leading: SizedBox.square(
-                            dimension: 40,
-                            child: Artwork(
-                              path: artworkPath(item.artUri),
-                              decodeSize: 135,
+                        withoutTapFeedback(
+                          context,
+                          ListTile(
+                            onLongPress: _mutating
+                                ? null
+                                : () => _menu(items, index),
+                            selected: active,
+                            selectedTileColor: context.colors.primary
+                                .withValues(alpha: .10),
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(15),
                             ),
-                          ),
-                          title: Text(
-                            item.title,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                          ),
-                          subtitle: Text(
-                            context.artist(item.artist),
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                          ),
-                          onTap: _mutating
-                              ? null
-                              : () => attempt(
-                                  context,
-                                  () => app.playback.skipToQueueItem(index),
-                                  error: playbackError,
-                                ),
-                          trailing: Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              if (item.duration != null &&
-                                  MediaQuery.sizeOf(context).width > 330 &&
-                                  MediaQuery.textScalerOf(context).scale(12) <
-                                      17)
-                                Text(
-                                  context.time(item.duration!),
-                                  textDirection: TextDirection.ltr,
-                                  style: context.type.bodySmall,
-                                ),
-                              LiquidIcon(
-                                tooltip: context.t('More options'),
-                                onPressed: _mutating
-                                    ? null
-                                    : () => _menu(items, index),
-                                icon: const Icon(
-                                  Icons.more_horiz_rounded,
-                                  size: 20,
-                                ),
+                            contentPadding: const EdgeInsetsDirectional.only(
+                              start: 7,
+                              end: 0,
+                            ),
+                            minLeadingWidth: 0,
+                            horizontalTitleGap: 8,
+                            leading: SizedBox.square(
+                              dimension: 40,
+                              child: Artwork(
+                                path: artworkPath(item.artUri),
+                                decodeSize: 135,
                               ),
-                              ReorderableDragStartListener(
-                                index: index,
-                                enabled: !_mutating,
-                                child: Tooltip(
-                                  message: context.t('Reorder'),
-                                  child: SizedBox(
-                                    width: 42,
-                                    height: 48,
-                                    child: Icon(
-                                      Icons.drag_handle_rounded,
-                                      size: 21,
-                                      color: context.colors.onSurfaceVariant,
+                            ),
+                            title: Text(
+                              item.title,
+                              style: context.type.titleMedium?.copyWith(
+                                fontWeight: active
+                                    ? FontWeight.w700
+                                    : FontWeight.w500,
+                                color: active
+                                    ? context.colors.primary
+                                    : context.colors.onSurface,
+                              ),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                            subtitle: Text(
+                              context.artist(item.artist),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                            onTap: _mutating
+                                ? null
+                                : () => attempt(
+                                    context,
+                                    () => app.playback.skipToQueueItem(index),
+                                    error: playbackError,
+                                  ),
+                            trailing: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                if (item.duration != null &&
+                                    MediaQuery.sizeOf(context).width > 380 &&
+                                    MediaQuery.textScalerOf(context).scale(12) <
+                                        17)
+                                  Text(
+                                    context.time(item.duration!),
+                                    textDirection: TextDirection.ltr,
+                                    style: context.type.bodySmall,
+                                  ),
+                                LiquidIcon(
+                                  tooltip: context.t('More options'),
+                                  onPressed: _mutating
+                                      ? null
+                                      : () => _menu(items, index),
+                                  icon: const Icon(
+                                    Icons.more_horiz_rounded,
+                                    size: 20,
+                                  ),
+                                ),
+                                ReorderableDragStartListener(
+                                  index: index,
+                                  enabled: !_mutating,
+                                  child: Tooltip(
+                                    message: context.t('Reorder'),
+                                    child: SizedBox(
+                                      width: 48,
+                                      height: 48,
+                                      child: Icon(
+                                        Icons.drag_handle_rounded,
+                                        size: 21,
+                                        color: context.colors.onSurfaceVariant,
+                                      ),
                                     ),
                                   ),
                                 ),
-                              ),
-                            ],
+                              ],
+                            ),
                           ),
-                        )),
+                        ),
                       ],
                     );
                   },

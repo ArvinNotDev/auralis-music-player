@@ -26,24 +26,33 @@ class TrackRow extends StatelessWidget {
   final bool showAlbum;
 
   @override
-  Widget build(BuildContext context) => StreamBuilder<MediaItem?>(
-    stream: app.playback.mediaItem,
-    initialData: app.playback.mediaItem.value,
-    builder: (context, snapshot) => StreamBuilder<bool>(
-      stream: app.playback.player.playingStream,
-      initialData: app.playback.player.playing,
-      builder: (context, playingSnapshot) {
-      final active = snapshot.data?.id == track.id;
-      final isPlaying = active && playingSnapshot.data == true;
-      return withoutTapFeedback(context, Material(
+  Widget build(BuildContext context) => StreamBuilder<bool>(
+    key: ValueKey((app, track.id)),
+    stream: app.playback.mediaItem.map((item) => item?.id == track.id).distinct(),
+    initialData: app.playback.mediaItem.value?.id == track.id,
+    builder: (context, snapshot) {
+      if (snapshot.data != true) return _tile(context, false, false);
+      return StreamBuilder<bool>(
+        stream: app.playback.player.playingStream,
+        initialData: app.playback.player.playing,
+        builder: (context, playing) => _tile(context, true, playing.data == true),
+      );
+    },
+  );
+
+  Widget _tile(BuildContext context, bool active, bool isPlaying) {
+      return Material(
         color: context.colors.surface,
-        borderRadius: BorderRadius.circular(14),
+        borderRadius: BorderRadius.circular(17),
         child: ListTile(
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(17)),
+          splashColor: Colors.transparent,
+          onLongPress: () => trackMenu(context, app, track, playlistId: playlistId),
           contentPadding: const EdgeInsetsDirectional.only(start: 8, end: 0),
           minLeadingWidth: 0,
           horizontalTitleGap: 10,
           selected: active,
-          selectedTileColor: context.colors.primary.withValues(alpha: .075),
+          selectedTileColor: context.colors.primary.withValues(alpha: .11),
           leading: SizedBox.square(
             dimension: 44,
             child: Stack(
@@ -76,7 +85,8 @@ class TrackRow extends StatelessWidget {
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
             style: context.type.titleMedium?.copyWith(
-              color: active ? context.colors.primary : null,
+              color: active ? context.colors.primary : !track.available ? context.colors.onSurfaceVariant : null,
+              fontWeight: active ? FontWeight.w700 : FontWeight.w600,
             ),
           ),
           subtitle: Text(
@@ -131,10 +141,8 @@ class TrackRow extends StatelessWidget {
             ],
           ),
         ),
-      ));
-      },
-    ),
-  );
+      );
+  }
 }
 
 SliverList songSliver(

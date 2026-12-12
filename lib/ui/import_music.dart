@@ -18,12 +18,14 @@ class _ImportPage extends StatefulWidget {
 
 class _ImportPageState extends State<_ImportPage> {
   bool _busy = false;
+  bool _lastFolder = false;
   bool _failed = false;
   int? _imported;
 
   Future<void> _import({required bool folder}) async {
     if (_busy || widget.app.importing) return;
     setState(() {
+      _lastFolder = folder;
       _busy = true;
       _failed = false;
       _imported = null;
@@ -60,10 +62,12 @@ class _ImportPageState extends State<_ImportPage> {
             const SizedBox(height: 18),
             SectionTitle(context.t('Manual import')),
             Card(
+              clipBehavior: Clip.antiAlias,
+              elevation: 0,
               child: Column(
                 children: [
                   ListTile(
-                    leading: const Icon(Icons.audio_file_outlined),
+                    leading: _sourceIcon(context, false),
                     title: Text(context.t('Choose files')),
                     subtitle: Text(
                       context.t('Choose one or more audio files.'),
@@ -73,7 +77,7 @@ class _ImportPageState extends State<_ImportPage> {
                   ),
                   const Divider(indent: 16, endIndent: 16),
                   ListTile(
-                    leading: const Icon(Icons.folder_open_rounded),
+                    leading: _sourceIcon(context, true),
                     title: Text(context.t('Choose a folder')),
                     subtitle: Text(
                       context.t('Include audio files in its subfolders.'),
@@ -85,87 +89,110 @@ class _ImportPageState extends State<_ImportPage> {
               ),
             ),
             const SizedBox(height: 15),
-            AnimatedSwitcher(
-              duration: MediaQuery.disableAnimationsOf(context)
-                  ? Duration.zero
-                  : gentle,
-              transitionBuilder: (child, animation) {
-                final motion = CurvedAnimation(
-                  parent: animation,
-                  curve: Curves.easeOutCubic,
-                );
-                return SlideTransition(
-                  position: motion.drive(
-                    Tween(begin: const Offset(0, .035), end: Offset.zero),
-                  ),
-                  child: ScaleTransition(
-                    scale: motion.drive(Tween(begin: .98, end: 1.0)),
-                    child: child,
-                  ),
-                );
-              },
-              child: busy
-                  ? Card(
-                      key: const ValueKey('progress'),
-                      child: Padding(
-                        padding: const EdgeInsets.all(16),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              context.t('Importing music…'),
-                              style: context.type.titleMedium,
-                            ),
-                            const SizedBox(height: 12),
-                            const LinearProgressIndicator(),
-                          ],
-                        ),
-                      ),
-                    )
-                  : _failed
-                  ? Card(
-                      key: const ValueKey('failure'),
-                      child: ListTile(
-                        leading: Icon(
-                          Icons.error_outline_rounded,
-                          color: context.colors.error,
-                        ),
-                        title: Text(
-                          context.t(
-                            'Music could not be imported. Check file or folder access and try again.',
+            Semantics(
+              liveRegion: true,
+              child: AnimatedSwitcher(
+                duration: MediaQuery.disableAnimationsOf(context)
+                    ? Duration.zero
+                    : gentle,
+                transitionBuilder: (child, animation) {
+                  final motion = CurvedAnimation(
+                    parent: animation,
+                    curve: Curves.easeOutCubic,
+                  );
+                  return SlideTransition(
+                    position: motion.drive(
+                      Tween(begin: const Offset(0, .035), end: Offset.zero),
+                    ),
+                    child: ScaleTransition(
+                      scale: motion.drive(Tween(begin: .98, end: 1.0)),
+                      child: child,
+                    ),
+                  );
+                },
+                child: busy
+                    ? Card(
+                        key: const ValueKey('progress'),
+                        child: Padding(
+                          padding: const EdgeInsets.all(16),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                context.t('Importing music…'),
+                                style: context.type.titleMedium,
+                              ),
+                              const SizedBox(height: 12),
+                              const LinearProgressIndicator(),
+                            ],
                           ),
                         ),
-                      ),
-                    )
-                  : _imported != null
-                  ? Card(
-                      key: ValueKey(_imported),
-                      child: ListTile(
-                        leading: Icon(
-                          _imported! > 0
-                              ? Icons.check_circle_outline_rounded
-                              : Icons.info_outline_rounded,
-                          color: context.colors.primary,
+                      )
+                    : _failed
+                    ? Card(
+                        key: const ValueKey('failure'),
+                        child: ListTile(
+                          subtitle: Align(
+                            alignment: AlignmentDirectional.centerStart,
+                            child: TextButton.icon(
+                              onPressed: busy
+                                  ? null
+                                  : () => _import(folder: _lastFolder),
+                              icon: const Icon(Icons.refresh_rounded),
+                              label: Text(context.t('Retry')),
+                            ),
+                          ),
+                          leading: Icon(
+                            Icons.error_outline_rounded,
+                            color: context.colors.error,
+                          ),
+                          title: Text(
+                            context.t(
+                              'Music could not be imported. Check file or folder access and try again.',
+                            ),
+                          ),
                         ),
-                        title: Text(context.t('Import complete')),
-                        subtitle: Text(
-                          _imported! > 0
-                              ? context.count(
-                                  _imported!,
-                                  _imported == 1 ? 'track' : 'tracks',
-                                )
-                              : context.t(
-                                  'No new tracks were added. Files may already be in your library or may be unsupported.',
-                                ),
+                      )
+                    : _imported != null
+                    ? Card(
+                        key: ValueKey(_imported),
+                        child: ListTile(
+                          leading: Icon(
+                            _imported! > 0
+                                ? Icons.check_circle_outline_rounded
+                                : Icons.info_outline_rounded,
+                            color: context.colors.primary,
+                          ),
+                          title: Text(context.t('Import complete')),
+                          subtitle: Text(
+                            _imported! > 0
+                                ? context.count(
+                                    _imported!,
+                                    _imported == 1 ? 'track' : 'tracks',
+                                  )
+                                : context.t(
+                                    'No new tracks were added. Files may already be in your library or may be unsupported.',
+                                  ),
+                          ),
                         ),
-                      ),
-                    )
-                  : const SizedBox.shrink(),
+                      )
+                    : const SizedBox.shrink(),
+              ),
             ),
           ],
         ),
       );
     },
+  );
+  Widget _sourceIcon(BuildContext context, bool folder) => CircleAvatar(
+    backgroundColor: context.colors.primary.withValues(alpha: .10),
+    foregroundColor: context.colors.primary,
+    child: _busy && _lastFolder == folder
+        ? const SizedBox.square(
+            dimension: 20,
+            child: CircularProgressIndicator(strokeWidth: 2),
+          )
+        : Icon(folder ? Icons.folder_open_rounded : Icons.audio_file_outlined),
   );
 }
 
@@ -185,7 +212,8 @@ class _DeviceScan extends StatelessWidget {
             : 'Ready for the first scan',
       AudioAccess.denied || AudioAccess.blocked =>
         'Audio access is off. You can still import files below.',
-      AudioAccess.unsupported => 'Device scanning is not available here. You can still import manually below.',
+      AudioAccess.unsupported =>
+        'Device scanning is not available here. You can still import manually below.',
       _ => 'Allow audio access to find music in Android’s media library.',
     };
     return Glass(

@@ -334,7 +334,15 @@ class _AddTracksState extends State<_AddTracks> {
   String _query = '';
   bool _saving = false;
 
+  final _input = TextEditingController();
+  @override
+  void dispose() {
+    _input.dispose();
+    super.dispose();
+  }
+
   Future<void> _add(Track track) async {
+    if (_saving) return;
     setState(() => _saving = true);
     await attempt(context, () => widget.app.addToPlaylist(widget.id, track));
     if (mounted) setState(() => _saving = false);
@@ -349,33 +357,34 @@ class _AddTracksState extends State<_AddTracks> {
               ?.map((track) => track.id)
               .toSet() ??
           const <String>{};
-      final available = widget.app.tracks
-          .where((song) => !ids.contains(song.id))
-          .toList();
-      final tracks = available
-          .where(
-            (song) =>
-                song.title.toLowerCase().contains(_query) ||
-                song.artist.toLowerCase().contains(_query),
-          )
-          .toList();
+      final tracks = <Track>[];
+      var hasAvailable = false;
+      for (final song in widget.app.tracks) {
+        if (ids.contains(song.id)) continue;
+        hasAvailable = true;
+        if (_query.isEmpty || musicSearchKey(song.title).contains(_query) || musicSearchKey(song.artist).contains(_query)) {
+          tracks.add(song);
+        }
+      }
       return Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          if (available.isNotEmpty)
+          if (hasAvailable)
             Padding(
               padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 5),
               child: TextField(
-                onChanged: (value) =>
-                    setState(() => _query = value.trim().toLowerCase()),
+                controller: _input,
+                autocorrect: false,
+                onChanged: (value) => setState(() => _query = musicSearchKey(value)),
                 textInputAction: TextInputAction.search,
                 decoration: InputDecoration(
                   prefixIcon: const Icon(Icons.search_rounded),
+                  suffixIcon: _input.text.isEmpty ? null : LiquidIcon(tooltip: context.t('Clear search'), onPressed: () { _input.clear(); setState(() => _query = ''); }, icon: const Icon(Icons.close_rounded)),
                   hintText: context.t('Search your music'),
                 ),
               ),
             ),
-          if (_saving) const LinearProgressIndicator(),
+          SizedBox(height: 3, child: _saving ? const LinearProgressIndicator() : null),
           Flexible(
             child: tracks.isEmpty
                 ? ListView(
@@ -385,14 +394,14 @@ class _AddTracksState extends State<_AddTracks> {
                       BlankState(
                         icon: Icons.library_music_outlined,
                         title: context.t(
-                          available.isNotEmpty
+                          hasAvailable
                               ? 'No results'
                               : 'Nothing here yet',
                         ),
                         detail: context.t(
                           widget.app.tracks.isEmpty
                               ? 'Choose audio files or a folder on this device to start your collection.'
-                              : available.isEmpty
+                              : !hasAvailable
                               ? 'All library tracks are already in this playlist.'
                               : 'Try a different spelling or search for another title.',
                         ),
@@ -410,7 +419,7 @@ class _AddTracksState extends State<_AddTracks> {
                         enabled: !_saving,
                         leading: SizedBox.square(
                           dimension: 43,
-                          child: Artwork(path: track.artworkPath),
+                          child: Artwork(path: track.artworkPath, decodeSize: 144),
                         ),
                         title: Text(
                           track.title,

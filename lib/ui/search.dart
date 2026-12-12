@@ -20,12 +20,7 @@ class SearchPage extends StatefulWidget {
   State<SearchPage> createState() => _SearchPageState();
 }
 
-String _foldSearchText(String text) => text
-    .toLowerCase()
-    .replaceAll('ي', 'ی')
-    .replaceAll('ك', 'ک')
-    .replaceAll('\u200c', '')
-    .trim();
+String _foldSearchText(String text) => musicSearchKey(text);
 
 class _SearchIndex {
   _SearchIndex(List<Track> tracks, List<Map<String, Object?>> playlists)
@@ -66,10 +61,15 @@ class _SearchPageState extends State<SearchPage> {
   String _query = '';
   Timer? _queryDebounce;
   _SearchIndex? _index;
+  final _focus = FocusNode();
+  final _matches = <String, String>{};
+  (_SearchIndex, String, Locale)? _lastKey;
+  (List<Track>, List<MusicGroup>, List<MusicGroup>, List<Map<String, Object?>>)? _lastResults;
 
   @override
   void dispose() {
     _queryDebounce?.cancel();
+    _focus.dispose();
     _input.dispose();
     super.dispose();
   }
@@ -81,6 +81,7 @@ class _SearchPageState extends State<SearchPage> {
     if (current == null ||
         !identical(current.trackSource, tracks) ||
         !identical(current.playlistSource, playlists)) {
+      _matches.clear();
       _index = _SearchIndex(tracks, playlists);
     }
     return _index!;
@@ -112,6 +113,7 @@ class _SearchPageState extends State<SearchPage> {
   void _clearSearch() {
     _queryDebounce?.cancel();
     _input.clear();
+    _focus.requestFocus();
     if (_query.isNotEmpty) setState(() => _query = '');
   }
 
@@ -123,19 +125,20 @@ class _SearchPageState extends State<SearchPage> {
         padding: const EdgeInsets.fromLTRB(20, 0, 20, 8),
         child: TextField(
           controller: _input,
+          focusNode: _focus,
+          autocorrect: false,
           onChanged: _queueSearch,
           onSubmitted: _submitSearch,
           textInputAction: TextInputAction.search,
           decoration: InputDecoration(
             hintText: context.t('Search your music'),
             prefixIcon: const Icon(Icons.search_rounded),
-            suffixIcon: _input.text.isEmpty
-                ? null
-                : LiquidIcon(
-                    tooltip: context.t('Clear search'),
-                    onPressed: _clearSearch,
-                    icon: const Icon(Icons.close_rounded),
-                  ),
+            suffixIcon: ValueListenableBuilder<TextEditingValue>(
+              valueListenable: _input,
+              builder: (context, value, _) => value.text.isEmpty ? const SizedBox.square(dimension: 48) : LiquidIcon(
+                tooltip: context.t('Clear search'), onPressed: _clearSearch, icon: const Icon(Icons.close_rounded),
+              ),
+            ),
           ),
         ),
       ),
@@ -158,7 +161,9 @@ class _SearchPageState extends State<SearchPage> {
     }
 
     final index = _searchIndex;
-    bool matches(String item) => _foldSearchText(item).contains(_query);
+    final key = (index, _query, Localizations.localeOf(context));
+    if (_lastKey != key) {
+    bool matches(String item) => _matches.putIfAbsent(item, () => _foldSearchText(item)).contains(_query);
     final songs = index.songs
         .where(
           (entry) =>
@@ -182,6 +187,10 @@ class _SearchPageState extends State<SearchPage> {
         .map((entry) => entry.row)
         .toList(growable: false);
 
+    _lastResults = (songs, artists, albums, playlists);
+    _lastKey = key;
+    }
+    final (songs, artists, albums, playlists) = _lastResults!;
     if (songs.isEmpty &&
         artists.isEmpty &&
         albums.isEmpty &&
@@ -194,10 +203,11 @@ class _SearchPageState extends State<SearchPage> {
     }
 
     return CustomScrollView(
+      key: ValueKey(_query),
       keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
       slivers: [
         if (songs.isNotEmpty) ...[
-          _heading(context, 'Songs'),
+          _heading(context, 'Songs', songs.length),
           SliverPadding(
             padding: pageInsets.copyWith(bottom: 0),
             sliver: songSliver(widget.app, songs, showAlbum: true),
@@ -208,7 +218,7 @@ class _SearchPageState extends State<SearchPage> {
           (CollectionTab.albums, albums),
         ])
           if (groups.isNotEmpty) ...[
-            _heading(context, tab.label),
+            _heading(context, tab.label, groups.length),
             SliverPadding(
               padding: pageInsets.copyWith(bottom: 0),
               sliver: SliverList.builder(
@@ -219,7 +229,7 @@ class _SearchPageState extends State<SearchPage> {
             ),
           ],
         if (playlists.isNotEmpty) ...[
-          _heading(context, 'Playlists'),
+          _heading(context, 'Playlists', playlists.length),
           SliverPadding(
             padding: pageInsets.copyWith(bottom: 0),
             sliver: SliverList.builder(
@@ -234,9 +244,9 @@ class _SearchPageState extends State<SearchPage> {
     );
   }
 
-  Widget _heading(BuildContext context, String label) => SliverPadding(
+  Widget _heading(BuildContext context, String label, int count) => SliverPadding(
     padding: const EdgeInsets.symmetric(horizontal: 20),
-    sliver: SliverToBoxAdapter(child: SectionTitle(context.t(label))),
+    sliver: SliverToBoxAdapter(child: SectionTitle(context.t(label), action: MetricPill(context.digits(count), active: true))),
   );
 
   Widget _empty(BuildContext context, String title, String detail) => ListView(

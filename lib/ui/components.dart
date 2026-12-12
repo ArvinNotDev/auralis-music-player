@@ -24,12 +24,36 @@ Widget withoutTapFeedback(BuildContext context, Widget child) => Theme(
   data: Theme.of(context).copyWith(
     splashFactory: NoSplash.splashFactory,
     splashColor: Colors.transparent,
-    highlightColor: Colors.transparent,
-    hoverColor: Colors.transparent,
-    focusColor: Colors.transparent,
+    highlightColor: context.colors.primary.withValues(alpha: .055),
+    hoverColor: context.colors.primary.withValues(alpha: .045),
+    focusColor: context.colors.primary.withValues(alpha: .12),
   ),
   child: child,
 );
+
+// Shared by library search, playlist filtering and numeric metadata input.
+String latinDigits(String text) => text.replaceAllMapped(RegExp('[۰-۹٠-٩]'), (m) => (m[0]!.codeUnitAt(0) & 15).toString());
+
+final _vocalization = RegExp(r'[\u0640\u064B-\u065F\u0670\u200C\u200D]');
+final _spaces = RegExp(r'\s+');
+String musicSearchKey(String text) => latinDigits(text.toLowerCase()
+    .replaceAll('ي', 'ی').replaceAll('ى','ی').replaceAll('ك', 'ک')
+    .replaceAll(_vocalization, '').replaceAll(_spaces, ' ').trim());
+
+class MetricPill extends StatelessWidget {
+  const MetricPill(this.text, {this.active = false, super.key});
+  final String text;
+  final bool active;
+  @override
+  Widget build(BuildContext context) => DecoratedBox(
+    decoration: BoxDecoration(
+      color: (active ? context.colors.primary : context.colors.onSurface).withValues(alpha: active ? .115 : .055),
+      borderRadius: BorderRadius.circular(14),
+    ),
+    child: Padding(padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+      child: Text(text, style: context.type.labelMedium?.copyWith(fontWeight: FontWeight.w700, color: active ? context.colors.primary : context.colors.onSurfaceVariant))),
+  );
+}
 
 class AmbientBackground extends StatelessWidget {
   const AmbientBackground({required this.child, super.key});
@@ -52,7 +76,9 @@ class AmbientBackground extends StatelessWidget {
               base,
             ),
             base,
+            Color.alphaBlend(colors.primary.withValues(alpha: .045), base),
           ],
+          stops: const [0, .58, 1],
         ),
       ),
       child: child,
@@ -116,13 +142,15 @@ class _EqualizerPainter extends CustomPainter {
   final Animation<double> motion;
   final Color color;
 
+  late final Paint _bar = Paint()..color = color;
+
   @override
   void paint(Canvas canvas, Size size) {
     if (size.isEmpty) return;
 
     final barWidth = size.height * .19;
     final gap = (size.width - barWidth * 3) / 2;
-    final paint = Paint()..color = color;
+    final paint = _bar;
 
     for (var index = 0; index < 3; index++) {
       final wave =
@@ -241,12 +269,14 @@ class PlaylistCover extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final paths = tracks
-        .map((track) => track.artworkPath)
-        .whereType<String>()
-        .toSet()
-        .take(4)
-        .toList();
+    final distinct = <String>{};
+    for (final track in tracks) {
+      final path = track.artworkPath;
+      if (path == null || path.isEmpty) continue;
+      distinct.add(path);
+      if (distinct.length == 4) break;
+    }
+    final paths = distinct.toList(growable: false);
     if (paths.length < 4) {
       return Artwork(
         path: paths.firstOrNull,
@@ -307,12 +337,12 @@ class PageHeader extends StatelessWidget {
                 ),
                 const SizedBox(height: 4),
               ],
-              Text(
+              Semantics(header: true, child: Text(
                 title,
-                style: context.type.headlineLarge,
+                style: context.type.headlineLarge?.copyWith(fontWeight: FontWeight.w800, height: 1.16),
                 maxLines: 2,
                 overflow: TextOverflow.ellipsis,
-              ),
+              )),
             ],
           ),
         ),
@@ -331,7 +361,7 @@ class SectionTitle extends StatelessWidget {
     padding: const EdgeInsets.only(top: 12, bottom: 8),
     child: Row(
       children: [
-        Expanded(child: Text(title, style: context.type.titleLarge)),
+        Expanded(child: Semantics(header: true, child: Text(title, style: context.type.titleLarge?.copyWith(fontWeight: FontWeight.w700)))),
         ?action,
       ],
     ),
@@ -364,8 +394,8 @@ class BlankState extends StatelessWidget {
             width: 62,
             height: 62,
             decoration: BoxDecoration(
-              color: context.colors.primary.withValues(alpha: .10),
-              borderRadius: BorderRadius.circular(19),
+              gradient: LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: [context.colors.primary.withValues(alpha: .16), context.colors.secondary.withValues(alpha: .055)]),
+              borderRadius: BorderRadius.circular(21),
             ),
             child: Icon(icon, size: 29, color: context.colors.primary),
           ),

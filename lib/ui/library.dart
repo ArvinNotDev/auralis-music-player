@@ -68,6 +68,12 @@ class _LibraryPageState extends State<LibraryPage> {
   double get _headerTop => MediaQuery.paddingOf(context).top + 5;
   double get _contentTop => _headerTop + _headerHeight + 8;
 
+  @override
+  void initState() {
+    super.initState();
+    _measureHeader();
+  }
+
   void _measureHeader() {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
@@ -90,31 +96,33 @@ class _LibraryPageState extends State<LibraryPage> {
             selected: _sort == sort,
           ),
     ]);
-    if (mounted && choice != null) setState(() => _sort = choice);
+    if (mounted && choice != null && choice != _sort) setState(() => _sort = choice);
   }
 
   List<Track> _songs() {
-    final recent = app.recentIds;
-    final rank = {for (var i = 0; i < recent.length; i++) recent[i]: i};
-    final byId = {for (final track in app.tracks) track.id: track};
+    if (tab == CollectionTab.favorites) return [...app.favorites];
+    if (tab == CollectionTab.added) {
+      return [...app.tracks]..sort((a,b) => b.importOrder.compareTo(a.importOrder));
+    }
+    if (tab == CollectionTab.recent) {
+      final byId = {for (final track in app.tracks) track.id: track};
+      return app.recentIds.map((id) => byId[id]).whereType<Track>().toList();
+    }
     int byTitle(Track a, Track b) =>
         a.title.toLowerCase().compareTo(b.title.toLowerCase());
-    final added = [...app.tracks]
-      ..sort((a, b) => b.importOrder.compareTo(a.importOrder));
-    final played = app.tracks.where((song) => song.playCount > 0).toList()
+    if (tab == CollectionTab.played) {
+      return app.tracks.where((song) => song.playCount > 0).toList()
       ..sort((a, b) {
         final count = b.playCount.compareTo(a.playCount);
         return count == 0 ? byTitle(a, b) : count;
       });
-    if (tab == CollectionTab.added) return added;
-    if (tab == CollectionTab.played) return played;
-    if (tab == CollectionTab.recent) {
-      return recent.map((id) => byId[id]).whereType<Track>().toList();
     }
-    final songs = [
-      ...(tab == CollectionTab.favorites ? app.favorites : app.tracks),
-    ];
-    if (tab == CollectionTab.favorites) return songs;
+    final rank = <String,int>{};
+    if (_sort == _Sort.recent) {
+      final recent = app.recentIds;
+      for (var i = 0; i < recent.length; i++) { rank[recent[i]] = i; }
+    }
+    final songs = [...app.tracks];
     return songs..sort((a, b) {
       final result = switch (_sort) {
         _Sort.title => byTitle(a, b),
@@ -197,6 +205,9 @@ class _LibraryPageState extends State<LibraryPage> {
                               CollectionTab.genres,
                               CollectionTab.folders,
                               CollectionTab.playlists,
+                              CollectionTab.recent,
+                              CollectionTab.added,
+                              CollectionTab.played,
                             ])
                               Padding(
                                 padding: const EdgeInsetsDirectional.only(
@@ -204,11 +215,11 @@ class _LibraryPageState extends State<LibraryPage> {
                                 ),
                                 child: ChoiceChip(
                                   label: Text(context.t(item.label)),
+                                  labelStyle: context.type.labelLarge?.copyWith(color: tab == item ? context.colors.onPrimary : context.colors.onSurfaceVariant, fontWeight: tab == item ? FontWeight.w700 : FontWeight.w500),
                                   selected: tab == item,
-                                  onSelected: (_) => widget.onTab(item),
+                                  onSelected: (value) { if (value) widget.onTab(item); },
                                   showCheckmark: false,
-                                  selectedColor: context.colors.primary
-                                      .withValues(alpha: .13),
+                                  selectedColor: context.colors.primary,
                                   side: BorderSide(
                                     color: tab == item
                                         ? context.colors.primary.withValues(
@@ -289,10 +300,7 @@ class _LibraryPageState extends State<LibraryPage> {
                   children: [
                     if (tab != CollectionTab.songs)
                       SectionTitle(context.t(tab.label)),
-                    Text(
-                      tracksCount(context, songs.length),
-                      style: context.muted,
-                    ),
+                    MetricPill(tracksCount(context, songs.length), active: true),
                     const SizedBox(height: 7),
                     Directionality(
                       textDirection: TextDirection.ltr,
