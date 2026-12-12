@@ -248,123 +248,123 @@ class _MiniPlayerState extends State<MiniPlayer> {
                     0,
                   ),
                   child: Glass(
-                      radius: 23,
-                      blur: true,
-                      elevation: true,
-                      child: Column(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Padding(
-                            padding: const EdgeInsets.fromLTRB(6, 5, 6, 3),
-                            child: Row(
-                              children: [
-                                Expanded(
-                                  child: Semantics(
-                                    button: true,
-                                    hint: context.t('Open player'),
-                                    child: LiquidPress(
-                                      radius: 14,
-                                      onTap: _open,
-                                      child: ClipRect(
-                                        child: AnimatedContainer(
-                                          duration:
-                                              _fingerDown ||
-                                                  MediaQuery.disableAnimationsOf(
-                                                    context,
-                                                  )
-                                              ? Duration.zero
-                                              : const Duration(
-                                                  milliseconds: 165,
+                    radius: 23,
+                    blur: true,
+                    elevation: true,
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Padding(
+                          padding: const EdgeInsets.fromLTRB(6, 5, 6, 3),
+                          child: Row(
+                            children: [
+                              Expanded(
+                                child: Semantics(
+                                  button: true,
+                                  hint: context.t('Open player'),
+                                  child: LiquidPress(
+                                    radius: 14,
+                                    onTap: _open,
+                                    child: ClipRect(
+                                      child: AnimatedContainer(
+                                        duration:
+                                            _fingerDown ||
+                                                MediaQuery.disableAnimationsOf(
+                                                  context,
+                                                )
+                                            ? Duration.zero
+                                            : const Duration(
+                                                milliseconds: 165,
+                                              ),
+                                        curve: Curves.easeOutCubic,
+                                        transform: Matrix4.translationValues(
+                                          _horizontalOffset,
+                                          0,
+                                          0,
+                                        ),
+                                        child: Padding(
+                                          padding: const EdgeInsets.all(4),
+                                          child: Row(
+                                            children: [
+                                              SizedBox.square(
+                                                dimension: 44,
+                                                child: Hero(
+                                                  tag: _artHero,
+                                                  child: Artwork(
+                                                    path: artworkPath(item.artUri),
+                                                    decodeSize: 176,
+                                                  ),
                                                 ),
-                                          curve: Curves.easeOutCubic,
-                                          transform: Matrix4.translationValues(
-                                            _horizontalOffset,
-                                            0,
-                                            0,
-                                          ),
-                                          child: Padding(
-                                            padding: const EdgeInsets.all(4),
-                                            child: Row(
-                                              children: [
-                                                SizedBox.square(
-                                                  dimension: 44,
-                                                  child: Hero(
-                                                    tag: _artHero,
-                                                    child: Artwork(
-                                                      path: artworkPath(item.artUri),
-                                                      decodeSize: 176,
+                                              ),
+                                              const SizedBox(width: 11),
+                                              Expanded(
+                                                child: Column(
+                                                  mainAxisSize:
+                                                      MainAxisSize.min,
+                                                  crossAxisAlignment:
+                                                      CrossAxisAlignment.start,
+                                                  children: [
+                                                    Text(
+                                                      item.title,
+                                                      maxLines: 1,
+                                                      overflow:
+                                                          TextOverflow.ellipsis,
+                                                      style: context
+                                                          .type
+                                                          .titleMedium,
                                                     ),
-                                                  ),
-                                                ),
-                                                const SizedBox(width: 11),
-                                                Expanded(
-                                                  child: Column(
-                                                    mainAxisSize:
-                                                        MainAxisSize.min,
-                                                    crossAxisAlignment:
-                                                        CrossAxisAlignment.start,
-                                                    children: [
-                                                      Text(
-                                                        item.title,
-                                                        maxLines: 1,
-                                                        overflow:
-                                                            TextOverflow.ellipsis,
-                                                        style: context
-                                                            .type
-                                                            .titleMedium,
+                                                    Text(
+                                                      context.artist(
+                                                        item.artist,
                                                       ),
-                                                      Text(
-                                                        context.artist(
-                                                          item.artist,
-                                                        ),
-                                                        maxLines: 1,
-                                                        overflow:
-                                                            TextOverflow.ellipsis,
-                                                        style: context
-                                                            .type
-                                                            .bodySmall
-                                                            ?.copyWith(
-                                                              color: context
-                                                                  .colors
-                                                                  .onSurfaceVariant,
-                                                            ),
-                                                      ),
-                                                    ],
-                                                  ),
+                                                      maxLines: 1,
+                                                      overflow:
+                                                          TextOverflow.ellipsis,
+                                                      style: context
+                                                          .type
+                                                          .bodySmall
+                                                          ?.copyWith(
+                                                            color: context
+                                                                .colors
+                                                                .onSurfaceVariant,
+                                                          ),
+                                                    ),
+                                                  ],
                                                 ),
-                                              ],
-                                            ),
+                                              ),
+                                            ],
                                           ),
                                         ),
                                       ),
                                     ),
                                   ),
                                 ),
-                                _PlayButton(app: widget.app),
-                                LiquidIcon(
-                                  tooltip: context.t('Next'),
-                                  onPressed: () => attempt(
-                                    context,
-                                    widget.app.playback.skipToNext,
-                                    error: playbackError,
-                                  ),
-                                  icon: const Icon(Icons.skip_next_rounded),
+                              ),
+                              _PlayButton(app: widget.app),
+                              LiquidIcon(
+                                tooltip: context.t('Next'),
+                                onPressed: () => attempt(
+                                  context,
+                                  widget.app.playback.skipToNext,
+                                  error: playbackError,
                                 ),
-                              ],
-                            ),
+                                icon: const Icon(Icons.skip_next_rounded),
+                              ),
+                            ],
                           ),
-                          Padding(
-                            padding: const EdgeInsets.symmetric(horizontal: 13),
-                            child: _Timeline(
-                              key: ValueKey(item.id),
-                              app: widget.app,
-                              item: item,
-                              compact: true,
-                            ),
+                        ),
+                        Padding(
+                          padding: const EdgeInsets.symmetric(horizontal: 13),
+                          child: _Timeline(
+                            key: ValueKey(item.id),
+                            app: widget.app,
+                            item: item,
+                            compact: true,
                           ),
-                        ],
-                      ),
+                        ),
+                      ],
                     ),
+                  ),
                 ),
               ),
       );
@@ -653,7 +653,7 @@ class _PlayerState extends State<_Player> {
             ),
           );
         },
-        ),
+      ),
     ),
   );
 
