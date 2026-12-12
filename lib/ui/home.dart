@@ -370,7 +370,6 @@ class _AnimatedRecentShelfState extends State<_AnimatedRecentShelf> {
             removed,
             animation,
             isPlaying: false,
-            removing: true,
           ),
           duration: duration,
         );
@@ -394,7 +393,6 @@ class _AnimatedRecentShelfState extends State<_AnimatedRecentShelf> {
               moved,
               animation,
               isPlaying: false,
-              removing: true,
             ),
             duration: duration,
           );
@@ -414,7 +412,6 @@ class _AnimatedRecentShelfState extends State<_AnimatedRecentShelf> {
               removed,
               animation,
               isPlaying: false,
-              removing: true,
             ),
             duration: duration,
           );
@@ -429,7 +426,6 @@ class _AnimatedRecentShelfState extends State<_AnimatedRecentShelf> {
     Track song,
     Animation<double> animation, {
     required bool isPlaying,
-    bool removing = false,
   }) {
     final rtl = Directionality.of(context) == TextDirection.rtl;
     final travel = rtl ? 0.24 : -0.24;
@@ -438,12 +434,12 @@ class _AnimatedRecentShelfState extends State<_AnimatedRecentShelf> {
       curve: Curves.easeOutCubic,
     );
     final slide = Tween<Offset>(
-      begin: removing ? Offset.zero : Offset(travel, 0),
-      end: removing ? Offset(travel, 0) : Offset.zero,
+      begin: Offset(travel, 0),
+      end: Offset.zero,
     ).animate(motion);
     final scale = Tween<double>(
-      begin: removing ? 1 : .96,
-      end: removing ? .96 : 1,
+      begin: .96,
+      end: 1,
     ).animate(motion);
     final width = (MediaQuery.sizeOf(context).width * .39)
         .clamp(112.0, 175.0)
