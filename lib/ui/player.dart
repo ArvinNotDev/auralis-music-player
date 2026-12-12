@@ -367,7 +367,7 @@ class _MiniPlayerState extends State<MiniPlayer> {
                     ),
                 ),
               ),
-      );;
+      );
     },
   );
 }
@@ -429,231 +429,231 @@ class _PlayerState extends State<_Player> {
   Widget build(BuildContext context) => Scaffold(
     body: AmbientBackground(
       child: StreamBuilder<MediaItem?>(
-      stream: app.playback.mediaItem,
-      initialData: app.playback.mediaItem.value,
-      builder: (context, snapshot) {
-        final item = snapshot.data;
-        final path = artworkPath(item?.artUri);
-        final previousTrack = app.playback.previousTrack;
-        final nextTrack = app.playback.nextTrack;
-        return RepaintBoundary(
-          child: SafeArea(
-            child: Column(
-              children: [
-                _header(context, item),
-                Expanded(
-                  child: LayoutBuilder(
-                    builder: (context, bounds) {
-                      if (item == null) {
-                        return ListView(
-                          padding: pageInsets,
-                          children: [
-                            BlankState(
-                              icon: Icons.headphones_rounded,
-                              title: context.t('Nothing playing'),
-                              detail: context.t(
-                                'Pick a song from your library to start listening.',
+        stream: app.playback.mediaItem,
+        initialData: app.playback.mediaItem.value,
+        builder: (context, snapshot) {
+          final item = snapshot.data;
+          final path = artworkPath(item?.artUri);
+          final previousTrack = app.playback.previousTrack;
+          final nextTrack = app.playback.nextTrack;
+          return RepaintBoundary(
+            child: SafeArea(
+              child: Column(
+                children: [
+                  _header(context, item),
+                  Expanded(
+                    child: LayoutBuilder(
+                      builder: (context, bounds) {
+                        if (item == null) {
+                          return ListView(
+                            padding: pageInsets,
+                            children: [
+                              BlankState(
+                                icon: Icons.headphones_rounded,
+                                title: context.t('Nothing playing'),
+                                detail: context.t(
+                                  'Pick a song from your library to start listening.',
+                                ),
+                                action: FilledButton(
+                                  onPressed: () => Navigator.pop(context),
+                                  child: Text(context.t('Back')),
+                                ),
                               ),
-                              action: FilledButton(
-                                onPressed: () => Navigator.pop(context),
-                                child: Text(context.t('Back')),
+                            ],
+                          );
+                        }
+                        final artSize = (bounds.maxHeight - 262)
+                            .clamp(130.0, 420.0)
+                            .toDouble();
+                        final side = (bounds.maxWidth - 44)
+                            .clamp(100.0, artSize)
+                            .toDouble();
+                        return SingleChildScrollView(
+                          padding: const EdgeInsets.fromLTRB(22, 10, 22, 16),
+                          child: Center(
+                            child: ConstrainedBox(
+                              constraints: const BoxConstraints(
+                                maxWidth: 440,
                               ),
-                            ),
-                          ],
-                        );
-                      }
-                      final artSize = (bounds.maxHeight - 262)
-                          .clamp(130.0, 420.0)
-                          .toDouble();
-                      final side = (bounds.maxWidth - 44)
-                          .clamp(100.0, artSize)
-                          .toDouble();
-                      return SingleChildScrollView(
-                        padding: const EdgeInsets.fromLTRB(22, 10, 22, 16),
-                        child: Center(
-                          child: ConstrainedBox(
-                            constraints: const BoxConstraints(
-                              maxWidth: 440,
-                            ),
-                            child: Column(
-                              crossAxisAlignment:
-                                  CrossAxisAlignment.stretch,
-                              children: [
-                                Center(
-                                  child: SizedBox.square(
-                                    dimension: side,
-                                    child: DecoratedBox(
-                                      decoration: BoxDecoration(
-                                        borderRadius:
-                                            BorderRadius.circular(24),
-                                        boxShadow: [
-                                          BoxShadow(
-                                            color: context.colors.shadow
-                                                .withValues(alpha: .26),
-                                            blurRadius: 26,
-                                            offset: const Offset(0, 12),
-                                          ),
-                                        ],
-                                      ),
-                                      child: GestureDetector(
-                                        behavior: HitTestBehavior.opaque,
-                                        onVerticalDragStart: _dragStart,
-                                        onVerticalDragUpdate: _dragUpdate,
-                                        onVerticalDragEnd: _dragEnd,
-                                        onVerticalDragCancel: () =>
-                                            _settle(0, cancel: true),
-                                        onTap: () => openLyrics(
-                                          context,
-                                          app,
-                                          item,
+                              child: Column(
+                                crossAxisAlignment:
+                                    CrossAxisAlignment.stretch,
+                                children: [
+                                  Center(
+                                    child: SizedBox.square(
+                                      dimension: side,
+                                      child: DecoratedBox(
+                                        decoration: BoxDecoration(
+                                          borderRadius:
+                                              BorderRadius.circular(24),
+                                          boxShadow: [
+                                            BoxShadow(
+                                              color: context.colors.shadow
+                                                  .withValues(alpha: .26),
+                                              blurRadius: 26,
+                                              offset: const Offset(0, 12),
+                                            ),
+                                          ],
                                         ),
-                                        child: Semantics(
-                                          button: true,
-                                          label: context.t('Open lyrics'),
-                                          child: Hero(
-                                            tag: _artHero,
-                                            child: _QueueSwipeArtwork(
-                                              itemId: item.id,
-                                              path: path,
-                                              side: side,
-                                              previousPath:
-                                                  previousTrack?.artworkPath,
-                                              nextPath:
-                                                  nextTrack?.artworkPath,
-                                              hasPrevious:
-                                                  previousTrack != null,
-                                              hasNext: nextTrack != null,
-                                              onPrevious: () => attempt(
+                                        child: GestureDetector(
+                                          behavior: HitTestBehavior.opaque,
+                                          onVerticalDragStart: _dragStart,
+                                          onVerticalDragUpdate: _dragUpdate,
+                                          onVerticalDragEnd: _dragEnd,
+                                          onVerticalDragCancel: () =>
+                                              _settle(0, cancel: true),
+                                          onTap: () => openLyrics(
+                                            context,
+                                            app,
+                                            item,
+                                          ),
+                                          child: Semantics(
+                                            button: true,
+                                            label: context.t('Open lyrics'),
+                                            child: Hero(
+                                              tag: _artHero,
+                                              child: _QueueSwipeArtwork(
+                                                itemId: item.id,
+                                                path: path,
+                                                side: side,
+                                                previousPath:
+                                                    previousTrack?.artworkPath,
+                                                nextPath:
+                                                    nextTrack?.artworkPath,
+                                                hasPrevious:
+                                                    previousTrack != null,
+                                                hasNext: nextTrack != null,
+                                                onPrevious: () => attempt(
+                                                  context,
+                                                  app.playback.skipToPreviousTrack,
+                                                  error: playbackError,
+                                                ),
+                                                onNext: () => attempt(
+                                                  context,
+                                                  app.playback.skipToNext,
+                                                  error: playbackError,
+                                                ),
+                                              ),
+                                            ),
+                                          ),
+                                        ),
+                                      ),
+                                    ),
+                                  ),
+                                  const SizedBox(height: 10),
+                                  GestureDetector(
+                                    onVerticalDragStart: _dragStart,
+                                    onVerticalDragUpdate: _dragUpdate,
+                                    onVerticalDragEnd: _dragEnd,
+                                    onVerticalDragCancel: () =>
+                                        _settle(0, cancel: true),
+                                    child: _LyricsHint(app: app, item: item),
+                                  ),
+                                  const SizedBox(height: 8),
+                                  _TrackInfo(app: app, item: item),
+                                  _PlaybackWarning(app: app),
+                                  _Timeline(
+                                    key: ValueKey(item.id),
+                                    app: app,
+                                    item: item,
+                                  ),
+                                  const SizedBox(height: 7),
+                                  Glass(
+                                    radius: 32,
+                                    blur: true,
+                                    elevation: false,
+                                    child: Padding(
+                                      padding: const EdgeInsets.symmetric(
+                                        horizontal: 4,
+                                        vertical: 7,
+                                      ),
+                                      child: Row(
+                                        mainAxisAlignment:
+                                            MainAxisAlignment.spaceEvenly,
+                                        children: [
+                                          Expanded(
+                                            child: ModeButton(
+                                              app: app,
+                                              shuffle: true,
+                                            ),
+                                          ),
+                                          Expanded(
+                                            child: LiquidIcon(
+                                              tooltip: context.t('Previous'),
+                                              onPressed: () => attempt(
                                                 context,
-                                                app.playback.skipToPreviousTrack,
+                                                app.playback.skipToPrevious,
                                                 error: playbackError,
                                               ),
-                                              onNext: () => attempt(
+                                              iconSize: 32,
+                                              icon: const Icon(
+                                                Icons.skip_previous_rounded,
+                                              ),
+                                            ),
+                                          ),
+                                          _PlayButton(app: app, large: true),
+                                          Expanded(
+                                            child: LiquidIcon(
+                                              tooltip: context.t('Next'),
+                                              onPressed: () => attempt(
                                                 context,
                                                 app.playback.skipToNext,
                                                 error: playbackError,
                                               ),
+                                              iconSize: 32,
+                                              icon: const Icon(
+                                                Icons.skip_next_rounded,
+                                              ),
                                             ),
                                           ),
-                                        ),
+                                          Expanded(
+                                            child: ModeButton(
+                                              app: app,
+                                              shuffle: false,
+                                            ),
+                                          ),
+                                        ],
                                       ),
                                     ),
                                   ),
-                                ),
-                                const SizedBox(height: 10),
-                                GestureDetector(
-                                  onVerticalDragStart: _dragStart,
-                                  onVerticalDragUpdate: _dragUpdate,
-                                  onVerticalDragEnd: _dragEnd,
-                                  onVerticalDragCancel: () =>
-                                      _settle(0, cancel: true),
-                                  child: _LyricsHint(app: app, item: item),
-                                ),
-                                const SizedBox(height: 8),
-                                _TrackInfo(app: app, item: item),
-                                _PlaybackWarning(app: app),
-                                _Timeline(
-                                  key: ValueKey(item.id),
-                                  app: app,
-                                  item: item,
-                                ),
-                                const SizedBox(height: 7),
-                                Glass(
-                                  radius: 32,
-                                  blur: true,
-                                  elevation: false,
-                                  child: Padding(
-                                    padding: const EdgeInsets.symmetric(
-                                      horizontal: 4,
-                                      vertical: 7,
-                                    ),
-                                    child: Row(
-                                      mainAxisAlignment:
-                                          MainAxisAlignment.spaceEvenly,
-                                      children: [
-                                        Expanded(
-                                          child: ModeButton(
-                                            app: app,
-                                            shuffle: true,
-                                          ),
+                                  const SizedBox(height: 8),
+                                  Row(
+                                    textDirection: TextDirection.ltr,
+                                    children: [
+                                      Expanded(
+                                        child: LiquidAction.icon(
+                                          onPressed: () => openQueue(context, app),
+                                          label: Text(context.t('Queue')),
+                                          icon: const Icon(Icons.queue_music_rounded),
+                                          secondary: true,
                                         ),
-                                        Expanded(
-                                          child: LiquidIcon(
-                                            tooltip: context.t('Previous'),
-                                            onPressed: () => attempt(
-                                              context,
-                                              app.playback.skipToPrevious,
-                                              error: playbackError,
-                                            ),
-                                            iconSize: 32,
-                                            icon: const Icon(
-                                              Icons.skip_previous_rounded,
-                                            ),
-                                          ),
+                                      ),
+                                      const SizedBox(width: 12),
+                                      Expanded(
+                                        child: LiquidAction.icon(
+                                          onPressed: () => openAudioEffects(context, app),
+                                          label: Text(context.t('Audio effects')),
+                                          icon: const Icon(Icons.equalizer_rounded),
+                                          secondary: true,
                                         ),
-                                        _PlayButton(app: app, large: true),
-                                        Expanded(
-                                          child: LiquidIcon(
-                                            tooltip: context.t('Next'),
-                                            onPressed: () => attempt(
-                                              context,
-                                              app.playback.skipToNext,
-                                              error: playbackError,
-                                            ),
-                                            iconSize: 32,
-                                            icon: const Icon(
-                                              Icons.skip_next_rounded,
-                                            ),
-                                          ),
-                                        ),
-                                        Expanded(
-                                          child: ModeButton(
-                                            app: app,
-                                            shuffle: false,
-                                          ),
-                                        ),
-                                      ],
-                                    ),
+                                      ),
+                                    ],
                                   ),
-                                ),
-                                const SizedBox(height: 8),
-                                Row(
-                                  textDirection: TextDirection.ltr,
-                                  children: [
-                                    Expanded(
-                                      child: LiquidAction.icon(
-                                        onPressed: () => openQueue(context, app),
-                                        label: Text(context.t('Queue')),
-                                        icon: const Icon(Icons.queue_music_rounded),
-                                        secondary: true,
-                                      ),
-                                    ),
-                                    const SizedBox(width: 12),
-                                    Expanded(
-                                      child: LiquidAction.icon(
-                                        onPressed: () => openAudioEffects(context, app),
-                                        label: Text(context.t('Audio effects')),
-                                        icon: const Icon(Icons.equalizer_rounded),
-                                        secondary: true,
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                                const SizedBox(height: 7),
-                              ],
+                                  const SizedBox(height: 7),
+                                ],
+                              ),
                             ),
                           ),
-                        ),
-                      );
-                    },
+                        );
+                      },
+                    ),
                   ),
-                ),
-              ],
+                ],
+              ),
             ),
-          ),
-        );
-      },
-      ),
+          );
+        },
+        ),
     ),
   );
 
