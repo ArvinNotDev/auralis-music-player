@@ -1,7 +1,6 @@
 // ignore: deprecated_member_use
 import 'dart:async';
 import 'package:flutter/material.dart';
-import 'package:flutter/physics.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 
@@ -214,21 +213,40 @@ class _MaterialShellState extends State<_MaterialShell>
   }
 }
 
-class _QuickPageScrollPhysics extends PageScrollPhysics {
-  const _QuickPageScrollPhysics({super.parent});
+const double _maxVerticalToHorizontalSwipeRatio = 0.57735026919;
+const double _pageSwipeFlingVelocity = 100;
+
+class _AngleAwareHorizontalDragGestureRecognizer
+    extends HorizontalDragGestureRecognizer {
+  double _verticalDistance = 0;
 
   @override
-  SpringDescription get spring => const SpringDescription(
-    mass: .5,
-    stiffness: 400,
-    damping: 23,
-  );
+  void addAllowedPointer(PointerDownEvent event) {
+    _verticalDistance = 0;
+    super.addAllowedPointer(event);
+  }
 
   @override
-  double get minFlingDistance => 10;
+  void handleEvent(PointerEvent event) {
+    if (event is PointerMoveEvent) {
+      _verticalDistance += event.delta.dy;
+    }
+    super.handleEvent(event);
+  }
 
   @override
-  double get minFlingVelocity => 100;
+  bool hasSufficientGlobalDistanceToAccept(
+    PointerDeviceKind pointerDeviceKind,
+    double? deviceTouchSlop,
+  ) {
+    final horizontalDistance = globalDistanceMoved.abs();
+    return super.hasSufficientGlobalDistanceToAccept(
+          pointerDeviceKind,
+          deviceTouchSlop,
+        ) &&
+        _verticalDistance.abs() <=
+            horizontalDistance * _maxVerticalToHorizontalSwipeRatio;
+  }
 }
 
 enum _Destination {
@@ -378,14 +396,58 @@ class _AuralisShellState extends State<AuralisShell>
     setState(() => _destination = destination);
   }
 
-  bool _handlePageScrollNotification(ScrollStartNotification notification) {
-    if (notification.depth == 0 &&
-        notification.dragDetails != null &&
-        _programmaticPageChange) {
-      _navigationRevision++;
-      _programmaticPageChange = false;
-    }
-    return false;
+  void _handlePageDragStart(DragStartDetails details) {
+    // A user drag takes control from any in-flight programmatic tab animation.
+    _navigationRevision++;
+    _programmaticPageChange = false;
+  }
+
+  void _handlePageDragUpdate(DragUpdateDetails details) {
+    if (!_pageController.hasClients) return;
+
+    final direction = Directionality.of(context);
+    final logicalDelta = direction == TextDirection.ltr
+        ? -(details.primaryDelta ?? 0)
+        : (details.primaryDelta ?? 0);
+    final position = _pageController.position;
+    final target = (_pageController.offset + logicalDelta).clamp(
+      position.minScrollExtent,
+      position.maxScrollExtent,
+    );
+    _pageController.jumpTo(target);
+  }
+
+  void _handlePageDragEnd(DragEndDetails details) {
+    if (!_pageController.hasClients) return;
+
+    final direction = Directionality.of(context);
+    final physicalVelocity = details.primaryVelocity ?? 0;
+    final logicalVelocity = direction == TextDirection.ltr
+        ? -physicalVelocity
+        : physicalVelocity;
+    final currentPage =
+        _pageController.page ?? _destination.index.toDouble();
+
+    final targetPage = logicalVelocity.abs() > _pageSwipeFlingVelocity
+        ? logicalVelocity > 0
+            ? currentPage.floor() + 1
+            : currentPage.ceil() - 1
+        : currentPage.round();
+
+    final targetIndex = targetPage
+        .clamp(0, _Destination.values.length - 1)
+        .toInt();
+    _select(_Destination.values[targetIndex], scrollToTop: false);
+  }
+
+  void _handlePageDragCancel() {
+    if (!_pageController.hasClients) return;
+    final currentPage =
+        _pageController.page ?? _destination.index.toDouble();
+    final targetIndex = currentPage
+        .round()
+        .clamp(0, _Destination.values.length - 1);
+    _select(_Destination.values[targetIndex], scrollToTop: false);
   }
 
   void _scrollToTop(_Destination destination) {
@@ -462,13 +524,25 @@ class _AuralisShellState extends State<AuralisShell>
           fit: StackFit.expand,
           clipBehavior: Clip.none,
           children: [
-            NotificationListener<ScrollStartNotification>(
-              onNotification: _handlePageScrollNotification,
+            RawGestureDetector(
+              gestures: <Type, GestureRecognizerFactory>{
+                _AngleAwareHorizontalDragGestureRecognizer:
+                    GestureRecognizerFactoryWithHandlers<
+                      _AngleAwareHorizontalDragGestureRecognizer
+                    >(
+                      () => _AngleAwareHorizontalDragGestureRecognizer(),
+                      (instance) {
+                        instance
+                          ..onStart = _handlePageDragStart
+                          ..onUpdate = _handlePageDragUpdate
+                          ..onEnd = _handlePageDragEnd
+                          ..onCancel = _handlePageDragCancel;
+                      },
+                    ),
+              },
               child: PageView(
                 controller: _pageController,
-                physics: const _QuickPageScrollPhysics(
-                  parent: ClampingScrollPhysics(),
-                ),
+                physics: const NeverScrollableScrollPhysics(),
                 onPageChanged: _handlePageChanged,
                 children: [
                   for (final (index, page) in pages.indexed)
