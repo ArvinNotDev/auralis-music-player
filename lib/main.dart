@@ -204,7 +204,10 @@ class _MaterialShellState extends State<_MaterialShell>
             persian: persian,
             child: Directionality(
               textDirection: persian ? TextDirection.rtl : TextDirection.ltr,
-              child: GlassQuality(realBlurEnabled: widget.glassBlurEnabled, child: navigator!),
+              child: GlassQuality(
+                realBlurEnabled: widget.glassBlurEnabled,
+                child: navigator!,
+              ),
             ),
           ),
         ),

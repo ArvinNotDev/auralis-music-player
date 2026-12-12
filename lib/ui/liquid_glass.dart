@@ -74,7 +74,7 @@ class Glass extends StatelessWidget {
   const Glass({
     required this.child,
     this.radius = 24,
-    this.elevation = true,
+    this.elevation = false,
     this.blur = false,
     this.blurSigma = 3,
     this.accented = false,
@@ -99,7 +99,8 @@ class Glass extends StatelessWidget {
     final colors = Theme.of(context).colorScheme;
     final light = colors.brightness == Brightness.light;
     final corners = BorderRadius.circular(radius);
-    final useBlur = blur && blurSigma > 0 && GlassQuality.allowsRealBlur(context);
+    final useBlur =
+        blur && blurSigma > 0 && GlassQuality.allowsRealBlur(context);
     final base = accented
         ? Color.alphaBlend(
             colors.primary.withValues(alpha: light ? .10 : .15),

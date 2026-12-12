@@ -427,6 +427,7 @@ Future<T?> sheet<T>(
       child: Glass(
         radius: 29,
         blur: true,
+        elevation: true,
         child: ConstrainedBox(
           constraints: BoxConstraints(
             maxHeight:

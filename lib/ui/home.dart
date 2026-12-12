@@ -160,6 +160,7 @@ class HomePage extends StatelessWidget {
   Widget _lead(BuildContext context, Track? song, List<Track> source) => Glass(
     radius: 31,
     blur: false,
+    elevation: false,
     accented: true,
     child: Stack(
       children: [
