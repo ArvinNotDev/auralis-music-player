@@ -1763,8 +1763,9 @@ class _TimelineState extends State<_Timeline> {
                           .toDouble())
                   .clamp(0.0, max)
                   .toDouble();
-          return Directionality(
-            textDirection: TextDirection.ltr,
+          return RepaintBoundary(
+            child: Directionality(
+              textDirection: TextDirection.ltr,
             child: Column(
               children: [
                 SliderTheme(
@@ -1808,7 +1809,8 @@ class _TimelineState extends State<_Timeline> {
                   ),
               ],
             ),
-          );
+          ),
+        );
         },
       ),
     );
