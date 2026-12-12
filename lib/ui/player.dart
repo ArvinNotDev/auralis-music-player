@@ -477,51 +477,7 @@ class _PlayerState extends State<_Player> {
         final previousTrack = app.playback.previousTrack;
         final nextTrack = app.playback.nextTrack;
         return RepaintBoundary(
-          child: Stack(
-            fit: StackFit.expand,
-            children: [
-              _Atmosphere(path: path),
-              PositionedDirectional(
-                top: 0,
-                start: 0,
-                end: 0,
-                height: MediaQuery.paddingOf(context).top + 72,
-                child: IgnorePointer(
-                  child: DecoratedBox(
-                    decoration: BoxDecoration(
-                      gradient: LinearGradient(
-                        begin: Alignment.topCenter,
-                        end: Alignment.bottomCenter,
-                        colors: [
-                          Colors.black.withValues(alpha: .52),
-                          Colors.transparent,
-                        ],
-                      ),
-                    ),
-                  ),
-                ),
-              ),
-              PositionedDirectional(
-                bottom: 0,
-                start: 0,
-                end: 0,
-                height: MediaQuery.paddingOf(context).bottom + 82,
-                child: IgnorePointer(
-                  child: DecoratedBox(
-                    decoration: BoxDecoration(
-                      gradient: LinearGradient(
-                        begin: Alignment.topCenter,
-                        end: Alignment.bottomCenter,
-                        colors: [
-                          Colors.transparent,
-                          Colors.black.withValues(alpha: .62),
-                        ],
-                      ),
-                    ),
-                  ),
-                ),
-              ),
-              SafeArea(
+          child: SafeArea(
                 child: Column(
                   children: [
                     _header(context, item),
@@ -734,9 +690,7 @@ class _PlayerState extends State<_Player> {
                     ),
                   ],
                 ),
-              ),
-            ],
-          ),
+              )
         );
       },
     ),
@@ -1028,49 +982,6 @@ class _QueueSwipeArtworkState extends State<_QueueSwipeArtwork>
       ),
     ),
   );
-}
-
-class _Atmosphere extends StatelessWidget {
-  const _Atmosphere({this.path});
-  final String? path;
-  @override
-  Widget build(BuildContext context) {
-    final colors = context.colors;
-    final base = colors.surfaceContainerLowest;
-    final artTint = Color.alphaBlend(
-      colors.secondary.withValues(alpha: .19),
-      base,
-    );
-    return RepaintBoundary(
-      child: Stack(
-        fit: StackFit.expand,
-        children: [
-          ColoredBox(color: artTint),
-          if (path != null)
-            ClipRect(
-              child: Opacity(
-                opacity: .20,
-                child: Artwork(path: path, decodeSize: 360, radius: 0),
-              ),
-            ),
-          DecoratedBox(
-            decoration: BoxDecoration(
-              gradient: LinearGradient(
-                begin: Alignment.topCenter,
-                end: Alignment.bottomCenter,
-                colors: [
-                  artTint.withValues(alpha: .90),
-                  base.withValues(alpha: .93),
-                  base,
-                ],
-                stops: const [0, .57, 1],
-              ),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
 }
 
 class _TrackInfo extends StatelessWidget {
