@@ -86,6 +86,10 @@ class _LyricsPanelState extends State<_LyricsPanel> {
   String? _error;
   int _lastActive = -2;
   late Stream<int> _activeLines;
+  double _lyricsMetricsWidth = -1;
+  String _lyricsMetricsKey = '';
+  List<double> _lyricsItemExtents = const [];
+  List<double> _lyricsLineOffsets = const [];
 
   bool get _busy => _loading || _editing;
   bool get _current =>
@@ -104,6 +108,7 @@ class _LyricsPanelState extends State<_LyricsPanel> {
         .map(_lineAt)
         .distinct();
     _lastActive = -2;
+    _lyricsMetricsWidth = -1;
   }
 
   Future<void> _load({bool initial = false}) async {
@@ -394,109 +399,186 @@ class _LyricsPanelState extends State<_LyricsPanel> {
     final scroll = widget.scrollController;
     if (_lines.isNotEmpty) {
       final active = currentLine ?? -1;
-      final extent = 20 + MediaQuery.textScalerOf(context).scale(22) * 2.35;
       final reduceMotion = MediaQuery.disableAnimationsOf(context);
-      if (_follow && active != _lastActive) {
-        _lastActive = active;
-        WidgetsBinding.instance.addPostFrameCallback((_) {
-          if (!mounted ||
-              !_follow ||
-              !_current ||
-              active != _lastActive ||
-              !scroll.hasClients)
-            return;
-          final viewport = scroll.position.viewportDimension;
-          final target = (active * extent - (viewport - extent) * .36).clamp(
-            0.0,
-            scroll.position.maxScrollExtent,
+
+      return LayoutBuilder(
+        builder: (context, constraints) {
+          const activeFontSize = 18.0;
+          const inactiveFontSize = 15.5;
+          const lineHeight = 1.3;
+          const horizontalPadding = 10.0;
+          const verticalPadding = 12.0;
+          const minimumItemHeight = 64.0;
+
+          final textScaler = MediaQuery.textScalerOf(context);
+          final baseStyle = DefaultTextStyle.of(context).style;
+          final activeStyle = baseStyle.copyWith(
+            fontSize: activeFontSize,
+            height: lineHeight,
+            fontWeight: FontWeight.w700,
+            color: context.colors.onSurface,
           );
-          if ((scroll.offset - target).abs() < 1) return;
-          if (reduceMotion) {
-            scroll.jumpTo(target);
-          } else {
-            unawaited(
-              scroll.animateTo(
-                target,
-                duration: const Duration(milliseconds: 360),
-                curve: Curves.easeInOutCubic,
-              ),
+          final inactiveStyle = baseStyle.copyWith(
+            fontSize: inactiveFontSize,
+            height: lineHeight,
+            fontWeight: FontWeight.w500,
+            color: context.colors.onSurfaceVariant,
+          );
+
+          final availableTextWidth =
+              (constraints.maxWidth - horizontalPadding * 2)
+                  .clamp(1.0, double.infinity)
+                  .toDouble();
+          final metricsKey = [
+            textScaler.scale(activeFontSize).toStringAsFixed(3),
+            textScaler.scale(inactiveFontSize).toStringAsFixed(3),
+            baseStyle.fontFamily ?? '',
+            baseStyle.letterSpacing?.toString() ?? '',
+            baseStyle.wordSpacing?.toString() ?? '',
+          ].join('|');
+
+          if ((_lyricsMetricsWidth - availableTextWidth).abs() > 0.5 ||
+              _lyricsMetricsKey != metricsKey ||
+              _lyricsItemExtents.length != _lines.length) {
+            final extents = List<double>.filled(
+              _lines.length,
+              minimumItemHeight,
             );
+            final offsets = List<double>.filled(_lines.length + 1, 0);
+
+            for (var index = 0; index < _lines.length; index++) {
+              final text = _lines[index].text.isEmpty
+                  ? '♪'
+                  : _lines[index].text;
+              final painter = TextPainter(
+                text: TextSpan(text: text, style: activeStyle),
+                textDirection: Directionality.of(context),
+                textScaler: textScaler,
+              )..layout(maxWidth: availableTextWidth);
+
+              final measuredHeight = painter.height + verticalPadding * 2;
+              extents[index] = measuredHeight < minimumItemHeight
+                  ? minimumItemHeight
+                  : measuredHeight;
+              offsets[index + 1] = offsets[index] + extents[index];
+            }
+
+            _lyricsMetricsWidth = availableTextWidth;
+            _lyricsMetricsKey = metricsKey;
+            _lyricsItemExtents = extents;
+            _lyricsLineOffsets = offsets;
           }
-        });
-      }
-      return NotificationListener<ScrollStartNotification>(
-        onNotification: (notification) {
-          if (notification.depth == 0 &&
-              notification.dragDetails != null &&
-              _follow &&
-              _current) {
-            setState(() => _follow = false);
-          }
-          return false;
-        },
-        child: ListView.builder(
-          controller: scroll,
-          itemExtent: extent,
-          itemCount: _lines.length,
-          itemBuilder: (context, index) {
-            final line = _lines[index];
-            final selected = index == active;
-            return Semantics(
-              selected: selected,
-              child: InkWell(
-                borderRadius: BorderRadius.circular(18),
-                onTap: currentLine == null
-                    ? null
-                    : () => attempt(context, () async {
-                        await widget.app.playback.seekForTrack(
-                          widget.item.id,
-                          line.at,
-                        );
-                        if (mounted && !_follow) _resumeFollowing();
-                      }),
-                child: AnimatedContainer(
-                  alignment: Alignment.center,
-                  duration: reduceMotion
-                      ? Duration.zero
-                      : const Duration(milliseconds: 230),
-                  decoration: BoxDecoration(
-                    borderRadius: BorderRadius.circular(18),
-                    color: context.colors.primary.withValues(
-                      alpha: selected ? .09 : 0,
-                    ),
+
+          final itemExtents = _lyricsItemExtents;
+          final lineOffsets = _lyricsLineOffsets;
+
+          if (_follow &&
+              active >= 0 &&
+              active < _lines.length &&
+              active != _lastActive) {
+            _lastActive = active;
+            WidgetsBinding.instance.addPostFrameCallback((_) {
+              if (!mounted ||
+                  !_follow ||
+                  !_current ||
+                  active != _lastActive ||
+                  !scroll.hasClients) {
+                return;
+              }
+
+              final viewport = scroll.position.viewportDimension;
+              final itemHeight = itemExtents[active];
+              final freeSpace = viewport > itemHeight
+                  ? viewport - itemHeight
+                  : 0.0;
+              final target =
+                  (lineOffsets[active] - freeSpace * .36)
+                      .clamp(0.0, scroll.position.maxScrollExtent)
+                      .toDouble();
+
+              if ((scroll.offset - target).abs() < 1) return;
+              if (reduceMotion) {
+                scroll.jumpTo(target);
+              } else {
+                unawaited(
+                  scroll.animateTo(
+                    target,
+                    duration: const Duration(milliseconds: 360),
+                    curve: Curves.easeInOutCubic,
                   ),
-                  child: Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 10),
-                    child: AnimatedDefaultTextStyle(
+                );
+              }
+            });
+          }
+
+          return NotificationListener<ScrollStartNotification>(
+            onNotification: (notification) {
+              if (notification.depth == 0 &&
+                  notification.dragDetails != null &&
+                  _follow &&
+                  _current) {
+                setState(() => _follow = false);
+              }
+              return false;
+            },
+            child: ListView.builder(
+              controller: scroll,
+              itemCount: _lines.length,
+              itemExtentBuilder: (index, _) => itemExtents[index],
+              itemBuilder: (context, index) {
+                final line = _lines[index];
+                final selected = index == active;
+                return Semantics(
+                  selected: selected,
+                  child: InkWell(
+                    borderRadius: BorderRadius.circular(18),
+                    onTap: currentLine == null
+                        ? null
+                        : () => attempt(context, () async {
+                            await widget.app.playback.seekForTrack(
+                              widget.item.id,
+                              line.at,
+                            );
+                            if (mounted && !_follow) _resumeFollowing();
+                          }),
+                    child: AnimatedContainer(
+                      alignment: Alignment.center,
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: horizontalPadding,
+                        vertical: verticalPadding,
+                      ),
                       duration: reduceMotion
                           ? Duration.zero
-                          : const Duration(milliseconds: 280),
+                          : const Duration(milliseconds: 230),
                       curve: Curves.easeInOutCubic,
-                      style: TextStyle(
-                        fontSize: selected ? 22 : 17,
-                        height: 1.15,
-                        fontWeight: selected
-                            ? FontWeight.w700
-                            : FontWeight.w500,
-                        color: selected
-                            ? context.colors.onSurface
-                            : context.colors.onSurfaceVariant,
+                      decoration: BoxDecoration(
+                        borderRadius: BorderRadius.circular(18),
+                        color: context.colors.primary.withValues(
+                          alpha: selected ? .09 : 0,
+                        ),
                       ),
-                      child: Text(
-                        line.text.isEmpty ? '♪' : line.text,
-                        maxLines: 2,
-                        overflow: TextOverflow.ellipsis,
-                        textAlign: TextAlign.center,
+                      child: AnimatedDefaultTextStyle(
+                        duration: reduceMotion
+                            ? Duration.zero
+                            : const Duration(milliseconds: 260),
+                        curve: Curves.easeInOutCubic,
+                        style: selected ? activeStyle : inactiveStyle,
+                        child: Text(
+                          line.text.isEmpty ? '♪' : line.text,
+                          textAlign: TextAlign.center,
+                          softWrap: true,
+                        ),
                       ),
                     ),
                   ),
-                ),
-              ),
-            );
-          },
-        ),
+                );
+              },
+            ),
+          );
+        },
       );
     }
+
     final plain = _record?.plain.trim().isNotEmpty == true
         ? _record!.plain.trim()
         : _record?.synced.trim() ?? '';
