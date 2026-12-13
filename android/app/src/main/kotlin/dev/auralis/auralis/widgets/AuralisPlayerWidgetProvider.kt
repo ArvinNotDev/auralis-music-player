@@ -10,9 +10,11 @@ import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.net.Uri
 import android.os.Build
+import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
 import android.os.SystemClock
+import android.util.TypedValue
 import android.view.KeyEvent
 import android.view.View
 import android.widget.RemoteViews
@@ -53,6 +55,16 @@ open class AuralisPlayerWidgetProvider : AppWidgetProvider() {
             renderWidget(context, appWidgetManager, appWidgetId, widgetPalette)
         }
         synchronizeEqualizerAnimation(context)
+    }
+
+    override fun onAppWidgetOptionsChanged(
+        context: Context,
+        appWidgetManager: AppWidgetManager,
+        appWidgetId: Int,
+        newOptions: Bundle,
+    ) {
+        super.onAppWidgetOptionsChanged(context, appWidgetManager, appWidgetId, newOptions)
+        renderWidget(context, appWidgetManager, appWidgetId, widgetPalette)
     }
 
     override fun onDeleted(context: Context, appWidgetIds: IntArray) {
@@ -165,13 +177,11 @@ open class AuralisPlayerWidgetProvider : AppWidgetProvider() {
             val hasTrack = title.isNotBlank()
 
             val views = RemoteViews(context.packageName, palette.layout)
+            applyResponsiveControlSizing(manager, appWidgetId, views)
             views.setTextViewText(
                 R.id.widget_title,
                 if (hasTrack) title else context.getString(R.string.widget_empty_title),
             )
-            // Selected TextViews run Android's native marquee animation when the text overflows.
-            // View.setSelected is not a @RemotableViewMethod; invoking it through
-            // RemoteViews causes the launcher to reject the widget during apply.
             views.setTextViewText(
                 R.id.widget_artist,
                 if (hasTrack) artist.ifBlank { context.getString(R.string.widget_unknown_artist) }
@@ -239,6 +249,56 @@ open class AuralisPlayerWidgetProvider : AppWidgetProvider() {
             }
 
             manager.updateAppWidget(appWidgetId, views)
+        }
+
+        private data class WidgetControlSize(
+            val sideWidth: Int,
+            val playWidth: Int,
+            val sideHeight: Int,
+            val playHeight: Int,
+            val spacing: Int,
+        )
+
+        private fun applyResponsiveControlSizing(
+            manager: AppWidgetManager,
+            appWidgetId: Int,
+            views: RemoteViews,
+        ) {
+            // RemoteViews size overrides are available from Android 12.
+            // Older versions use the compact dimensions defined in the layouts.
+            if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) return
+
+            val widgetWidthDp = manager.getAppWidgetOptions(appWidgetId).getInt(
+                AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH,
+                220,
+            ).coerceAtLeast(220)
+
+            val size = when {
+                widgetWidthDp < 240 -> WidgetControlSize(24, 32, 24, 30, 4)
+                widgetWidthDp < 260 -> WidgetControlSize(30, 38, 28, 34, 6)
+                widgetWidthDp < 280 -> WidgetControlSize(36, 44, 32, 36, 8)
+                else -> WidgetControlSize(40, 48, 36, 38, 12)
+            }
+            val dip = TypedValue.COMPLEX_UNIT_DIP
+
+            views.setViewLayoutWidth(R.id.widget_previous, size.sideWidth.toFloat(), dip)
+            views.setViewLayoutHeight(R.id.widget_previous, size.sideHeight.toFloat(), dip)
+            views.setViewLayoutMargin(
+                R.id.widget_previous,
+                RemoteViews.MARGIN_END,
+                size.spacing.toFloat(),
+                dip,
+            )
+            views.setViewLayoutWidth(R.id.widget_play_pause, size.playWidth.toFloat(), dip)
+            views.setViewLayoutHeight(R.id.widget_play_pause, size.playHeight.toFloat(), dip)
+            views.setViewLayoutWidth(R.id.widget_next, size.sideWidth.toFloat(), dip)
+            views.setViewLayoutHeight(R.id.widget_next, size.sideHeight.toFloat(), dip)
+            views.setViewLayoutMargin(
+                R.id.widget_next,
+                RemoteViews.MARGIN_START,
+                size.spacing.toFloat(),
+                dip,
+            )
         }
 
         private fun seekPendingIntent(
