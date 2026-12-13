@@ -756,6 +756,8 @@ Future<AppController> initializeApp() async {
   // A media-button broadcast can arrive before audio_service has attached its
   // Dart listener. The native widget receiver persists that cold-start request
   // so it can be replayed after the last queue has been restored.
+  // The marker is written by Android outside the Dart preferences cache.
+  await preferences.reload();
   final pendingWidgetPlay =
       preferences.getBool(_pendingWidgetPlayPreferenceKey) ?? false;
   if (pendingWidgetPlay) {
