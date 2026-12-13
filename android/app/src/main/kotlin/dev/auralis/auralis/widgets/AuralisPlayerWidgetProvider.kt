@@ -170,7 +170,8 @@ open class AuralisPlayerWidgetProvider : AppWidgetProvider() {
                 if (hasTrack) title else context.getString(R.string.widget_empty_title),
             )
             // Selected TextViews run Android's native marquee animation when the text overflows.
-            views.setBoolean(R.id.widget_title, "setSelected", true)
+            // View.setSelected is not a @RemotableViewMethod; invoking it through
+            // RemoteViews causes the launcher to reject the widget during apply.
             views.setTextViewText(
                 R.id.widget_artist,
                 if (hasTrack) artist.ifBlank { context.getString(R.string.widget_unknown_artist) }
