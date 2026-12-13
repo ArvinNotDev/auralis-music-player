@@ -154,8 +154,8 @@
             android:layout_marginEnd="6dp"
             android:max="1000"
             android:progress="0"
-            android:progressBackgroundTint="#33A5BAC8"
-            android:progressTint="#08D8E8" />
+            android:progressBackgroundTint="#667571"
+            android:progressTint="#215F5A" />
 
         <ImageButton
             android:id="@+id/widget_next"

@@ -122,6 +122,7 @@ open class AuralisPlayerWidgetProvider : AppWidgetProvider() {
             views.setInt(R.id.widget_previous, "setColorFilter", palette.secondaryAccent)
             views.setInt(R.id.widget_next, "setColorFilter", palette.secondaryAccent)
             views.setInt(R.id.widget_play_pause, "setColorFilter", palette.accent)
+            views.setInt(R.id.widget_artwork_placeholder, "setColorFilter", palette.accent)
 
             views.setTextViewText(
                 R.id.widget_title,
