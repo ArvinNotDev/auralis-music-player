@@ -21,7 +21,7 @@
             android:layout_width="16dp"
             android:layout_height="16dp"
             android:src="@drawable/ic_widget_equalizer"
-            android:contentDescription="@string/widget_brand_description" />
+            android:contentDescription="@string/widget_brand_description" android:tint="#C6A4FF" />
 
         <TextView
             android:id="@+id/widget_brand"
@@ -35,7 +35,7 @@
             android:textSize="10sp"
             android:textStyle="bold" />
 
-        <View
+        <LinearLayout
             android:layout_width="0dp"
             android:layout_height="1dp"
             android:layout_weight="1" />
@@ -79,7 +79,7 @@
                 android:layout_height="28dp"
                 android:layout_gravity="center"
                 android:src="@drawable/ic_widget_equalizer"
-                android:tint="#08D8E8"
+                android:tint="#C6A4FF"
                 android:contentDescription="@string/widget_artwork_placeholder" />
         </FrameLayout>
 
@@ -124,7 +124,7 @@
             android:contentDescription="@string/widget_play_pause"
             android:padding="13dp"
             android:scaleType="centerInside"
-            android:src="@drawable/ic_widget_play" />
+            android:src="@drawable/ic_widget_play" android:tint="#C6A4FF" />
     </LinearLayout>
 
     <LinearLayout
@@ -142,7 +142,7 @@
             android:contentDescription="@string/widget_previous"
             android:padding="7dp"
             android:scaleType="centerInside"
-            android:src="@drawable/ic_widget_previous" />
+            android:src="@drawable/ic_widget_previous" android:tint="#EDB5F2" />
 
         <ProgressBar
             android:id="@+id/widget_progress"
@@ -165,6 +165,6 @@
             android:contentDescription="@string/widget_next"
             android:padding="7dp"
             android:scaleType="centerInside"
-            android:src="@drawable/ic_widget_next" />
+            android:src="@drawable/ic_widget_next" android:tint="#EDB5F2" />
     </LinearLayout>
 </LinearLayout>

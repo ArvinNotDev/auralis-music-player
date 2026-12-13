@@ -6,7 +6,6 @@ import android.appwidget.AppWidgetProvider
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
-import android.content.res.ColorStateList
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.net.Uri
@@ -21,23 +20,19 @@ import kotlin.math.max
 import kotlin.math.min
 
 data class WidgetPalette(
-    val accent: Int,
-    val secondaryAccent: Int,
-    val foreground: Int,
-    val muted: Int,
     val layout: Int,
 )
 
 object WidgetPalettes {
-    val obsidian = WidgetPalette(0xFF08D8E8.toInt(), 0xFF83B8FF.toInt(), 0xFFEAF5FA.toInt(), 0xFFA5BAC8.toInt(), R.layout.auralis_player_widget_obsidian)
-    val amethyst = WidgetPalette(0xFFC6A4FF.toInt(), 0xFFEDB5F2.toInt(), 0xFFF3EAFB.toInt(), 0xFFC6B5D6.toInt(), R.layout.auralis_player_widget_amethyst)
-    val porcelain = WidgetPalette(0xFF215F5A.toInt(), 0xFF4C837B.toInt(), 0xFF202C2A.toInt(), 0xFF667571.toInt(), R.layout.auralis_player_widget_porcelain)
-    val sunset = WidgetPalette(0xFFFF9B72.toInt(), 0xFFFFC56B.toInt(), 0xFFFFF0E8.toInt(), 0xFFD6B6AA.toInt(), R.layout.auralis_player_widget_sunset)
-    val spotify = WidgetPalette(0xFF1ED760.toInt(), 0xFF8FE3AA.toInt(), 0xFFF5FFF6.toInt(), 0xFFA0B1A2.toInt(), R.layout.auralis_player_widget_spotify)
-    val soundCloud = WidgetPalette(0xFFFF6A1A.toInt(), 0xFFFFAE64.toInt(), 0xFFFFF3EA.toInt(), 0xFFC0B1A6.toInt(), R.layout.auralis_player_widget_soundcloud)
-    val aurora = WidgetPalette(0xFF48D8E4.toInt(), 0xFF8B9CFF.toInt(), 0xFFEAF8FF.toInt(), 0xFFA0BACB.toInt(), R.layout.auralis_player_widget_aurora)
-    val forest = WidgetPalette(0xFF88D498.toInt(), 0xFFD4C47A.toInt(), 0xFFEFF8F0.toInt(), 0xFF9FB5A5.toInt(), R.layout.auralis_player_widget_forest)
-    val roseQuartz = WidgetPalette(0xFFFF83A8.toInt(), 0xFFC7A5FF.toInt(), 0xFFFFF0F6.toInt(), 0xFFC9AFC0.toInt(), R.layout.auralis_player_widget_rose_quartz)
+    val obsidian = WidgetPalette(R.layout.auralis_player_widget_obsidian)
+    val amethyst = WidgetPalette(R.layout.auralis_player_widget_amethyst)
+    val porcelain = WidgetPalette(R.layout.auralis_player_widget_porcelain)
+    val sunset = WidgetPalette(R.layout.auralis_player_widget_sunset)
+    val spotify = WidgetPalette(R.layout.auralis_player_widget_spotify)
+    val soundCloud = WidgetPalette(R.layout.auralis_player_widget_soundcloud)
+    val aurora = WidgetPalette(R.layout.auralis_player_widget_aurora)
+    val forest = WidgetPalette(R.layout.auralis_player_widget_forest)
+    val roseQuartz = WidgetPalette(R.layout.auralis_player_widget_rose_quartz)
 }
 
 open class AuralisPlayerWidgetProvider : AppWidgetProvider() {
@@ -114,15 +109,6 @@ open class AuralisPlayerWidgetProvider : AppWidgetProvider() {
             val hasTrack = title.isNotBlank()
 
             val views = RemoteViews(context.packageName, palette.layout)
-            views.setTextColor(R.id.widget_brand, palette.accent)
-            views.setTextColor(R.id.widget_status, palette.muted)
-            views.setTextColor(R.id.widget_title, palette.foreground)
-            views.setTextColor(R.id.widget_artist, palette.muted)
-            views.setInt(R.id.widget_brand_icon, "setColorFilter", palette.accent)
-            views.setInt(R.id.widget_previous, "setColorFilter", palette.secondaryAccent)
-            views.setInt(R.id.widget_next, "setColorFilter", palette.secondaryAccent)
-            views.setInt(R.id.widget_play_pause, "setColorFilter", palette.accent)
-            views.setInt(R.id.widget_artwork_placeholder, "setColorFilter", palette.accent)
 
             views.setTextViewText(
                 R.id.widget_title,
@@ -160,18 +146,6 @@ open class AuralisPlayerWidgetProvider : AppWidgetProvider() {
                 0
             }
             views.setProgressBar(R.id.widget_progress, 1000, progress, false)
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-                views.setColorStateList(
-                    R.id.widget_progress,
-                    "setProgressTintList",
-                    ColorStateList.valueOf(palette.accent),
-                )
-                views.setColorStateList(
-                    R.id.widget_progress,
-                    "setProgressBackgroundTintList",
-                    ColorStateList.valueOf(palette.muted and 0x55FFFFFF),
-                )
-            }
 
             val openIntent = Intent(context, MainActivity::class.java).apply {
                 addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
