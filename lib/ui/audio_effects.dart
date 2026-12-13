@@ -363,3 +363,4 @@ class _AudioEffectsPageState extends State<_AudioEffectsPage> {
       ),
     );
   }
+}
