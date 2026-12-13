@@ -30,6 +30,9 @@ import java.io.InputStream
 class MainActivity : AudioServiceActivity() {
     private var mediaDiscovery: AuralisMediaDiscovery? = null
     private var notificationPermissionResult: MethodChannel.Result? = null
+    private var widgetChannel: MethodChannel? = null
+    private var widgetBridgeReady = false
+    private var pendingWidgetSeekMs: Long? = null
 
     private data class PendingSystemSound(
         val uri: Uri,
@@ -63,7 +66,52 @@ class MainActivity : AudioServiceActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         installSplashScreen()
+        captureWidgetSeek(intent)
         super.onCreate(savedInstanceState)
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        captureWidgetSeek(intent)
+    }
+
+    private fun captureWidgetSeek(intent: Intent?) {
+        if (intent?.action != AuralisPlayerWidgetProvider.ACTION_WIDGET_SEEK) return
+        val position = intent.getLongExtra(
+            AuralisPlayerWidgetProvider.EXTRA_WIDGET_SEEK_POSITION_MS,
+            -1L,
+        )
+        if (position < 0L) return
+        pendingWidgetSeekMs = position
+        dispatchPendingWidgetSeek()
+    }
+
+    private fun dispatchPendingWidgetSeek() {
+        val position = pendingWidgetSeekMs ?: return
+        val channel = widgetChannel ?: return
+        if (!widgetBridgeReady) return
+
+        pendingWidgetSeekMs = null
+        channel.invokeMethod(
+            "seekTo",
+            mapOf("positionMs" to position),
+            object : MethodChannel.Result {
+                override fun success(result: Any?) = Unit
+
+                override fun error(
+                    errorCode: String,
+                    errorMessage: String?,
+                    errorDetails: Any?,
+                ) {
+                    pendingWidgetSeekMs = position
+                }
+
+                override fun notImplemented() {
+                    pendingWidgetSeekMs = position
+                }
+            },
+        )
     }
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
@@ -81,11 +129,18 @@ class MainActivity : AudioServiceActivity() {
             }
         }
 
-        MethodChannel(
+        val widgetMethodChannel = MethodChannel(
             flutterEngine.dartExecutor.binaryMessenger,
             WIDGET_CHANNEL,
-        ).setMethodCallHandler { call, result ->
+        )
+        widgetChannel = widgetMethodChannel
+        widgetMethodChannel.setMethodCallHandler { call, result ->
             when (call.method) {
+                "widgetBridgeReady" -> {
+                    widgetBridgeReady = true
+                    dispatchPendingWidgetSeek()
+                    result.success(null)
+                }
                 "updatePlayback" -> {
                     val data = call.arguments as? Map<*, *>
                     if (data == null) {
@@ -668,6 +723,8 @@ class MainActivity : AudioServiceActivity() {
     }
 
     override fun cleanUpFlutterEngine(flutterEngine: FlutterEngine) {
+        widgetChannel = null
+        widgetBridgeReady = false
         mediaDiscovery?.close()
         mediaDiscovery = null
         pendingSystemSound?.result?.error("detached", "Host activity detached.", null)

@@ -65,6 +65,8 @@ open class AuralisPlayerWidgetProvider : AppWidgetProvider() {
     }
 
     companion object {
+        const val ACTION_WIDGET_SEEK = "dev.auralis.auralis.widgets.action.SEEK_TO"
+        const val EXTRA_WIDGET_SEEK_POSITION_MS = "dev.auralis.auralis.widgets.extra.POSITION_MS"
         private const val PREFERENCES = "auralis_home_widget"
         private const val KEY_TITLE = "title"
         private const val KEY_ARTIST = "artist"
@@ -144,21 +146,6 @@ open class AuralisPlayerWidgetProvider : AppWidgetProvider() {
                 }
             }
             synchronizeEqualizerAnimation(context)
-        }
-
-        fun updateSeekPosition(context: Context, requestedPositionMs: Long) {
-            val preferences = context.getSharedPreferences(PREFERENCES, Context.MODE_PRIVATE)
-            val duration = max(0L, preferences.getLong(KEY_DURATION, 0L))
-            val position = max(0L, if (duration > 0L) {
-                min(requestedPositionMs, duration)
-            } else {
-                requestedPositionMs
-            })
-            preferences.edit()
-                .putLong(KEY_POSITION, position)
-                .putLong(KEY_POSITION_UPDATED_AT, SystemClock.elapsedRealtime())
-                .apply()
-            updateProgressViews(context.applicationContext)
         }
 
         private fun renderWidget(
@@ -261,11 +248,16 @@ open class AuralisPlayerWidgetProvider : AppWidgetProvider() {
             } else {
                 (durationMs.toDouble() * (zoneIndex + 0.5) / SEEK_ZONE_COUNT).toLong()
             }
-            val intent = Intent(context, AuralisWidgetSeekReceiver::class.java).apply {
-                action = AuralisWidgetSeekReceiver.ACTION_SEEK_TO
-                putExtra(AuralisWidgetSeekReceiver.EXTRA_POSITION_MS, target)
+            val intent = Intent(context, MainActivity::class.java).apply {
+                action = ACTION_WIDGET_SEEK
+                addFlags(
+                    Intent.FLAG_ACTIVITY_NEW_TASK or
+                        Intent.FLAG_ACTIVITY_CLEAR_TOP or
+                        Intent.FLAG_ACTIVITY_SINGLE_TOP,
+                )
+                putExtra(EXTRA_WIDGET_SEEK_POSITION_MS, target)
             }
-            return PendingIntent.getBroadcast(
+            return PendingIntent.getActivity(
                 context,
                 500000 + (appWidgetId * SEEK_ZONE_COUNT) + zoneIndex,
                 intent,
@@ -343,23 +335,6 @@ open class AuralisPlayerWidgetProvider : AppWidgetProvider() {
             }
             animationRunnable = task
             animationHandler.post(task)
-        }
-
-        private fun updateProgressViews(context: Context) {
-            val manager = AppWidgetManager.getInstance(context)
-            val preferences = context.getSharedPreferences(PREFERENCES, Context.MODE_PRIVATE)
-            val progress = progressValue(
-                currentPosition(preferences),
-                max(0L, preferences.getLong(KEY_DURATION, 0L)),
-            )
-            providers.forEach { (providerClass, palette) ->
-                val ids = manager.getAppWidgetIds(ComponentName(context, providerClass))
-                if (ids.isNotEmpty()) {
-                    val partialViews = RemoteViews(context.packageName, palette.layout)
-                    partialViews.setProgressBar(R.id.widget_progress, 1000, progress, false)
-                    manager.partiallyUpdateAppWidget(ids, partialViews)
-                }
-            }
         }
 
         private fun currentPosition(preferences: android.content.SharedPreferences): Long {

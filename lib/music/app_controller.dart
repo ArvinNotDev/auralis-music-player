@@ -22,6 +22,26 @@ const MethodChannel _homeWidgetChannel = MethodChannel(
 
 class AppController extends ChangeNotifier {
   AppController(this.library, this.playback, this.preferences) {
+    _homeWidgetChannel.setMethodCallHandler((call) async {
+      if (call.method != 'seekTo') return null;
+      final arguments = call.arguments;
+      if (arguments is! Map) return null;
+      final rawPosition = arguments['positionMs'];
+      if (rawPosition is! num ||
+          !rawPosition.isFinite ||
+          rawPosition < 0) {
+        return null;
+      }
+      _pendingWidgetSeekMs = rawPosition.toInt();
+      _applyPendingWidgetSeekIfReady();
+      return null;
+    });
+    unawaited(
+      _homeWidgetChannel.invokeMethod<void>('widgetBridgeReady').catchError(
+        (Object _) {},
+      ),
+    );
+
     var initialQueueEvent = true;
     _queueSubscription = playback.queue.listen((items) {
       if (initialQueueEvent) {
@@ -52,6 +72,7 @@ class AppController extends ChangeNotifier {
   String? _lastWidgetTrackKey;
   bool? _lastWidgetPlaying;
   int? _lastWidgetPositionMs;
+  int? _pendingWidgetSeekMs;
   DateTime _lastWidgetUpdateAt = DateTime.fromMillisecondsSinceEpoch(0);
   bool _disposed = false;
   int _loadRevision = 0;
@@ -94,6 +115,7 @@ class AppController extends ChangeNotifier {
         : queue[index];
     _publishWidgetSnapshot(track, state);
     if (track == null) return;
+    _applyPendingWidgetSeekIfReady();
     final selectedIndex = index!;
 
     final now = DateTime.now();
@@ -152,14 +174,54 @@ class AppController extends ChangeNotifier {
     unawaited(_writeWidgetSnapshot(track, state));
   }
 
-  Future<void> _writeWidgetSnapshot(Track? track, PlaybackState state) async {
+  void _applyPendingWidgetSeekIfReady() {
+    final requestedPositionMs = _pendingWidgetSeekMs;
+    if (requestedPositionMs == null) return;
+
+    final queue = playback.currentQueue;
+    final index = playback.playbackState.value.queueIndex ??
+        playback.currentTrackIndex;
+    if (index == null || index < 0 || index >= queue.length) return;
+
+    final track = queue[index];
+    final targetPositionMs = track.durationMs > 0
+        ? requestedPositionMs.clamp(0, track.durationMs).toInt()
+        : requestedPositionMs;
+    _pendingWidgetSeekMs = null;
+
+    unawaited(() async {
+      try {
+        await playback.seekForTrack(
+          track.id,
+          Duration(milliseconds: targetPositionMs),
+        );
+        if (playback.mediaItem.value?.id != track.id) return;
+        final state = playback.playbackState.value;
+        await _writeWidgetSnapshot(
+          track,
+          state,
+          positionMs: targetPositionMs,
+        );
+        _lastWidgetPositionMs = targetPositionMs;
+        _lastWidgetUpdateAt = DateTime.now();
+      } on Object {
+        // A widget seek must not interrupt playback or the app lifecycle.
+      }
+    }());
+  }
+
+  Future<void> _writeWidgetSnapshot(
+    Track? track,
+    PlaybackState state, {
+    int? positionMs,
+  }) async {
     try {
       await _homeWidgetChannel.invokeMethod<void>('updatePlayback', {
         'title': track?.title ?? '',
         'artist': track?.artist ?? '',
         'artworkPath': track?.artworkPath ?? '',
         'durationMs': track?.durationMs ?? 0,
-        'positionMs': state.updatePosition.inMilliseconds,
+        'positionMs': positionMs ?? state.updatePosition.inMilliseconds,
         'isPlaying': state.playing,
       });
     } on Object {
@@ -629,6 +691,7 @@ class AppController extends ChangeNotifier {
   );
 
   Future<void> disposeAsync() async {
+    _homeWidgetChannel.setMethodCallHandler(null);
     _disposed = true;
     _playStatsNotifyTimer?.cancel();
     _playStatsNotifyTimer = null;
