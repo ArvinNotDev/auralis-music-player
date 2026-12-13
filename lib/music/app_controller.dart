@@ -23,10 +23,6 @@ const MethodChannel _homeWidgetChannel = MethodChannel(
 class AppController extends ChangeNotifier {
   AppController(this.library, this.playback, this.preferences) {
     _homeWidgetChannel.setMethodCallHandler((call) async {
-      if (call.method == 'togglePlayback') {
-        await togglePlaybackFromWidget();
-        return null;
-      }
       if (call.method != 'seekTo') return null;
       final arguments = call.arguments;
       if (arguments is! Map) return null;
@@ -171,29 +167,6 @@ class AppController extends ChangeNotifier {
     _lastWidgetPositionMs = positionMs;
     _lastWidgetUpdateAt = now;
     unawaited(_writeWidgetSnapshot(track, state));
-  }
-
-  Future<void> togglePlaybackFromWidget() async {
-    if (_disposed) return;
-
-    try {
-      if (playback.playbackState.value.playing) {
-        await playback.pause();
-        return;
-      }
-
-      // The widget may be the first entry point after Android killed the app.
-      // Rebuild the saved queue before sending Play to the audio handler.
-      await restoreQueue();
-      if (playback.currentQueue.isEmpty) {
-        debugPrint('Widget Play ignored: no saved track is available to resume.');
-        return;
-      }
-      await playback.play();
-    } on Object catch (error, stackTrace) {
-      debugPrint('Could not resume playback from the home widget: $error');
-      debugPrintStack(stackTrace: stackTrace);
-    }
   }
 
   void _applyPendingWidgetSeekIfReady() {
@@ -746,6 +719,8 @@ Future<AppController> initializeApp() async {
   final handler = await AudioService.init(
     builder: AuralisPlaybackHandler.new,
     config: AudioServiceConfig(
+      // Let Android wake the headless audio service for media-button actions.
+      androidResumeOnClick: true,
       androidNotificationChannelId: 'dev.auralis.music.playback.v2',
       androidNotificationChannelName: 'Auralis playback',
       androidNotificationChannelDescription:
@@ -772,8 +747,10 @@ Future<AppController> initializeApp() async {
   await playback.initAudioSession();
   await discoveryPreparation;
   await controller.load(deferSecondary: true);
-  // Do not let Android dispatch a cold-start widget command until the local
-  // library is ready, otherwise the saved track cannot be resolved yet.
+  // AudioService may start this Flutter engine headlessly from a media-button
+  // broadcast. Restore the last queue here, before any UI frame is required.
+  await controller.restoreQueue();
+  // Do not dispatch pending widget seek commands until the local library is ready.
   try {
     await _homeWidgetChannel.invokeMethod<void>('widgetBridgeReady');
   } on Object {

@@ -80,7 +80,6 @@ open class AuralisPlayerWidgetProvider : AppWidgetProvider() {
     companion object {
         const val ACTION_WIDGET_SEEK = "dev.auralis.auralis.widgets.action.SEEK_TO"
         const val EXTRA_WIDGET_SEEK_POSITION_MS = "dev.auralis.auralis.widgets.extra.POSITION_MS"
-        const val ACTION_WIDGET_PLAY_PAUSE = "dev.auralis.auralis.widgets.action.PLAY_PAUSE"
         private const val PREFERENCES = "auralis_home_widget"
         private const val KEY_TITLE = "title"
         private const val KEY_ARTIST = "artist"
@@ -235,7 +234,7 @@ open class AuralisPlayerWidgetProvider : AppWidgetProvider() {
             )
             views.setOnClickPendingIntent(
                 R.id.widget_play_pause,
-                widgetPlayPausePendingIntent(context, appWidgetId),
+                mediaButtonPendingIntent(context, appWidgetId, KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE),
             )
             views.setOnClickPendingIntent(
                 R.id.widget_next,
@@ -325,26 +324,6 @@ open class AuralisPlayerWidgetProvider : AppWidgetProvider() {
             return PendingIntent.getActivity(
                 context,
                 500000 + (appWidgetId * SEEK_ZONE_COUNT) + zoneIndex,
-                intent,
-                pendingIntentFlags(),
-            )
-        }
-
-        private fun widgetPlayPausePendingIntent(
-            context: Context,
-            appWidgetId: Int,
-        ): PendingIntent {
-            val intent = Intent(context, MainActivity::class.java).apply {
-                action = ACTION_WIDGET_PLAY_PAUSE
-                addFlags(
-                    Intent.FLAG_ACTIVITY_NEW_TASK or
-                        Intent.FLAG_ACTIVITY_CLEAR_TOP or
-                        Intent.FLAG_ACTIVITY_SINGLE_TOP,
-                )
-            }
-            return PendingIntent.getActivity(
-                context,
-                800000 + appWidgetId,
                 intent,
                 pendingIntentFlags(),
             )

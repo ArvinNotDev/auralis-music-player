@@ -33,7 +33,6 @@ class MainActivity : AudioServiceActivity() {
     private var widgetChannel: MethodChannel? = null
     private var widgetBridgeReady = false
     private var pendingWidgetSeekMs: Long? = null
-    private var pendingWidgetPlayPause = false
 
     private data class PendingSystemSound(
         val uri: Uri,
@@ -67,7 +66,7 @@ class MainActivity : AudioServiceActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         installSplashScreen()
-        captureWidgetCommand(intent)
+        captureWidgetSeek(intent)
         super.onCreate(savedInstanceState)
     }
 
@@ -75,48 +74,6 @@ class MainActivity : AudioServiceActivity() {
         super.onNewIntent(intent)
         setIntent(intent)
         captureWidgetCommand(intent)
-    }
-
-    private fun captureWidgetCommand(intent: Intent?) {
-        when (intent?.action) {
-            AuralisPlayerWidgetProvider.ACTION_WIDGET_PLAY_PAUSE -> {
-                pendingWidgetPlayPause = true
-                dispatchPendingWidgetPlayPause()
-            }
-            else -> captureWidgetSeek(intent)
-        }
-    }
-
-    private fun dispatchPendingWidgetPlayPause() {
-        val channel = widgetChannel ?: return
-        if (!widgetBridgeReady || !pendingWidgetPlayPause) return
-
-        pendingWidgetPlayPause = false
-        channel.invokeMethod(
-            "togglePlayback",
-            null,
-            object : MethodChannel.Result {
-                override fun success(result: Any?) = Unit
-
-                override fun error(
-                    errorCode: String,
-                    errorMessage: String?,
-                    errorDetails: Any?,
-                ) {
-                    android.util.Log.e(
-                        "AuralisWidget",
-                        "Could not resume playback from the widget: $errorCode $errorMessage",
-                    )
-                }
-
-                override fun notImplemented() {
-                    android.util.Log.e(
-                        "AuralisWidget",
-                        "The Flutter playback bridge does not handle widget playback.",
-                    )
-                }
-            },
-        )
     }
 
     private fun captureWidgetSeek(intent: Intent?) {
@@ -182,7 +139,6 @@ class MainActivity : AudioServiceActivity() {
                 "widgetBridgeReady" -> {
                     widgetBridgeReady = true
                     dispatchPendingWidgetSeek()
-                    dispatchPendingWidgetPlayPause()
                     result.success(null)
                 }
                 "updatePlayback" -> {
