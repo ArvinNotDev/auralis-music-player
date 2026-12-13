@@ -234,7 +234,7 @@ open class AuralisPlayerWidgetProvider : AppWidgetProvider() {
             )
             views.setOnClickPendingIntent(
                 R.id.widget_play_pause,
-                mediaButtonPendingIntent(context, appWidgetId, KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE),
+                widgetPlaybackPendingIntent(context, appWidgetId),
             )
             views.setOnClickPendingIntent(
                 R.id.widget_next,
@@ -324,6 +324,21 @@ open class AuralisPlayerWidgetProvider : AppWidgetProvider() {
             return PendingIntent.getActivity(
                 context,
                 500000 + (appWidgetId * SEEK_ZONE_COUNT) + zoneIndex,
+                intent,
+                pendingIntentFlags(),
+            )
+        }
+
+        private fun widgetPlaybackPendingIntent(
+            context: Context,
+            appWidgetId: Int,
+        ): PendingIntent {
+            val intent = Intent(context, AuralisWidgetPlaybackReceiver::class.java).apply {
+                action = AuralisWidgetPlaybackReceiver.ACTION_PLAY_PAUSE
+            }
+            return PendingIntent.getBroadcast(
+                context,
+                400000 + appWidgetId,
                 intent,
                 pendingIntentFlags(),
             )

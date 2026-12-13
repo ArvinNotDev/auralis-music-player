@@ -20,6 +20,8 @@ const MethodChannel _homeWidgetChannel = MethodChannel(
   'dev.auralis.auralis/widgets',
 );
 
+const String _pendingWidgetPlayPreferenceKey = 'widget_pending_play';
+
 class AppController extends ChangeNotifier {
   AppController(this.library, this.playback, this.preferences) {
     _homeWidgetChannel.setMethodCallHandler((call) async {
@@ -750,6 +752,20 @@ Future<AppController> initializeApp() async {
   // AudioService may start this Flutter engine headlessly from a media-button
   // broadcast. Restore the last queue here, before any UI frame is required.
   await controller.restoreQueue();
+
+  // A media-button broadcast can arrive before audio_service has attached its
+  // Dart listener. The native widget receiver persists that cold-start request
+  // so it can be replayed after the last queue has been restored.
+  final pendingWidgetPlay =
+      preferences.getBool(_pendingWidgetPlayPreferenceKey) ?? false;
+  if (pendingWidgetPlay) {
+    await preferences.remove(_pendingWidgetPlayPreferenceKey);
+    if (!playback.playbackState.value.playing &&
+        playback.currentQueue.isNotEmpty) {
+      await playback.play();
+    }
+  }
+
   // Do not dispatch pending widget seek commands until the local library is ready.
   try {
     await _homeWidgetChannel.invokeMethod<void>('widgetBridgeReady');

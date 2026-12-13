@@ -66,6 +66,9 @@
             </intent-filter>
         </receiver>
         <receiver
+            android:name=".widgets.AuralisWidgetPlaybackReceiver"
+            android:exported="false" />
+        <receiver
             android:name=".widgets.ObsidianWidgetProvider"
             android:label="@string/widget_obsidian_label"
             android:exported="true">

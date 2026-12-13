@@ -73,6 +73,7 @@ class MainActivity : AudioServiceActivity() {
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         setIntent(intent)
+        captureWidgetCommand(intent)
     }
 
     private fun captureWidgetSeek(intent: Intent?) {
