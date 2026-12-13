@@ -20,6 +20,7 @@ import dev.auralis.auralis.MainActivity
 import dev.auralis.auralis.R
 import java.io.File
 import java.io.InputStream
+import java.util.Locale
 import kotlin.math.max
 import kotlin.math.min
 
@@ -181,6 +182,8 @@ open class AuralisPlayerWidgetProvider : AppWidgetProvider() {
                 else -> R.string.widget_paused
             }
             views.setTextViewText(R.id.widget_status, context.getString(status))
+            views.setTextViewText(R.id.widget_position, formatTime(position))
+            views.setTextViewText(R.id.widget_duration, formatTime(duration))
             views.setImageViewResource(
                 R.id.widget_play_pause,
                 if (playing) R.drawable.ic_widget_pause else R.drawable.ic_widget_play,
@@ -327,6 +330,8 @@ open class AuralisPlayerWidgetProvider : AppWidgetProvider() {
                                 equalizerFrames[animationFrame],
                             )
                             partialViews.setProgressBar(R.id.widget_progress, 1000, progress, false)
+                            partialViews.setTextViewText(R.id.widget_position, formatTime(position))
+                            partialViews.setTextViewText(R.id.widget_duration, formatTime(duration))
                             manager.partiallyUpdateAppWidget(ids, partialViews)
                         }
                     }
@@ -345,6 +350,23 @@ open class AuralisPlayerWidgetProvider : AppWidgetProvider() {
             val duration = max(0L, preferences.getLong(KEY_DURATION, 0L))
             val extrapolated = savedPosition + elapsed
             return if (duration > 0L) min(extrapolated, duration) else extrapolated
+        }
+
+        private fun formatTime(positionMs: Long): String {
+            val totalSeconds = max(0L, positionMs) / 1000L
+            val seconds = totalSeconds % 60L
+            val totalMinutes = totalSeconds / 60L
+            return if (totalMinutes >= 60L) {
+                String.format(
+                    Locale.US,
+                    "%d:%02d:%02d",
+                    totalMinutes / 60L,
+                    totalMinutes % 60L,
+                    seconds,
+                )
+            } else {
+                String.format(Locale.US, "%d:%02d", totalMinutes, seconds)
+            }
         }
 
         private fun progressValue(positionMs: Long, durationMs: Long): Int {
@@ -398,8 +420,13 @@ private object WidgetArtworkCache {
 
     @Synchronized
     fun load(context: Context, path: String): Bitmap? {
-        if (path.isBlank()) return null
-        if (cachedPath == path) return cachedBitmap
+        if (path.isBlank()) {
+            cachedPath = null
+            cachedBitmap = null
+            return null
+        }
+        // Retry failed decodes: media artwork may become readable after the first update.
+        if (cachedPath == path && cachedBitmap != null) return cachedBitmap
 
         cachedPath = path
         cachedBitmap = null
@@ -427,6 +454,10 @@ private object WidgetArtworkCache {
             cachedBitmap = bitmap
             return bitmap
         } catch (_: Exception) {
+            cachedBitmap = null
+            return null
+        } catch (_: OutOfMemoryError) {
+            cachedBitmap = null
             return null
         }
     }
