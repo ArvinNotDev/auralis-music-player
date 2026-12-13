@@ -50,4 +50,5 @@ flutter {
 
 dependencies {
     implementation("androidx.core:core-splashscreen:1.2.0")
+    implementation("androidx.media:media:1.6.0")
 }

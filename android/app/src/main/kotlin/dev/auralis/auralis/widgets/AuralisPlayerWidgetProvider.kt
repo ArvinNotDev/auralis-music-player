@@ -10,7 +10,11 @@ import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.net.Uri
 import android.os.Build
+import android.os.Handler
+import android.os.Looper
+import android.os.SystemClock
 import android.view.KeyEvent
+import android.view.View
 import android.widget.RemoteViews
 import dev.auralis.auralis.MainActivity
 import dev.auralis.auralis.R
@@ -47,6 +51,17 @@ open class AuralisPlayerWidgetProvider : AppWidgetProvider() {
         appWidgetIds.forEach { appWidgetId ->
             renderWidget(context, appWidgetManager, appWidgetId, widgetPalette)
         }
+        synchronizeEqualizerAnimation(context)
+    }
+
+    override fun onDeleted(context: Context, appWidgetIds: IntArray) {
+        super.onDeleted(context, appWidgetIds)
+        synchronizeEqualizerAnimation(context)
+    }
+
+    override fun onDisabled(context: Context) {
+        super.onDisabled(context)
+        synchronizeEqualizerAnimation(context)
     }
 
     companion object {
@@ -56,7 +71,43 @@ open class AuralisPlayerWidgetProvider : AppWidgetProvider() {
         private const val KEY_ARTWORK = "artwork"
         private const val KEY_DURATION = "duration"
         private const val KEY_POSITION = "position"
+        private const val KEY_POSITION_UPDATED_AT = "position_updated_at"
         private const val KEY_PLAYING = "playing"
+        private const val SEEK_ZONE_COUNT = 20
+        private const val ANIMATION_INTERVAL_MS = 620L
+
+        private val equalizerFrames = intArrayOf(
+            R.drawable.widget_eq_frame_1,
+            R.drawable.widget_eq_frame_2,
+            R.drawable.widget_eq_frame_3,
+            R.drawable.widget_eq_frame_4,
+        )
+        private val seekZoneIds = intArrayOf(
+            R.id.widget_seek_zone_00,
+            R.id.widget_seek_zone_01,
+            R.id.widget_seek_zone_02,
+            R.id.widget_seek_zone_03,
+            R.id.widget_seek_zone_04,
+            R.id.widget_seek_zone_05,
+            R.id.widget_seek_zone_06,
+            R.id.widget_seek_zone_07,
+            R.id.widget_seek_zone_08,
+            R.id.widget_seek_zone_09,
+            R.id.widget_seek_zone_10,
+            R.id.widget_seek_zone_11,
+            R.id.widget_seek_zone_12,
+            R.id.widget_seek_zone_13,
+            R.id.widget_seek_zone_14,
+            R.id.widget_seek_zone_15,
+            R.id.widget_seek_zone_16,
+            R.id.widget_seek_zone_17,
+            R.id.widget_seek_zone_18,
+            R.id.widget_seek_zone_19,
+        )
+
+        private val animationHandler = Handler(Looper.getMainLooper())
+        private var animationRunnable: Runnable? = null
+        private var animationFrame = 0
 
         private val providers: List<Pair<Class<out AuralisPlayerWidgetProvider>, WidgetPalette>> = listOf(
             Pair(ObsidianWidgetProvider::class.java, WidgetPalettes.obsidian),
@@ -81,6 +132,7 @@ open class AuralisPlayerWidgetProvider : AppWidgetProvider() {
                 .putString(KEY_ARTWORK, data["artworkPath"] as? String ?: "")
                 .putLong(KEY_DURATION, duration)
                 .putLong(KEY_POSITION, position)
+                .putLong(KEY_POSITION_UPDATED_AT, SystemClock.elapsedRealtime())
                 .putBoolean(KEY_PLAYING, data["isPlaying"] as? Boolean ?: false)
                 .apply()
 
@@ -91,6 +143,22 @@ open class AuralisPlayerWidgetProvider : AppWidgetProvider() {
                     renderWidget(context, manager, appWidgetId, entry.second)
                 }
             }
+            synchronizeEqualizerAnimation(context)
+        }
+
+        fun updateSeekPosition(context: Context, requestedPositionMs: Long) {
+            val preferences = context.getSharedPreferences(PREFERENCES, Context.MODE_PRIVATE)
+            val duration = max(0L, preferences.getLong(KEY_DURATION, 0L))
+            val position = max(0L, if (duration > 0L) {
+                min(requestedPositionMs, duration)
+            } else {
+                requestedPositionMs
+            })
+            preferences.edit()
+                .putLong(KEY_POSITION, position)
+                .putLong(KEY_POSITION_UPDATED_AT, SystemClock.elapsedRealtime())
+                .apply()
+            updateProgressViews(context.applicationContext)
         }
 
         private fun renderWidget(
@@ -104,16 +172,17 @@ open class AuralisPlayerWidgetProvider : AppWidgetProvider() {
             val artist = preferences.getString(KEY_ARTIST, "").orEmpty()
             val artworkPath = preferences.getString(KEY_ARTWORK, "").orEmpty()
             val duration = preferences.getLong(KEY_DURATION, 0L)
-            val position = preferences.getLong(KEY_POSITION, 0L)
+            val position = currentPosition(preferences)
             val playing = preferences.getBoolean(KEY_PLAYING, false)
             val hasTrack = title.isNotBlank()
 
             val views = RemoteViews(context.packageName, palette.layout)
-
             views.setTextViewText(
                 R.id.widget_title,
                 if (hasTrack) title else context.getString(R.string.widget_empty_title),
             )
+            // Selected TextViews run Android's native marquee animation when the text overflows.
+            views.setBoolean(R.id.widget_title, "setSelected", true)
             views.setTextViewText(
                 R.id.widget_artist,
                 if (hasTrack) artist.ifBlank { context.getString(R.string.widget_unknown_artist) }
@@ -129,22 +198,23 @@ open class AuralisPlayerWidgetProvider : AppWidgetProvider() {
                 R.id.widget_play_pause,
                 if (playing) R.drawable.ic_widget_pause else R.drawable.ic_widget_play,
             )
+            views.setImageViewResource(R.id.widget_equalizer, equalizerFrames[0])
+            views.setViewVisibility(
+                R.id.widget_equalizer,
+                if (playing && hasTrack) View.VISIBLE else View.GONE,
+            )
 
             val bitmap = WidgetArtworkCache.load(context, artworkPath)
             if (bitmap == null) {
-                views.setViewVisibility(R.id.widget_artwork, android.view.View.GONE)
-                views.setViewVisibility(R.id.widget_artwork_placeholder, android.view.View.VISIBLE)
+                views.setViewVisibility(R.id.widget_artwork, View.GONE)
+                views.setViewVisibility(R.id.widget_artwork_placeholder, View.VISIBLE)
             } else {
                 views.setImageViewBitmap(R.id.widget_artwork, bitmap)
-                views.setViewVisibility(R.id.widget_artwork, android.view.View.VISIBLE)
-                views.setViewVisibility(R.id.widget_artwork_placeholder, android.view.View.GONE)
+                views.setViewVisibility(R.id.widget_artwork, View.VISIBLE)
+                views.setViewVisibility(R.id.widget_artwork_placeholder, View.GONE)
             }
 
-            val progress = if (duration > 0L) {
-                ((position.coerceAtMost(duration).toDouble() / duration.toDouble()) * 1000.0).toInt()
-            } else {
-                0
-            }
+            val progress = progressValue(position, duration)
             views.setProgressBar(R.id.widget_progress, 1000, progress, false)
 
             val openIntent = Intent(context, MainActivity::class.java).apply {
@@ -170,7 +240,37 @@ open class AuralisPlayerWidgetProvider : AppWidgetProvider() {
                 mediaButtonPendingIntent(context, appWidgetId, KeyEvent.KEYCODE_MEDIA_NEXT),
             )
 
+            seekZoneIds.forEachIndexed { index, viewId ->
+                views.setOnClickPendingIntent(
+                    viewId,
+                    seekPendingIntent(context, appWidgetId, index, duration),
+                )
+            }
+
             manager.updateAppWidget(appWidgetId, views)
+        }
+
+        private fun seekPendingIntent(
+            context: Context,
+            appWidgetId: Int,
+            zoneIndex: Int,
+            durationMs: Long,
+        ): PendingIntent {
+            val target = if (durationMs <= 0L) {
+                0L
+            } else {
+                (durationMs.toDouble() * (zoneIndex + 0.5) / SEEK_ZONE_COUNT).toLong()
+            }
+            val intent = Intent(context, AuralisWidgetSeekReceiver::class.java).apply {
+                action = AuralisWidgetSeekReceiver.ACTION_SEEK_TO
+                putExtra(AuralisWidgetSeekReceiver.EXTRA_POSITION_MS, target)
+            }
+            return PendingIntent.getBroadcast(
+                context,
+                500000 + (appWidgetId * SEEK_ZONE_COUNT) + zoneIndex,
+                intent,
+                pendingIntentFlags(),
+            )
         }
 
         private fun mediaButtonPendingIntent(
@@ -192,6 +292,90 @@ open class AuralisPlayerWidgetProvider : AppWidgetProvider() {
                 intent,
                 pendingIntentFlags(),
             )
+        }
+
+        private fun synchronizeEqualizerAnimation(context: Context) {
+            val appContext = context.applicationContext
+            val preferences = appContext.getSharedPreferences(PREFERENCES, Context.MODE_PRIVATE)
+            val manager = AppWidgetManager.getInstance(appContext)
+            val hasWidgets = providers.any { (providerClass, _) ->
+                manager.getAppWidgetIds(ComponentName(appContext, providerClass)).isNotEmpty()
+            }
+            val shouldAnimate = preferences.getBoolean(KEY_PLAYING, false) && hasWidgets
+            if (!shouldAnimate) {
+                animationRunnable?.let(animationHandler::removeCallbacks)
+                animationRunnable = null
+                return
+            }
+            if (animationRunnable != null) return
+
+            val task = object : Runnable {
+                override fun run() {
+                    val currentPreferences = appContext.getSharedPreferences(
+                        PREFERENCES,
+                        Context.MODE_PRIVATE,
+                    )
+                    val stillPlaying = currentPreferences.getBoolean(KEY_PLAYING, false)
+                    if (!stillPlaying) {
+                        animationRunnable = null
+                        return
+                    }
+
+                    animationFrame = (animationFrame + 1) % equalizerFrames.size
+                    val position = currentPosition(currentPreferences)
+                    val duration = max(0L, currentPreferences.getLong(KEY_DURATION, 0L))
+                    val progress = progressValue(position, duration)
+
+                    providers.forEach { (providerClass, palette) ->
+                        val ids = manager.getAppWidgetIds(ComponentName(appContext, providerClass))
+                        if (ids.isNotEmpty()) {
+                            val partialViews = RemoteViews(appContext.packageName, palette.layout)
+                            partialViews.setImageViewResource(
+                                R.id.widget_equalizer,
+                                equalizerFrames[animationFrame],
+                            )
+                            partialViews.setProgressBar(R.id.widget_progress, 1000, progress, false)
+                            manager.partiallyUpdateAppWidget(ids, partialViews)
+                        }
+                    }
+                    animationHandler.postDelayed(this, ANIMATION_INTERVAL_MS)
+                }
+            }
+            animationRunnable = task
+            animationHandler.post(task)
+        }
+
+        private fun updateProgressViews(context: Context) {
+            val manager = AppWidgetManager.getInstance(context)
+            val preferences = context.getSharedPreferences(PREFERENCES, Context.MODE_PRIVATE)
+            val progress = progressValue(
+                currentPosition(preferences),
+                max(0L, preferences.getLong(KEY_DURATION, 0L)),
+            )
+            providers.forEach { (providerClass, palette) ->
+                val ids = manager.getAppWidgetIds(ComponentName(context, providerClass))
+                if (ids.isNotEmpty()) {
+                    val partialViews = RemoteViews(context.packageName, palette.layout)
+                    partialViews.setProgressBar(R.id.widget_progress, 1000, progress, false)
+                    manager.partiallyUpdateAppWidget(ids, partialViews)
+                }
+            }
+        }
+
+        private fun currentPosition(preferences: android.content.SharedPreferences): Long {
+            val savedPosition = max(0L, preferences.getLong(KEY_POSITION, 0L))
+            if (!preferences.getBoolean(KEY_PLAYING, false)) return savedPosition
+            val updatedAt = preferences.getLong(KEY_POSITION_UPDATED_AT, 0L)
+            val elapsed = max(0L, SystemClock.elapsedRealtime() - updatedAt)
+            val duration = max(0L, preferences.getLong(KEY_DURATION, 0L))
+            val extrapolated = savedPosition + elapsed
+            return if (duration > 0L) min(extrapolated, duration) else extrapolated
+        }
+
+        private fun progressValue(positionMs: Long, durationMs: Long): Int {
+            if (durationMs <= 0L) return 0
+            return ((min(max(0L, positionMs), durationMs).toDouble() /
+                durationMs.toDouble()) * 1000.0).toInt().coerceIn(0, 1000)
         }
 
         private fun pendingIntentFlags(): Int =
