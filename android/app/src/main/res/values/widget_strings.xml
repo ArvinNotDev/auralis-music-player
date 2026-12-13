@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="widget_description">Auralis music player controls in this color theme.</string>
+    <string name="widget_brand_description">Auralis</string>
+    <string name="widget_empty_title">Nothing playing</string>
+    <string name="widget_empty_artist">Open Auralis and choose a track</string>
+    <string name="widget_unknown_artist">Unknown artist</string>
+    <string name="widget_ready">READY</string>
+    <string name="widget_playing">PLAYING</string>
+    <string name="widget_paused">PAUSED</string>
+    <string name="widget_artwork_placeholder">Music artwork</string>
+    <string name="widget_play_pause">Play or pause</string>
+    <string name="widget_previous">Previous track</string>
+    <string name="widget_next">Next track</string>
+    <string name="widget_obsidian_label">Auralis · Obsidian</string>
+    <string name="widget_amethyst_label">Auralis · Amethyst</string>
+    <string name="widget_porcelain_label">Auralis · Porcelain</string>
+    <string name="widget_sunset_label">Auralis · Sunset</string>
+    <string name="widget_spotify_label">Auralis · Spotify</string>
+    <string name="widget_soundcloud_label">Auralis · SoundCloud</string>
+    <string name="widget_aurora_label">Auralis · Aurora</string>
+    <string name="widget_forest_label">Auralis · Forest</string>
+    <string name="widget_rose_quartz_label">Auralis · Rose Quartz</string>
+</resources>

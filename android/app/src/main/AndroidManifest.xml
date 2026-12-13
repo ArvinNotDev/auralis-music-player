@@ -65,6 +65,105 @@
                 <action android:name="android.intent.action.MEDIA_BUTTON" />
             </intent-filter>
         </receiver>
+        <receiver
+            android:name=".widgets.ObsidianWidgetProvider"
+            android:label="@string/widget_obsidian_label"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/auralis_widget_info_obsidian" />
+        </receiver>
+        <receiver
+            android:name=".widgets.AmethystWidgetProvider"
+            android:label="@string/widget_amethyst_label"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/auralis_widget_info_amethyst" />
+        </receiver>
+        <receiver
+            android:name=".widgets.PorcelainWidgetProvider"
+            android:label="@string/widget_porcelain_label"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/auralis_widget_info_porcelain" />
+        </receiver>
+        <receiver
+            android:name=".widgets.SunsetWidgetProvider"
+            android:label="@string/widget_sunset_label"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/auralis_widget_info_sunset" />
+        </receiver>
+        <receiver
+            android:name=".widgets.SpotifyWidgetProvider"
+            android:label="@string/widget_spotify_label"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/auralis_widget_info_spotify" />
+        </receiver>
+        <receiver
+            android:name=".widgets.SoundCloudWidgetProvider"
+            android:label="@string/widget_soundcloud_label"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/auralis_widget_info_soundcloud" />
+        </receiver>
+        <receiver
+            android:name=".widgets.AuroraWidgetProvider"
+            android:label="@string/widget_aurora_label"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/auralis_widget_info_aurora" />
+        </receiver>
+        <receiver
+            android:name=".widgets.ForestWidgetProvider"
+            android:label="@string/widget_forest_label"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/auralis_widget_info_forest" />
+        </receiver>
+        <receiver
+            android:name=".widgets.RoseQuartzWidgetProvider"
+            android:label="@string/widget_rose_quartz_label"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/auralis_widget_info_rose_quartz" />
+        </receiver>
         <!-- Don't delete the meta-data below.
              This is used by the Flutter tool to generate GeneratedPluginRegistrant.java -->
         <meta-data

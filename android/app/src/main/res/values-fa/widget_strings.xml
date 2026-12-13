@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="widget_description">کنترل پخش موسیقی آرالیس با رنگ‌بندی مستقل</string>
+    <string name="widget_brand_description">آرالیس</string>
+    <string name="widget_empty_title">آهنگی در حال پخش نیست</string>
+    <string name="widget_empty_artist">آرالیس را باز کنید و آهنگی انتخاب کنید</string>
+    <string name="widget_unknown_artist">هنرمند نامشخص</string>
+    <string name="widget_ready">آماده</string>
+    <string name="widget_playing">در حال پخش</string>
+    <string name="widget_paused">متوقف</string>
+    <string name="widget_artwork_placeholder">تصویر موسیقی</string>
+    <string name="widget_play_pause">پخش یا مکث</string>
+    <string name="widget_previous">آهنگ قبلی</string>
+    <string name="widget_next">آهنگ بعدی</string>
+    <string name="widget_obsidian_label">آرالیس · ابسیدین</string>
+    <string name="widget_amethyst_label">آرالیس · آمتیست</string>
+    <string name="widget_porcelain_label">آرالیس · چینی</string>
+    <string name="widget_sunset_label">آرالیس · غروب</string>
+    <string name="widget_spotify_label">آرالیس · اسپاتیفای</string>
+    <string name="widget_soundcloud_label">آرالیس · ساوندکلاود</string>
+    <string name="widget_aurora_label">آرالیس · شفق قطبی</string>
+    <string name="widget_forest_label">آرالیس · جنگل</string>
+    <string name="widget_rose_quartz_label">آرالیس · رز کوارتز</string>
+</resources>

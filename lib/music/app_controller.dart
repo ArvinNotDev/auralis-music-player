@@ -7,6 +7,7 @@ import 'dart:io';
 import 'package:audio_service/audio_service.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../app/auralis_theme.dart';
@@ -14,6 +15,10 @@ import 'device_discovery.dart';
 import 'library_store.dart';
 import 'playback_handler.dart';
 import 'track.dart';
+
+const MethodChannel _homeWidgetChannel = MethodChannel(
+  'dev.auralis.auralis/widgets',
+);
 
 class AppController extends ChangeNotifier {
   AppController(this.library, this.playback, this.preferences) {
@@ -44,6 +49,10 @@ class AppController extends ChangeNotifier {
   int? _lastSnapshotIndex;
   bool? _lastSnapshotPlaying;
   DateTime _lastSnapshotAt = DateTime.fromMillisecondsSinceEpoch(0);
+  String? _lastWidgetTrackKey;
+  bool? _lastWidgetPlaying;
+  int? _lastWidgetPositionMs;
+  DateTime _lastWidgetUpdateAt = DateTime.fromMillisecondsSinceEpoch(0);
   bool _disposed = false;
   int _loadRevision = 0;
   Timer? _playStatsNotifyTimer;
@@ -80,8 +89,13 @@ class AppController extends ChangeNotifier {
   void _persistPlaybackSnapshot(PlaybackState state) {
     final index = state.queueIndex;
     final queue = playback.currentQueue;
-    if (index == null || index < 0 || index >= queue.length) return;
-    final track = queue[index];
+    final Track? track = index == null || index < 0 || index >= queue.length
+        ? null
+        : queue[index];
+    _publishWidgetSnapshot(track, state);
+    if (track == null) return;
+    final selectedIndex = index!;
+
     final now = DateTime.now();
     final trackChanged = track.id != _lastSnapshotTrack;
     final indexChanged = index != _lastSnapshotIndex;
@@ -91,13 +105,13 @@ class AppController extends ChangeNotifier {
         now.difference(_lastSnapshotAt) >= const Duration(seconds: 5);
     if (!trackChanged && !indexChanged && !paused && !periodic) return;
     _lastSnapshotTrack = track.id;
-    _lastSnapshotIndex = index;
+    _lastSnapshotIndex = selectedIndex;
     _lastSnapshotPlaying = state.playing;
     _lastSnapshotAt = now;
     unawaited(() async {
       try {
         await preferences.setString('last_track_id', track.id);
-        await preferences.setInt('last_queue_index', index);
+        await preferences.setInt('last_queue_index', selectedIndex);
         await preferences.setInt(
           'last_position_ms',
           state.updatePosition.inMilliseconds,
@@ -106,6 +120,51 @@ class AppController extends ChangeNotifier {
         // Playback continues if saving the resume point fails.
       }
     }());
+  }
+
+  void _publishWidgetSnapshot(Track? track, PlaybackState state) {
+    final trackKey = track == null
+        ? null
+        : [
+            track.id,
+            track.title,
+            track.artist,
+            track.artworkPath ?? '',
+            track.durationMs.toString(),
+          ].join('|');
+    final now = DateTime.now();
+    final trackChanged = trackKey != _lastWidgetTrackKey;
+    final playbackChanged = state.playing != _lastWidgetPlaying;
+    final positionMs = state.updatePosition.inMilliseconds;
+    final pausedSeek = track != null &&
+        !state.playing &&
+        positionMs != _lastWidgetPositionMs;
+    final periodic =
+        track != null &&
+        state.playing &&
+        now.difference(_lastWidgetUpdateAt) >= const Duration(seconds: 5);
+    if (!trackChanged && !playbackChanged && !pausedSeek && !periodic) return;
+
+    _lastWidgetTrackKey = trackKey;
+    _lastWidgetPlaying = state.playing;
+    _lastWidgetPositionMs = positionMs;
+    _lastWidgetUpdateAt = now;
+    unawaited(_writeWidgetSnapshot(track, state));
+  }
+
+  Future<void> _writeWidgetSnapshot(Track? track, PlaybackState state) async {
+    try {
+      await _homeWidgetChannel.invokeMethod<void>('updatePlayback', {
+        'title': track?.title ?? '',
+        'artist': track?.artist ?? '',
+        'artworkPath': track?.artworkPath ?? '',
+        'durationMs': track?.durationMs ?? 0,
+        'positionMs': state.updatePosition.inMilliseconds,
+        'isPlaying': state.playing,
+      });
+    } on Object {
+      // The app remains usable when the Android home-widget bridge is unavailable.
+    }
   }
 
   Future<void> _clearSavedQueue() async {

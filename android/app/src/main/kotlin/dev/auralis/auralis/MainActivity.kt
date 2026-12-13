@@ -20,6 +20,7 @@ import androidx.core.content.FileProvider
 import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
 import com.ryanheise.audioservice.AudioServiceActivity
 import dev.auralis.discovery.AuralisMediaDiscovery
+import dev.auralis.auralis.widgets.AuralisPlayerWidgetProvider
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodChannel
 import java.io.File
@@ -76,6 +77,32 @@ class MainActivity : AudioServiceActivity() {
         ).setMethodCallHandler { call, result ->
             when (call.method) {
                 "requestPermission" -> requestNotificationPermission(result)
+                else -> result.notImplemented()
+            }
+        }
+
+        MethodChannel(
+            flutterEngine.dartExecutor.binaryMessenger,
+            WIDGET_CHANNEL,
+        ).setMethodCallHandler { call, result ->
+            when (call.method) {
+                "updatePlayback" -> {
+                    val data = call.arguments as? Map<*, *>
+                    if (data == null) {
+                        result.error("invalid_widget_state", "Playback widget data is missing.", null)
+                    } else {
+                        try {
+                            AuralisPlayerWidgetProvider.updatePlayback(this, data)
+                            result.success(null)
+                        } catch (error: Exception) {
+                            result.error(
+                                "widget_update_failed",
+                                error.message ?: "Could not update the Auralis widgets.",
+                                null,
+                            )
+                        }
+                    }
+                }
                 else -> result.notImplemented()
             }
         }
@@ -656,6 +683,7 @@ class MainActivity : AudioServiceActivity() {
 
     private companion object {
         const val NOTIFICATION_CHANNEL = "dev.auralis.auralis/notifications"
+        const val WIDGET_CHANNEL = "dev.auralis.auralis/widgets"
         const val EXTERNAL_LINK_CHANNEL = "dev.auralis.auralis/external_links"
         const val TRACK_ACTION_CHANNEL = "dev.auralis.auralis/track_actions"
         const val DEVELOPER_GITHUB_URL = "https://github.com/ArvinNotDev"
