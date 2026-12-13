@@ -23,6 +23,10 @@ const MethodChannel _homeWidgetChannel = MethodChannel(
 class AppController extends ChangeNotifier {
   AppController(this.library, this.playback, this.preferences) {
     _homeWidgetChannel.setMethodCallHandler((call) async {
+      if (call.method == 'togglePlayback') {
+        await togglePlaybackFromWidget();
+        return null;
+      }
       if (call.method != 'seekTo') return null;
       final arguments = call.arguments;
       if (arguments is! Map) return null;
@@ -36,11 +40,6 @@ class AppController extends ChangeNotifier {
       _applyPendingWidgetSeekIfReady();
       return null;
     });
-    unawaited(
-      _homeWidgetChannel.invokeMethod<void>('widgetBridgeReady').catchError(
-        (Object _) {},
-      ),
-    );
 
     var initialQueueEvent = true;
     _queueSubscription = playback.queue.listen((items) {
@@ -174,6 +173,29 @@ class AppController extends ChangeNotifier {
     unawaited(_writeWidgetSnapshot(track, state));
   }
 
+  Future<void> togglePlaybackFromWidget() async {
+    if (_disposed) return;
+
+    try {
+      if (playback.playbackState.value.playing) {
+        await playback.pause();
+        return;
+      }
+
+      // The widget may be the first entry point after Android killed the app.
+      // Rebuild the saved queue before sending Play to the audio handler.
+      await restoreQueue();
+      if (playback.currentQueue.isEmpty) {
+        debugPrint('Widget Play ignored: no saved track is available to resume.');
+        return;
+      }
+      await playback.play();
+    } on Object catch (error, stackTrace) {
+      debugPrint('Could not resume playback from the home widget: $error');
+      debugPrintStack(stackTrace: stackTrace);
+    }
+  }
+
   void _applyPendingWidgetSeekIfReady() {
     final requestedPositionMs = _pendingWidgetSeekMs;
     if (requestedPositionMs == null) return;
@@ -231,9 +253,8 @@ class AppController extends ChangeNotifier {
 
   Future<void> _clearSavedQueue() async {
     await preferences.remove('last_queue');
-    await preferences.remove('last_track_id');
     await preferences.remove('last_queue_index');
-    await preferences.remove('last_position_ms');
+    // Keep the last track and its position as a resume checkpoint after Stop.
     _lastSnapshotTrack = null;
     _lastSnapshotIndex = null;
     _lastSnapshotPlaying = null;
@@ -426,13 +447,24 @@ class AppController extends ChangeNotifier {
   }
 
   Future<void> restoreQueue() async {
-    if (playback.currentQueue.isNotEmpty) return;
+    if (playback.currentQueue.isNotEmpty || tracks.isEmpty) return;
     final ids = preferences.getStringList('last_queue') ?? const <String>[];
-    if (ids.isEmpty || tracks.isEmpty) return;
     final byId = {for (final track in tracks) track.id: track};
     final restored = ids.map((id) => byId[id]).whereType<Track>().toList();
-    if (restored.isEmpty) return;
     final savedTrackId = preferences.getString('last_track_id');
+
+    // A deliberate Stop clears the active queue, but the last track and
+    // playback position remain available for the home-widget Play action.
+    if (restored.isEmpty) {
+      Track? fallbackTrack = savedTrackId == null ? null : byId[savedTrackId];
+      for (final recentId in recentIds) {
+        if (fallbackTrack != null) break;
+        fallbackTrack = byId[recentId];
+      }
+      if (fallbackTrack != null) restored.add(fallbackTrack);
+    }
+    if (restored.isEmpty) return;
+
     final selected = restored.indexWhere((track) => track.id == savedTrackId);
     final fallback = (preferences.getInt('last_queue_index') ?? 0).clamp(
       0,
@@ -740,6 +772,13 @@ Future<AppController> initializeApp() async {
   await playback.initAudioSession();
   await discoveryPreparation;
   await controller.load(deferSecondary: true);
+  // Do not let Android dispatch a cold-start widget command until the local
+  // library is ready, otherwise the saved track cannot be resolved yet.
+  try {
+    await _homeWidgetChannel.invokeMethod<void>('widgetBridgeReady');
+  } on Object {
+    // The app remains usable when the native widget bridge is unavailable.
+  }
   return controller;
 }
 
