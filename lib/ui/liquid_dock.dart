@@ -397,11 +397,14 @@ class _BubblePainter extends CustomPainter {
     final glow = pressure.value.clamp(0.0, 1.0).toDouble();
     final lift = reduced ? 0.0 : pressure.value;
     final sx = math.min(
-      1.0 + stretch * .42 - impact * .11 + lift * .075,
+      1.0 + stretch * .55 - impact * .08 + lift * .14,
       room * 2 / _lens.width,
     );
-    final sy = math.min(1.0 - stretch * .135 + impact * .055 + lift * .048,
-        (size.height - 3) / _lens.height);
+
+    final sy = math.min(
+      1.0 - stretch * .08 + impact * .07 + lift * .10,
+      (size.height - 3) / _lens.height,
+    );
 
     canvas.save();
     canvas.translate(cx, size.height / 2);
