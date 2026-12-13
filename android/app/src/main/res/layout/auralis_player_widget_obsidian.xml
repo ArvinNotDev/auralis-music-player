@@ -124,7 +124,6 @@
                 android:scrollHorizontally="true"
                 android:focusable="true"
                 android:focusableInTouchMode="true"
-                android:selected="true"
                 android:fontFamily="sans-serif-medium"
                 android:text="@string/widget_empty_title"
                 android:textColor="#F5F8FC"
