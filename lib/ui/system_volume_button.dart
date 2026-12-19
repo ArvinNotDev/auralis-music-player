@@ -47,6 +47,7 @@ class _SystemVolumeButtonState extends State<SystemVolumeButton> {
   Widget build(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
     final reducedMotion = MediaQuery.disableAnimationsOf(context);
+    final rtl = Directionality.of(context) == TextDirection.rtl;
 
     return SizedBox(
       width: _width,
@@ -77,7 +78,7 @@ class _SystemVolumeButtonState extends State<SystemVolumeButton> {
                     label: context.t('Open system volume controls'),
                     onTap: _showSystemVolume,
                     child: ClipPath(
-                      clipper: const _StickyNotchClipper(),
+                      clipper: _StickyNotchClipper(rtl: rtl),
                       child: Stack(
                         fit: StackFit.passthrough,
                         children: [
@@ -111,6 +112,7 @@ class _SystemVolumeButtonState extends State<SystemVolumeButton> {
                               surface: colors.surface,
                               shadow: colors.shadow,
                               light: colors.brightness == Brightness.light,
+                              rtl: rtl,
                             ),
                             child: Material(
                               type: MaterialType.transparency,
@@ -179,25 +181,59 @@ class _SystemVolumeButtonState extends State<SystemVolumeButton> {
 }
 
 class _StickyNotchClipper extends CustomClipper<Path> {
-  const _StickyNotchClipper();
+  const _StickyNotchClipper({required this.rtl});
+
+  final bool rtl;
 
   @override
   Path getClip(Size size) {
     final width = size.width;
     final height = size.height;
+    final edge = rtl ? 0.0 : width;
+    final sign = rtl ? 1.0 : -1.0;
+    final point = (double x, double y) => Offset(edge + sign * x, y);
     final path = Path()
-      ..moveTo(width, 0)
-      ..lineTo(width, height)
-      ..cubicTo(width - 7, height, width - 8, height - 15, width - 25, height - 20)
-      ..cubicTo(width - 55, height - 24, width - 62, height * .69, width - 62, height * .5)
-      ..cubicTo(width - 62, height * .31, width - 55, 24, width - 25, 20)
-      ..cubicTo(width - 8, 15, width - 7, 0, width, 0)
+      ..moveTo(edge, 0)
+      ..lineTo(edge, height)
+      ..cubicTo(
+        point(7, height).dx,
+        height,
+        point(8, height - 15).dx,
+        height - 15,
+        point(25, height - 20).dx,
+        height - 20,
+      )
+      ..cubicTo(
+        point(55, height - 24).dx,
+        height - 24,
+        point(62, height * .69).dx,
+        height * .69,
+        point(62, height * .5).dx,
+        height * .5,
+      )
+      ..cubicTo(
+        point(62, height * .31).dx,
+        height * .31,
+        point(55, 24).dx,
+        24,
+        point(25, 20).dx,
+        20,
+      )
+      ..cubicTo(
+        point(8, 15).dx,
+        15,
+        point(7, 0).dx,
+        0,
+        edge,
+        0,
+      )
       ..close();
     return path;
   }
 
   @override
-  bool shouldReclip(covariant _StickyNotchClipper oldClipper) => false;
+  bool shouldReclip(covariant _StickyNotchClipper oldClipper) =>
+      oldClipper.rtl != rtl;
 }
 
 class _StickyNotchPainter extends CustomPainter {
@@ -206,16 +242,18 @@ class _StickyNotchPainter extends CustomPainter {
     required this.surface,
     required this.shadow,
     required this.light,
+    required this.rtl,
   });
 
   final Color primary;
   final Color surface;
   final Color shadow;
   final bool light;
+  final bool rtl;
 
   @override
   void paint(Canvas canvas, Size size) {
-    final path = const _StickyNotchClipper().getClip(size);
+    final path = _StickyNotchClipper(rtl: rtl).getClip(size);
     final rect = Offset.zero & size;
 
     canvas.drawPath(
@@ -242,14 +280,16 @@ class _StickyNotchPainter extends CustomPainter {
         ),
     );
 
+    final direction = rtl ? 1.0 : -1.0;
+    final edge = rtl ? 0.0 : size.width;
     final highlight = Path()
-      ..moveTo(size.width - 4, 7)
+      ..moveTo(edge + direction * 4, 7)
       ..cubicTo(
-        size.width - 17,
+        edge + direction * 17,
         9,
-        size.width - 19,
+        edge + direction * 19,
         23,
-        size.width - 42,
+        edge + direction * 42,
         27,
       );
     canvas.drawPath(
@@ -267,5 +307,6 @@ class _StickyNotchPainter extends CustomPainter {
       oldDelegate.primary != primary ||
       oldDelegate.surface != surface ||
       oldDelegate.shadow != shadow ||
-      oldDelegate.light != light;
+      oldDelegate.light != light ||
+      oldDelegate.rtl != rtl;
 }
