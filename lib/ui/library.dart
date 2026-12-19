@@ -86,7 +86,8 @@ class _LibraryPageState extends State<LibraryPage> {
   late final _playingStream = app.playback.player.playingStream;
   static const int _songPageSize = 150;
   int _visibleSongCount = _songPageSize;
-  List<Track>? _visibleSongsSource;
+  CollectionTab? _visibleSongsTab;
+  _Sort? _visibleSongsSort;
   AppController get app => widget.app;
   bool get _selectionMode => _selectedTrackIds.isNotEmpty;
   List<Track> get _selectedTracks => _songs()
@@ -735,11 +736,14 @@ class _LibraryPageState extends State<LibraryPage> {
         );
       default:
         final songs = _songs();
-        if (!identical(_visibleSongsSource, songs)) {
-          _visibleSongsSource = songs;
+        if (_visibleSongsTab != tab || _visibleSongsSort != _sort) {
+          _visibleSongsTab = tab;
+          _visibleSongsSort = _sort;
           _visibleSongCount = songs.length < _songPageSize
               ? songs.length
               : _songPageSize;
+        } else if (_visibleSongCount > songs.length) {
+          _visibleSongCount = songs.length;
         }
         if (songs.isEmpty) {
           if (tab == CollectionTab.favorites) {
