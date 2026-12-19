@@ -70,6 +70,15 @@ class _LibraryPageState extends State<LibraryPage> {
   final GlobalKey _headerKey = GlobalKey();
   double _headerHeight = 154;
   final Set<String> _selectedTrackIds = <String>{};
+  List<Track>? _songsCache;
+  List<Track>? _songsCacheTracks;
+  List<Track>? _songsCacheFavorites;
+  List<String>? _songsCacheRecentIds;
+  CollectionTab? _songsCacheTab;
+  _Sort? _songsCacheSort;
+  List<MusicGroup>? _groupsCache;
+  List<Track>? _groupsCacheTracks;
+  CollectionTab? _groupsCacheTab;
   AppController get app => widget.app;
   bool get _selectionMode => _selectedTrackIds.isNotEmpty;
   List<Track> get _selectedTracks => _songs()
@@ -429,44 +438,87 @@ class _LibraryPageState extends State<LibraryPage> {
   }
 
   List<Track> _songs() {
-    if (tab == CollectionTab.favorites) return [...app.favorites];
-    if (tab == CollectionTab.added) {
-      return [...app.tracks]..sort((a,b) => b.importOrder.compareTo(a.importOrder));
+    final tracks = app.tracks;
+    final favorites = app.favorites;
+    final recentIds = app.recentIds;
+    final cached = _songsCache;
+
+    if (_songsCacheTab == tab &&
+        _songsCacheSort == _sort &&
+        identical(_songsCacheTracks, tracks) &&
+        identical(_songsCacheFavorites, favorites) &&
+        listEquals(_songsCacheRecentIds, recentIds) &&
+        cached != null) {
+      return cached;
     }
-    if (tab == CollectionTab.recent) {
-      final byId = {for (final track in app.tracks) track.id: track};
-      return app.recentIds.map((id) => byId[id]).whereType<Track>().toList();
+
+    List<Track> songs;
+    if (tab == CollectionTab.favorites) {
+      songs = [...favorites];
+    } else if (tab == CollectionTab.added) {
+      songs = [...tracks]
+        ..sort((a, b) => b.importOrder.compareTo(a.importOrder));
+    } else if (tab == CollectionTab.recent) {
+      final byId = {for (final track in tracks) track.id: track};
+      songs = recentIds.map((id) => byId[id]).whereType<Track>().toList();
+    } else {
+      int byTitle(Track a, Track b) =>
+          a.title.toLowerCase().compareTo(b.title.toLowerCase());
+
+      if (tab == CollectionTab.played) {
+        songs = tracks.where((song) => song.playCount > 0).toList()
+          ..sort((a, b) {
+            final count = b.playCount.compareTo(a.playCount);
+            return count == 0 ? byTitle(a, b) : count;
+          });
+      } else {
+        final rank = <String, int>{};
+        if (_sort == _Sort.recent) {
+          for (var index = 0; index < recentIds.length; index++) {
+            rank[recentIds[index]] = index;
+          }
+        }
+        songs = [...tracks]
+          ..sort((a, b) {
+            final result = switch (_sort) {
+              _Sort.title => byTitle(a, b),
+              _Sort.artist => a.artist.toLowerCase().compareTo(
+                b.artist.toLowerCase(),
+              ),
+              _Sort.album => a.album.toLowerCase().compareTo(
+                b.album.toLowerCase(),
+              ),
+              _Sort.date => b.importOrder.compareTo(a.importOrder),
+              _Sort.duration => a.durationMs.compareTo(b.durationMs),
+              _Sort.recent => (rank[a.id] ?? rank.length).compareTo(
+                rank[b.id] ?? rank.length,
+              ),
+            };
+            return result == 0 ? byTitle(a, b) : result;
+          });
+      }
     }
-    int byTitle(Track a, Track b) =>
-        a.title.toLowerCase().compareTo(b.title.toLowerCase());
-    if (tab == CollectionTab.played) {
-      return app.tracks.where((song) => song.playCount > 0).toList()
-      ..sort((a, b) {
-        final count = b.playCount.compareTo(a.playCount);
-        return count == 0 ? byTitle(a, b) : count;
-      });
+
+    _songsCache = List<Track>.unmodifiable(songs);
+    _songsCacheTracks = tracks;
+    _songsCacheFavorites = favorites;
+    _songsCacheRecentIds = List<String>.unmodifiable(recentIds);
+    _songsCacheTab = tab;
+    _songsCacheSort = _sort;
+    return _songsCache!;
+  }
+
+  List<MusicGroup> _groups() {
+    final tracks = app.tracks;
+    if (identical(_groupsCacheTracks, tracks) &&
+        _groupsCacheTab == tab &&
+        _groupsCache != null) {
+      return _groupsCache!;
     }
-    final rank = <String,int>{};
-    if (_sort == _Sort.recent) {
-      final recent = app.recentIds;
-      for (var i = 0; i < recent.length; i++) { rank[recent[i]] = i; }
-    }
-    final songs = [...app.tracks];
-    return songs..sort((a, b) {
-      final result = switch (_sort) {
-        _Sort.title => byTitle(a, b),
-        _Sort.artist => a.artist.toLowerCase().compareTo(
-          b.artist.toLowerCase(),
-        ),
-        _Sort.album => a.album.toLowerCase().compareTo(b.album.toLowerCase()),
-        _Sort.date => b.importOrder.compareTo(a.importOrder),
-        _Sort.duration => a.durationMs.compareTo(b.durationMs),
-        _Sort.recent => (rank[a.id] ?? rank.length).compareTo(
-          rank[b.id] ?? rank.length,
-        ),
-      };
-      return result == 0 ? byTitle(a, b) : result;
-    });
+    _groupsCache = musicGroups(tracks, tab);
+    _groupsCacheTracks = tracks;
+    _groupsCacheTab = tab;
+    return _groupsCache!;
   }
 
   @override
@@ -615,7 +667,7 @@ class _LibraryPageState extends State<LibraryPage> {
       case CollectionTab.albums:
       case CollectionTab.artists:
       case CollectionTab.folders:
-        final groups = musicGroups(app.tracks, tab);
+        final groups = _groups();
         if (groups.isEmpty) {
           if (app.tracks.isNotEmpty) {
             return _empty(
@@ -651,58 +703,70 @@ class _LibraryPageState extends State<LibraryPage> {
           }
           return _empty('Your library is waiting', _importIntro, import: true);
         }
-        return CustomScrollView(
-          key: PageStorageKey(tab),
-          slivers: [
-            SliverPadding(
-              padding: pageInsets.copyWith(top: _contentTop, bottom: 6),
-              sliver: SliverToBoxAdapter(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    if (tab != CollectionTab.songs)
-                      SectionTitle(context.t(tab.label)),
-                    MetricPill(tracksCount(context, songs.length), active: true),
-                    const SizedBox(height: 7),
-                    Directionality(
-                      textDirection: TextDirection.ltr,
-                      child: Row(
-                        children: [
-                          playButtons(context, app, songs, compact: true),
-                          const Spacer(),
-                          LiquidIcon(
-                            tooltip: context.t('Play statistics'),
-                            onPressed: () => showPlayStatistics(context, app),
-                            icon: const Icon(Icons.bar_chart_rounded),
-                            size: 48,
-                            iconSize: 21,
+        return StreamBuilder<String?>(
+          stream: app.playback.mediaItem.map((item) => item?.id).distinct(),
+          initialData: app.playback.mediaItem.value?.id,
+          builder: (context, currentTrack) => StreamBuilder<bool>(
+            stream: app.playback.player.playingStream,
+            initialData: app.playback.player.playing,
+            builder: (context, playing) => CustomScrollView(
+              key: PageStorageKey(tab),
+              scrollCacheExtent: 160,
+              slivers: [
+                SliverPadding(
+                  padding: pageInsets.copyWith(top: _contentTop, bottom: 6),
+                  sliver: SliverToBoxAdapter(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        if (tab != CollectionTab.songs)
+                          SectionTitle(context.t(tab.label)),
+                        MetricPill(tracksCount(context, songs.length), active: true),
+                        const SizedBox(height: 7),
+                        Directionality(
+                          textDirection: TextDirection.ltr,
+                          child: Row(
+                            children: [
+                              playButtons(context, app, songs, compact: true),
+                              const Spacer(),
+                              LiquidIcon(
+                                tooltip: context.t('Play statistics'),
+                                onPressed: () => showPlayStatistics(context, app),
+                                icon: const Icon(Icons.bar_chart_rounded),
+                                size: 48,
+                                iconSize: 21,
+                              ),
+                              LiquidIcon(
+                                tooltip: context.t('Sort songs'),
+                                onPressed: _selectSort,
+                                icon: const Icon(Icons.tune_rounded),
+                                size: 48,
+                                iconSize: 21,
+                              ),
+                            ],
                           ),
-                          LiquidIcon(
-                            tooltip: context.t('Sort songs'),
-                            onPressed: _selectSort,
-                            icon: const Icon(Icons.tune_rounded),
-                            size: 48,
-                            iconSize: 21,
-                          ),
-                        ],
-                      ),
+                        ),
+                      ],
                     ),
-                  ],
+                  ),
                 ),
-              ),
+                SliverPadding(
+                  padding: pageInsets.copyWith(bottom: 170),
+                  sliver: songSliver(
+                    app,
+                    songs,
+                    showAlbum: true,
+                    selectedTrackIds: _selectedTrackIds,
+                    onSelectionTap: _toggleSelection,
+                    onSelectionStart: _startSelection,
+                    listenToPlayback: false,
+                    currentTrackId: currentTrack.data,
+                    currentTrackPlaying: playing.data == true,
+                  ),
+                ),
+              ],
             ),
-            SliverPadding(
-              padding: pageInsets.copyWith(bottom: 170),
-              sliver: songSliver(
-                app,
-                songs,
-                showAlbum: true,
-                selectedTrackIds: _selectedTrackIds,
-                onSelectionTap: _toggleSelection,
-                onSelectionStart: _startSelection,
-              ),
-            ),
-          ],
+          ),
         );
     }
   }

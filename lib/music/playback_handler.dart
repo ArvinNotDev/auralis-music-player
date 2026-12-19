@@ -6,6 +6,7 @@ import 'package:audio_session/audio_session.dart';
 import 'package:just_audio/just_audio.dart';
 
 import 'latest_request_queue.dart';
+import 'queue_navigation.dart';
 import 'track.dart';
 
 class AuralisPlaybackHandler extends BaseAudioHandler
@@ -80,7 +81,53 @@ class AuralisPlaybackHandler extends BaseAudioHandler
   Future<AndroidEqualizerParameters> get equalizerParameters =>
       equalizer.parameters;
   List<Track> get currentQueue => _tracks;
-  int? get currentTrackIndex => _player.currentIndex;
+  int? get currentTrackIndex => _logicalCurrentQueueIndex;
+
+  int? get _logicalCurrentQueueIndex {
+    final pendingIndex = _pendingStartIndex;
+    if (pendingIndex != null &&
+        pendingIndex >= 0 &&
+        pendingIndex < _tracks.length) {
+      return pendingIndex;
+    }
+
+    final currentId = mediaItem.value?.id;
+    if (currentId != null) {
+      final mediaIndex = _tracks.indexWhere((track) => track.id == currentId);
+      if (mediaIndex >= 0) return mediaIndex;
+    }
+
+    final playerIndex = _player.currentIndex;
+    if (playerIndex != null &&
+        playerIndex >= 0 &&
+        playerIndex < _tracks.length) {
+      return playerIndex;
+    }
+
+    final selectedIndex = _selectedQueueIndex;
+    return selectedIndex != null &&
+            selectedIndex >= 0 &&
+            selectedIndex < _tracks.length
+        ? selectedIndex
+        : null;
+  }
+
+  List<int> _effectivePlayOrder(SequenceState state) {
+    final order = QueueNavigation.effectiveOrder(
+      queueLength: _tracks.length,
+      shuffleEnabled: state.shuffleModeEnabled,
+      shuffleIndices: state.shuffleIndices,
+    );
+    final currentIndex = _logicalCurrentQueueIndex;
+    if (currentIndex != null && !order.contains(currentIndex)) {
+      return List<int>.generate(_tracks.length, (index) => index);
+    }
+    return order;
+  }
+
+  bool get _repeatsAll =>
+      _repeat == AudioServiceRepeatMode.all ||
+      _repeat == AudioServiceRepeatMode.group;
 
   bool _hasSameTrackSequence(List<Track>? snapshot, List<Track> tracks) {
     if (snapshot == null || snapshot.length != tracks.length) return false;
@@ -118,27 +165,15 @@ class AuralisPlaybackHandler extends BaseAudioHandler
 
   int? _adjacentTrackIndex({required bool next}) {
     final state = _player.sequenceState;
-    final currentIndex = _selectedQueueIndex ?? state.currentIndex;
+    final currentIndex = _logicalCurrentQueueIndex;
     if (currentIndex == null || _tracks.isEmpty) return null;
 
-    final playOrder = state.shuffleModeEnabled &&
-            state.shuffleIndices.length == _tracks.length
-        ? state.shuffleIndices
-        : List<int>.generate(_tracks.length, (index) => index);
-    final currentOrderIndex = playOrder.indexOf(currentIndex);
-    if (currentOrderIndex < 0) return null;
-
-    if (!next) {
-      return currentOrderIndex > 0 ? playOrder[currentOrderIndex - 1] : null;
-    }
-
-    final nextOrderIndex = currentOrderIndex + 1;
-    if (nextOrderIndex < playOrder.length) return playOrder[nextOrderIndex];
-
-    final wrapsQueue =
-        _repeat == AudioServiceRepeatMode.all ||
-        _repeat == AudioServiceRepeatMode.group;
-    return wrapsQueue && playOrder.isNotEmpty ? playOrder.first : null;
+    return QueueNavigation.adjacentIndex(
+      order: _effectivePlayOrder(state),
+      currentIndex: currentIndex,
+      next: next,
+      wrapsQueue: next && _repeatsAll,
+    );
   }
 
   Future<void> restoreAudioEffects({
@@ -527,26 +562,20 @@ class AuralisPlaybackHandler extends BaseAudioHandler
   @override
   Future<void> skipToNext() async {
     final sequenceState = _player.sequenceState;
-    final currentIndex = _selectedQueueIndex ?? sequenceState.currentIndex;
+    final currentIndex = _logicalCurrentQueueIndex;
     if (currentIndex == null || _tracks.isEmpty) return;
 
-    final playOrder = sequenceState.shuffleModeEnabled &&
-            sequenceState.shuffleIndices.length == _tracks.length
-        ? sequenceState.shuffleIndices
-        : List<int>.generate(_tracks.length, (index) => index);
-    final currentOrderIndex = playOrder.indexOf(currentIndex);
+    final order = _effectivePlayOrder(sequenceState);
+    final currentOrderIndex = order.indexOf(currentIndex);
     if (currentOrderIndex < 0) return;
 
-    final nextOrderIndex = currentOrderIndex + 1;
-    final wrapsQueue =
-        nextOrderIndex >= playOrder.length &&
-        (_repeat == AudioServiceRepeatMode.all ||
-            _repeat == AudioServiceRepeatMode.group);
-    final nextIndex = nextOrderIndex < playOrder.length
-        ? playOrder[nextOrderIndex]
-        : wrapsQueue
-        ? playOrder.first
-        : null;
+    final wrapsQueue = currentOrderIndex == order.length - 1 && _repeatsAll;
+    final nextIndex = QueueNavigation.adjacentIndex(
+      order: order,
+      currentIndex: currentIndex,
+      next: true,
+      wrapsQueue: _repeatsAll,
+    );
     if (nextIndex == null) return;
 
     await _selectQueueIndex(nextIndex);
@@ -593,6 +622,20 @@ class AuralisPlaybackHandler extends BaseAudioHandler
           await _player.seek(Duration.zero, index: index);
         } on Object catch (error, stackTrace) {
           if (!_queueOperations.isCurrent(revision)) return;
+          if (_pendingStartIndex == index) {
+            _pendingStartIndex = null;
+            _pendingStartPosition = null;
+            final currentId = mediaItem.value?.id;
+            final activeIndex = currentId == null
+                ? _player.currentIndex
+                : _tracks.indexWhere((track) => track.id == currentId);
+            _selectedQueueIndex = activeIndex != null &&
+                    activeIndex >= 0 &&
+                    activeIndex < _tracks.length
+                ? activeIndex
+                : null;
+            _publishPlaybackState();
+          }
           Error.throwWithStackTrace(error, stackTrace);
         }
 
@@ -783,11 +826,19 @@ class AuralisPlaybackHandler extends BaseAudioHandler
   @override
   Future<void> setShuffleMode(AudioServiceShuffleMode shuffleMode) async {
     final enabled = shuffleMode != AudioServiceShuffleMode.none;
-    await _player.setShuffleModeEnabled(enabled);
-    if (enabled) {
+
+    // just_audio creates the shuffled order before enabling shuffle.
+    if (enabled && _player.audioSource != null) {
       await _player.shuffle();
     }
-    _shuffle = enabled;
+    await _player.setShuffleModeEnabled(enabled);
+    _shuffle = _player.shuffleModeEnabled;
+
+    // Shuffle changes traversal order, not the queue itself. Restore the
+    // source-order queue if a platform callback left its observable empty.
+    if (_tracks.isNotEmpty && queue.value.isEmpty) {
+      queue.add(_tracks.map(_mediaItem).toList(growable: false));
+    }
     _publishPlaybackState();
   }
 
@@ -904,7 +955,7 @@ class AuralisPlaybackHandler extends BaseAudioHandler
         updatePosition: _pendingStartPosition ?? _player.position,
         bufferedPosition: _player.bufferedPosition,
         speed: _player.speed,
-        queueIndex: _selectedQueueIndex ?? _player.currentIndex,
+        queueIndex: _logicalCurrentQueueIndex,
         shuffleMode: _shuffle
             ? AudioServiceShuffleMode.all
             : AudioServiceShuffleMode.none,

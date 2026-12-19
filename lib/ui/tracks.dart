@@ -21,6 +21,9 @@ class TrackRow extends StatelessWidget {
     this.isSelected = false,
     this.onSelectionTap,
     this.onSelectionStart,
+    this.listenToPlayback = true,
+    this.currentTrackId,
+    this.currentTrackPlaying = false,
     super.key,
   });
   final AppController app;
@@ -32,21 +35,34 @@ class TrackRow extends StatelessWidget {
   final bool isSelected;
   final ValueChanged<Track>? onSelectionTap;
   final ValueChanged<Track>? onSelectionStart;
+  final bool listenToPlayback;
+  final String? currentTrackId;
+  final bool currentTrackPlaying;
 
   @override
-  Widget build(BuildContext context) => StreamBuilder<bool>(
-    key: ValueKey((app, track.id)),
-    stream: app.playback.mediaItem.map((item) => item?.id == track.id).distinct(),
-    initialData: app.playback.mediaItem.value?.id == track.id,
-    builder: (context, snapshot) {
-      if (snapshot.data != true) return _tile(context, false, false);
-      return StreamBuilder<bool>(
-        stream: app.playback.player.playingStream,
-        initialData: app.playback.player.playing,
-        builder: (context, playing) => _tile(context, true, playing.data == true),
-      );
-    },
-  );
+  Widget build(BuildContext context) {
+    if (!listenToPlayback) {
+      final active = track.id == currentTrackId;
+      return _tile(context, active, active && currentTrackPlaying);
+    }
+
+    return StreamBuilder<bool>(
+      key: ValueKey((app, track.id)),
+      stream: app.playback.mediaItem
+          .map((item) => item?.id == track.id)
+          .distinct(),
+      initialData: app.playback.mediaItem.value?.id == track.id,
+      builder: (context, snapshot) {
+        if (snapshot.data != true) return _tile(context, false, false);
+        return StreamBuilder<bool>(
+          stream: app.playback.player.playingStream,
+          initialData: app.playback.player.playing,
+          builder: (context, playing) =>
+              _tile(context, true, playing.data == true),
+        );
+      },
+    );
+  }
 
   Widget _tile(BuildContext context, bool active, bool isPlaying) {
       return Material(
@@ -189,30 +205,39 @@ SliverList songSliver(
   Set<String>? selectedTrackIds,
   ValueChanged<Track>? onSelectionTap,
   ValueChanged<Track>? onSelectionStart,
-}) => SliverList.builder(
-  itemCount: tracks.length,
-  itemBuilder: (context, index) {
-    final track = tracks[index];
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 3),
-      child: TrackRow(
-        key: ValueKey(track.id),
-        app: app,
-        track: track,
-        source: tracks,
-        playlistId: playlistId,
-        showAlbum: showAlbum,
-        selectionMode: selectedTrackIds?.isNotEmpty == true,
-        isSelected: selectedTrackIds?.contains(track.id) == true,
-        onSelectionTap: onSelectionTap == null
-            ? null
-            : (_) => onSelectionTap(track),
-        onSelectionStart: onSelectionStart == null
-            ? null
-            : (_) => onSelectionStart(track),
-      ),
-    );
-  },
+  bool listenToPlayback = true,
+  String? currentTrackId,
+  bool currentTrackPlaying = false,
+}) => SliverList(
+  delegate: SliverChildBuilderDelegate(
+    (context, index) {
+      final track = tracks[index];
+      return Padding(
+        padding: const EdgeInsets.only(bottom: 3),
+        child: TrackRow(
+          key: ValueKey(track.id),
+          app: app,
+          track: track,
+          source: tracks,
+          playlistId: playlistId,
+          showAlbum: showAlbum,
+          selectionMode: selectedTrackIds?.isNotEmpty == true,
+          isSelected: selectedTrackIds?.contains(track.id) == true,
+          onSelectionTap: onSelectionTap == null
+              ? null
+              : (_) => onSelectionTap(track),
+          onSelectionStart: onSelectionStart == null
+              ? null
+              : (_) => onSelectionStart(track),
+          listenToPlayback: listenToPlayback,
+          currentTrackId: currentTrackId,
+          currentTrackPlaying: currentTrackPlaying,
+        ),
+      );
+    },
+    childCount: tracks.length,
+    addAutomaticKeepAlives: false,
+  ),
 );
 
 enum _TrackAction { favorite, next, queue, playlist, remove }

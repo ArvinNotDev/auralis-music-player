@@ -298,29 +298,18 @@ class _MiniPlayerState extends State<MiniPlayer> {
                                                   crossAxisAlignment:
                                                       CrossAxisAlignment.start,
                                                   children: [
-                                                    Text(
-                                                      item.title,
-                                                      maxLines: 1,
-                                                      overflow:
-                                                          TextOverflow.ellipsis,
-                                                      style: context
-                                                          .type
-                                                          .titleMedium,
-                                                    ),
-                                                    Text(
-                                                      context.artist(
-                                                        item.artist,
-                                                      ),
-                                                      maxLines: 1,
-                                                      overflow:
-                                                          TextOverflow.ellipsis,
-                                                      style: context
-                                                          .type
-                                                          .bodySmall
+                                                    _MarqueeTitle(
+                                                      title: item.title,
+                                                      textStyle: context.type.titleMedium
                                                           ?.copyWith(
-                                                            color: context
-                                                                .colors
-                                                                .onSurfaceVariant,
+                                                            fontWeight: FontWeight.w600,
+                                                          ),
+                                                    ),
+                                                    _MarqueeTitle(
+                                                      title: context.artist(item.artist),
+                                                      textStyle: context.type.bodySmall
+                                                          ?.copyWith(
+                                                            color: context.colors.onSurfaceVariant,
                                                           ),
                                                     ),
                                                   ],
@@ -335,15 +324,6 @@ class _MiniPlayerState extends State<MiniPlayer> {
                                 ),
                               ),
                               _PlayButton(app: widget.app),
-                              LiquidIcon(
-                                tooltip: context.t('Next'),
-                                onPressed: () => attempt(
-                                  context,
-                                  widget.app.playback.skipToNext,
-                                  error: playbackError,
-                                ),
-                                icon: const Icon(Icons.skip_next_rounded),
-                              ),
                             ],
                           ),
                         ),
@@ -420,10 +400,9 @@ class _PlayerState extends State<_Player> {
 
   @override
   Widget build(BuildContext context) => Scaffold(
-    body: AmbientBackground(
-      backgroundImagePath: app.backgroundImagePath,
-      blurSigma: 24,
-      overlayOpacity: .52,
+    backgroundColor: context.colors.surfaceContainerLowest,
+    body: ColoredBox(
+      color: context.colors.surfaceContainerLowest,
       child: StreamBuilder<MediaItem?>(
         stream: app.playback.mediaItem,
         initialData: app.playback.mediaItem.value,
@@ -473,74 +452,84 @@ class _PlayerState extends State<_Player> {
                             child: ConstrainedBox(
                               constraints: const BoxConstraints(maxWidth: 440),
                               child: Column(
+                                mainAxisSize: MainAxisSize.min,
                                 crossAxisAlignment: CrossAxisAlignment.stretch,
                                 children: [
-                                  Expanded(
+                                  Flexible(
+                                    fit: FlexFit.loose,
                                     child: LayoutBuilder(
                                       builder: (context, artBounds) {
-                                        final side = math
-                                            .min(
-                                              420.0,
-                                              math.min(
-                                                artBounds.maxWidth,
-                                                artBounds.maxHeight,
-                                              ),
-                                            )
-                                            .toDouble();
-                                        return Center(
-                                          child: SizedBox.square(
-                                            dimension: side,
-                                            child: DecoratedBox(
-                                              decoration: BoxDecoration(
-                                                borderRadius:
-                                                    BorderRadius.circular(24),
-                                                boxShadow: [
-                                                  BoxShadow(
-                                                    color: context.colors.shadow
-                                                        .withValues(alpha: .26),
-                                                    blurRadius: 26,
-                                                    offset: const Offset(0, 12),
-                                                  ),
-                                                ],
-                                              ),
-                                              child: GestureDetector(
-                                                behavior: HitTestBehavior.opaque,
-                                                onVerticalDragStart: _dragStart,
-                                                onVerticalDragUpdate: _dragUpdate,
-                                                onVerticalDragEnd: _dragEnd,
-                                                onVerticalDragCancel: () =>
-                                                    _settle(0, cancel: true),
-                                                onTap: () => openLyrics(
-                                                  context,
-                                                  app,
-                                                  item,
+                                        final side = math.max(
+                                          0.0,
+                                          math.min(
+                                            420.0,
+                                            math.min(
+                                              artBounds.maxWidth,
+                                              artBounds.maxHeight - 14,
+                                            ),
+                                          ),
+                                        ).toDouble();
+                                        final artHeight = math.min(
+                                          artBounds.maxHeight,
+                                          side + 14,
+                                        ).toDouble();
+                                        return SizedBox(
+                                          height: artHeight,
+                                          child: Center(
+                                            child: SizedBox.square(
+                                              dimension: side,
+                                              child: DecoratedBox(
+                                                decoration: BoxDecoration(
+                                                  borderRadius:
+                                                      BorderRadius.circular(24),
+                                                  boxShadow: [
+                                                    BoxShadow(
+                                                      color: context.colors.shadow
+                                                          .withValues(alpha: .26),
+                                                      blurRadius: 26,
+                                                      offset: const Offset(0, 12),
+                                                    ),
+                                                  ],
                                                 ),
-                                                child: Semantics(
-                                                  button: true,
-                                                  label: context.t('Open lyrics'),
-                                                  child: Hero(
-                                                    tag: _artHero,
-                                                    child: _QueueSwipeArtwork(
-                                                      itemId: item.id,
-                                                      path: path,
-                                                      side: side,
-                                                      previousPath:
-                                                          previousTrack?.artworkPath,
-                                                      nextPath:
-                                                          nextTrack?.artworkPath,
-                                                      hasPrevious:
-                                                          previousTrack != null,
-                                                      hasNext: nextTrack != null,
-                                                      onPrevious: () => attempt(
-                                                        context,
-                                                        app.playback
-                                                            .skipToPreviousTrack,
-                                                        error: playbackError,
-                                                      ),
-                                                      onNext: () => attempt(
-                                                        context,
-                                                        app.playback.skipToNext,
-                                                        error: playbackError,
+                                                child: GestureDetector(
+                                                  behavior: HitTestBehavior.opaque,
+                                                  onVerticalDragStart: _dragStart,
+                                                  onVerticalDragUpdate: _dragUpdate,
+                                                  onVerticalDragEnd: _dragEnd,
+                                                  onVerticalDragCancel: () =>
+                                                      _settle(0, cancel: true),
+                                                  onTap: () => openLyrics(
+                                                    context,
+                                                    app,
+                                                    item,
+                                                  ),
+                                                  child: Semantics(
+                                                    button: true,
+                                                    label: context.t('Open lyrics'),
+                                                    child: Hero(
+                                                      tag: _artHero,
+                                                      child: _QueueSwipeArtwork(
+                                                        itemId: item.id,
+                                                        path: path,
+                                                        side: side,
+                                                        previousPath:
+                                                            previousTrack?.artworkPath,
+                                                        nextPath:
+                                                            nextTrack?.artworkPath,
+                                                        hasPrevious:
+                                                            previousTrack != null,
+                                                        hasNext: nextTrack != null,
+                                                        onPrevious: () => attempt(
+                                                          context,
+                                                          app.playback
+                                                              .skipToPreviousTrack,
+                                                          error: playbackError,
+                                                        ),
+                                                        onNext: () => attempt(
+                                                          context,
+                                                          app.playback.skipToNext,
+                                                          error: playbackError,
+                                                        ),
                                                       ),
                                                     ),
                                                   ),
@@ -552,7 +541,7 @@ class _PlayerState extends State<_Player> {
                                       },
                                     ),
                                   ),
-                                  SizedBox(height: compact ? 1 : 6),
+                                  SizedBox(height: compact ? 0 : 2),
                                   _TrackInfo(
                                     app: app,
                                     item: item,
@@ -565,17 +554,13 @@ class _PlayerState extends State<_Player> {
                                     app: app,
                                     item: item,
                                   ),
-                                  SizedBox(height: compact ? 0 : 5),
-                                  Glass(
-                                    radius: 30,
-                                    blur: true,
-                                    elevation: false,
-                                    child: Padding(
-                                      padding: EdgeInsets.symmetric(
-                                        horizontal: 3,
-                                        vertical: compact ? 2 : 5,
-                                      ),
-                                      child: Directionality(
+                                  SizedBox(height: compact ? 0 : 2),
+                                  Padding(
+                                    padding: EdgeInsets.symmetric(
+                                      horizontal: 0,
+                                      vertical: compact ? 0 : 2,
+                                    ),
+                                    child: Directionality(
                                         textDirection: TextDirection.ltr,
                                         child: Row(
                                           mainAxisAlignment:
@@ -628,7 +613,6 @@ class _PlayerState extends State<_Player> {
                                             ),
                                           ],
                                         ),
-                                      ),
                                     ),
                                   ),
                                 ],
@@ -1447,14 +1431,15 @@ class _MenuOption extends StatelessWidget {
 }
 
 class _MarqueeTitle extends StatelessWidget {
-  const _MarqueeTitle({required this.title, super.key});
+  const _MarqueeTitle({required this.title, this.textStyle, super.key});
   final String title;
+  final TextStyle? textStyle;
 
   @override
   Widget build(BuildContext context) {
-    final style = DefaultTextStyle.of(
-      context,
-    ).style.merge(context.type.headlineSmall);
+    final style =
+        textStyle ??
+        DefaultTextStyle.of(context).style.merge(context.type.headlineSmall);
     final direction = Directionality.of(context);
     final textScaler = MediaQuery.textScalerOf(context);
 
@@ -1700,9 +1685,9 @@ class _PlayButton extends StatelessWidget {
       final visual = AnimatedSwitcher(
         duration: MediaQuery.disableAnimationsOf(context)
             ? Duration.zero
-            : const Duration(milliseconds: 360),
-        switchInCurve: Curves.easeOutBack,
-        switchOutCurve: Curves.easeInCubic,
+            : const Duration(milliseconds: 480),
+        switchInCurve: Curves.elasticOut,
+        switchOutCurve: Curves.easeInBack,
         layoutBuilder: (currentChild, previousChildren) => Stack(
           alignment: Alignment.center,
           children: [
@@ -1711,12 +1696,16 @@ class _PlayButton extends StatelessWidget {
           ],
         ),
         transitionBuilder: (child, animation) {
-          final scale = CurvedAnimation(
+          final bounce = CurvedAnimation(
             parent: animation,
-            curve: Curves.easeOutBack,
-            reverseCurve: Curves.easeInCubic,
+            curve: Curves.elasticOut,
+            reverseCurve: Curves.easeInBack,
           );
           final turn = CurvedAnimation(
+            parent: animation,
+            curve: Curves.easeOutCubic,
+          );
+          final slide = CurvedAnimation(
             parent: animation,
             curve: Curves.easeOutCubic,
           );
@@ -1725,11 +1714,17 @@ class _PlayButton extends StatelessWidget {
               parent: animation,
               curve: Curves.easeOut,
             ),
-            child: ScaleTransition(
-              scale: Tween<double>(begin: .48, end: 1).animate(scale),
-              child: RotationTransition(
-                turns: Tween<double>(begin: -.12, end: 0).animate(turn),
-                child: child,
+            child: SlideTransition(
+              position: Tween<Offset>(
+                begin: const Offset(0, .16),
+                end: Offset.zero,
+              ).animate(slide),
+              child: ScaleTransition(
+                scale: Tween<double>(begin: .36, end: 1).animate(bounce),
+                child: RotationTransition(
+                  turns: Tween<double>(begin: -.2, end: 0).animate(turn),
+                  child: child,
+                ),
               ),
             ),
           );
