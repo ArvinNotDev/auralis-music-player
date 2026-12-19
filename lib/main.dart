@@ -754,13 +754,10 @@ class _AuralisShellState extends State<AuralisShell>
               onSelect: (index) => _select(destinations[index]),
             ),
             PositionedDirectional(
-              end: 12,
-              top: MediaQuery.sizeOf(context).height * .46,
-              child: SafeArea(
-                top: false,
-                bottom: false,
-                child: const SystemVolumeButton(),
-              ),
+              end: 0,
+              top: 0,
+              bottom: 0,
+              child: SafeArea(child: const SystemVolumeButton()),
             ),
           ],
         ),
