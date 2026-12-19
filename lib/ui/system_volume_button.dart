@@ -37,8 +37,10 @@ class _SystemVolumeButtonState extends State<SystemVolumeButton> {
   }
 
   @override
-  Widget build(BuildContext context) => LayoutBuilder(
-    builder: (context, constraints) {
+  Widget build(BuildContext context) => SizedBox(
+    width: 50,
+    child: LayoutBuilder(
+      builder: (context, constraints) {
       const notchHeight = 88.0;
       final maxOffset = math.max(0.0, (constraints.maxHeight - notchHeight) / 2);
       final radius = BorderRadiusDirectional.only(
@@ -119,6 +121,7 @@ class _SystemVolumeButtonState extends State<SystemVolumeButton> {
           ),
         ),
       );
-    },
+      },
+    ),
   );
 }
