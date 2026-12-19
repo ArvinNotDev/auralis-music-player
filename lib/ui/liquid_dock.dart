@@ -498,9 +498,9 @@ class _DockItemState extends State<_DockItem> {
                   icon
                 else
                   AnimatedScale(
-                    scale: widget.pressed ? .97 : (selected ? 1.09 : 1.0),
+                    scale: widget.pressed ? 1.18 : (selected ? 1.09 : 1.0),
                     duration: Duration(milliseconds: widget.pressed ? 85 : 330),
-                    curve: widget.pressed ? Curves.easeOut : Curves.easeOutBack,
+                    curve: widget.pressed ? Curves.easeOutCubic : Curves.easeOutBack,
                     child: icon,
                   ),
                 const SizedBox(height: 4),
