@@ -41,74 +41,83 @@ class _SystemVolumeButtonState extends State<SystemVolumeButton> {
     width: 50,
     child: LayoutBuilder(
       builder: (context, constraints) {
-      const notchHeight = 88.0;
-      final maxOffset = math.max(0.0, (constraints.maxHeight - notchHeight) / 2);
-      final radius = BorderRadiusDirectional.only(
-        topStart: const Radius.circular(24),
-        bottomStart: const Radius.circular(24),
-      );
+        const notchHeight = 88.0;
+        final maxOffset = math.max(
+          0.0,
+          (constraints.maxHeight - notchHeight) / 2,
+        );
+        final radius = BorderRadiusDirectional.only(
+          topStart: const Radius.circular(24),
+          bottomStart: const Radius.circular(24),
+        );
 
-      return ValueListenableBuilder<double>(
-        valueListenable: _systemVolumeOffset,
-        builder: (context, offset, _) => Align(
-          alignment: AlignmentDirectional.centerEnd,
-          child: Transform.translate(
-            offset: Offset(0, offset.clamp(-maxOffset, maxOffset).toDouble()),
-            child: GestureDetector(
-              behavior: HitTestBehavior.opaque,
-              onVerticalDragUpdate: (details) {
-                _systemVolumeOffset.value =
-                    (_systemVolumeOffset.value + details.delta.dy)
-                        .clamp(-maxOffset, maxOffset)
-                        .toDouble();
-              },
-              child: Tooltip(
-                message: context.t('System volume'),
-                child: Semantics(
-                  button: true,
-                  label: context.t('Open system volume controls'),
-                  onTap: _showSystemVolume,
-                  child: ClipRRect(
-                    borderRadius: radius,
-                    child: Glass(
-                      radius: 0,
-                      blur: true,
-                      elevation: true,
-                      blurSigma: 3,
-                      child: Material(
-                        type: MaterialType.transparency,
-                        child: InkWell(
-                          onTap: _showSystemVolume,
-                          customBorder: RoundedRectangleBorder(
-                            borderRadius: radius,
-                          ),
-                          child: SizedBox(
-                            width: 50,
-                            height: notchHeight,
-                            child: Stack(
-                              alignment: Alignment.center,
-                              children: [
-                                Icon(
-                                  Icons.volume_up_rounded,
-                                  size: 23,
-                                  color: Theme.of(context).colorScheme.onSurface,
-                                ),
-                                Align(
-                                  alignment: AlignmentDirectional.centerEnd,
-                                  child: Container(
-                                    width: 3,
-                                    height: 20,
-                                    margin: const EdgeInsetsDirectional.only(end: 4),
-                                    decoration: BoxDecoration(
-                                      color: Theme.of(context)
-                                          .colorScheme
-                                          .onSurfaceVariant
-                                          .withValues(alpha: .48),
-                                      borderRadius: BorderRadius.circular(4),
+        return ValueListenableBuilder<double>(
+          valueListenable: _systemVolumeOffset,
+          builder: (context, offset, _) => Align(
+            alignment: AlignmentDirectional.centerEnd,
+            child: Transform.translate(
+              offset: Offset(
+                0,
+                offset.clamp(-maxOffset, maxOffset).toDouble(),
+              ),
+              child: GestureDetector(
+                behavior: HitTestBehavior.opaque,
+                onVerticalDragUpdate: (details) {
+                  _systemVolumeOffset.value =
+                      (_systemVolumeOffset.value + details.delta.dy)
+                          .clamp(-maxOffset, maxOffset)
+                          .toDouble();
+                },
+                child: Tooltip(
+                  message: context.t('System volume'),
+                  child: Semantics(
+                    button: true,
+                    label: context.t('Open system volume controls'),
+                    onTap: _showSystemVolume,
+                    child: ClipRRect(
+                      borderRadius: radius,
+                      child: Glass(
+                        radius: 0,
+                        blur: true,
+                        elevation: true,
+                        blurSigma: 3,
+                        child: Material(
+                          type: MaterialType.transparency,
+                          child: InkWell(
+                            onTap: _showSystemVolume,
+                            customBorder: RoundedRectangleBorder(
+                              borderRadius: radius,
+                            ),
+                            child: SizedBox(
+                              width: 50,
+                              height: notchHeight,
+                              child: Stack(
+                                alignment: Alignment.center,
+                                children: [
+                                  Icon(
+                                    Icons.volume_up_rounded,
+                                    size: 23,
+                                    color: Theme.of(context).colorScheme.onSurface,
+                                  ),
+                                  Align(
+                                    alignment: AlignmentDirectional.centerEnd,
+                                    child: Container(
+                                      width: 3,
+                                      height: 20,
+                                      margin: const EdgeInsetsDirectional.only(
+                                        end: 4,
+                                      ),
+                                      decoration: BoxDecoration(
+                                        color: Theme.of(context)
+                                            .colorScheme
+                                            .onSurfaceVariant
+                                            .withValues(alpha: .48),
+                                        borderRadius: BorderRadius.circular(4),
+                                      ),
                                     ),
                                   ),
-                                ),
-                              ],
+                                ],
+                              ),
                             ),
                           ),
                         ),
@@ -119,8 +128,7 @@ class _SystemVolumeButtonState extends State<SystemVolumeButton> {
               ),
             ),
           ),
-        ),
-      );
+        );
       },
     ),
   );
