@@ -59,13 +59,12 @@ class SettingsPage extends StatelessWidget {
       await attempt(context, app.clearCustomBackground);
       return;
     }
-    final files = await FilePicker.pickFiles(
+    final file = await FilePicker.pickFile(
       type: FileType.custom,
       allowedExtensions: const ['jpg', 'jpeg', 'png', 'webp'],
-      allowMultiple: false,
     );
-    if (!context.mounted || files.isEmpty) return;
-    final path = files.first.path;
+    if (!context.mounted || file == null) return;
+    final path = file.path;
     if (path == null) {
       feedback(context, context.t('The selected image could not be opened.'));
       return;

@@ -1,4 +1,5 @@
 // ignore: deprecated_member_use
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:path/path.dart' as p;
@@ -711,7 +712,7 @@ class _LibraryPageState extends State<LibraryPage> {
             initialData: app.playback.player.playing,
             builder: (context, playing) => CustomScrollView(
               key: PageStorageKey(tab),
-              scrollCacheExtent: 160,
+              scrollCacheExtent: const ScrollCacheExtent.pixels(160),
               slivers: [
                 SliverPadding(
                   padding: pageInsets.copyWith(top: _contentTop, bottom: 6),
