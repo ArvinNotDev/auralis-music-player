@@ -20,8 +20,8 @@ class SystemVolumeButton extends StatefulWidget {
 }
 
 class _SystemVolumeButtonState extends State<SystemVolumeButton> {
-  static const double _width = 72;
-  static const double _height = 116;
+  static const double _width = 52;
+  static const double _height = 84;
   bool _opening = false;
   bool _pressed = false;
 
@@ -82,28 +82,22 @@ class _SystemVolumeButtonState extends State<SystemVolumeButton> {
                       child: Stack(
                         fit: StackFit.passthrough,
                         children: [
-                          BackdropFilter(
-                            filter: ui.ImageFilter.blur(
-                              sigmaX: 9,
-                              sigmaY: 9,
+                          DecoratedBox(
+                            decoration: BoxDecoration(
+                              gradient: LinearGradient(
+                                begin: Alignment.topLeft,
+                                end: Alignment.bottomRight,
+                                colors: [
+                                  colors.surface.withValues(alpha: .055),
+                                  colors.primary.withValues(alpha: .035),
+                                  colors.surface.withValues(alpha: .075),
+                                ],
+                                stops: const [0, .48, 1],
+                              ),
                             ),
-                            child: DecoratedBox(
-                              decoration: BoxDecoration(
-                                gradient: LinearGradient(
-                                  begin: Alignment.topLeft,
-                                  end: Alignment.bottomRight,
-                                  colors: [
-                                    colors.surface.withValues(alpha: .42),
-                                    colors.primary.withValues(alpha: .18),
-                                    colors.surface.withValues(alpha: .30),
-                                  ],
-                                  stops: const [0, .48, 1],
-                                ),
-                              ),
-                              child: SizedBox(
-                                width: _width,
-                                height: _height,
-                              ),
+                            child: SizedBox(
+                              width: _width,
+                              height: _height,
                             ),
                           ),
                           CustomPaint(
@@ -143,14 +137,14 @@ class _SystemVolumeButtonState extends State<SystemVolumeButton> {
                                             curve: Curves.easeOutCubic,
                                             child: Icon(
                                               Icons.volume_up_rounded,
-                                              size: 25,
+                                              size: 20,
                                               color: colors.onSurface,
                                             ),
                                           ),
-                                          const SizedBox(height: 8),
+                                          const SizedBox(height: 5),
                                           Container(
-                                            width: 16,
-                                            height: 2.5,
+                                            width: 12,
+                                            height: 2,
                                             decoration: BoxDecoration(
                                               color: colors.onSurfaceVariant
                                                   .withValues(alpha: .48),
@@ -196,33 +190,33 @@ class _StickyNotchClipper extends CustomClipper<Path> {
       ..moveTo(edge, 0)
       ..lineTo(edge, height)
       ..cubicTo(
-        point(7, height).dx,
+        point(5, height).dx,
         height,
-        point(8, height - 15).dx,
+        point(6, height - 10).dx,
+        height - 10,
+        point(18, height - 15).dx,
         height - 15,
-        point(25, height - 20).dx,
-        height - 20,
       )
       ..cubicTo(
-        point(55, height - 24).dx,
-        height - 24,
-        point(62, height * .69).dx,
-        height * .69,
-        point(62, height * .5).dx,
+        point(38, height - 19).dx,
+        height - 19,
+        point(44, height * .68).dx,
+        height * .68,
+        point(44, height * .5).dx,
         height * .5,
       )
       ..cubicTo(
-        point(62, height * .31).dx,
-        height * .31,
-        point(55, 24).dx,
-        24,
-        point(25, 20).dx,
-        20,
+        point(44, height * .32).dx,
+        height * .32,
+        point(38, 19).dx,
+        19,
+        point(18, 15).dx,
+        15,
       )
       ..cubicTo(
-        point(8, 15).dx,
-        15,
-        point(7, 0).dx,
+        point(6, 10).dx,
+        10,
+        point(5, 0).dx,
         0,
         edge,
         0,
@@ -259,22 +253,15 @@ class _StickyNotchPainter extends CustomPainter {
     canvas.drawPath(
       path,
       Paint()
-        ..color = shadow.withValues(alpha: light ? .13 : .30)
-        ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 8),
-    );
-
-    canvas.drawPath(
-      path,
-      Paint()
         ..style = PaintingStyle.stroke
-        ..strokeWidth = 1.15
+        ..strokeWidth = .85
         ..shader = ui.Gradient.linear(
           rect.topRight,
           rect.bottomLeft,
           [
-            Colors.white.withValues(alpha: light ? .76 : .48),
-            primary.withValues(alpha: light ? .30 : .40),
-            Colors.white.withValues(alpha: light ? .38 : .20),
+            Colors.white.withValues(alpha: light ? .40 : .22),
+            primary.withValues(alpha: light ? .18 : .24),
+            Colors.white.withValues(alpha: light ? .22 : .12),
           ],
           const [0, .53, 1],
         ),
@@ -285,20 +272,20 @@ class _StickyNotchPainter extends CustomPainter {
     final highlight = Path()
       ..moveTo(edge + direction * 4, 7)
       ..cubicTo(
-        edge + direction * 17,
-        9,
-        edge + direction * 19,
-        23,
-        edge + direction * 42,
-        27,
+        edge + direction * 12,
+        8,
+        edge + direction * 14,
+        17,
+        edge + direction * 30,
+        20,
       );
     canvas.drawPath(
       highlight,
       Paint()
         ..style = PaintingStyle.stroke
         ..strokeCap = StrokeCap.round
-        ..strokeWidth = 1.25
-        ..color = Colors.white.withValues(alpha: light ? .42 : .22),
+        ..strokeWidth = .9
+        ..color = Colors.white.withValues(alpha: light ? .26 : .14),
     );
   }
 
