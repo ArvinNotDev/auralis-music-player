@@ -393,11 +393,13 @@ class AuralisPlaybackHandler extends BaseAudioHandler
     return _queueOperations.enqueue(
       (revision) async {
         try {
-          // Restore queue metadata now; load the audio file on first play.
+          // Warm the restored track during startup so the first user Play
+          // command does not pay the initial decoder and audio-session cost.
+          // just_audio lazily prepares the other playlist items.
           _loadedQueueSnapshot = null;
           await _player.setAudioSources(
             restoredTracks.map(_source).toList(growable: false),
-            preload: false,
+            preload: true,
             initialIndex: index,
             initialPosition: initialPosition,
           );
@@ -455,23 +457,34 @@ class AuralisPlaybackHandler extends BaseAudioHandler
       if (pendingIndex != null &&
           pendingIndex >= 0 &&
           pendingIndex < _tracks.length) {
-        await _ensureAudioReadyForSeek();
-        if (!_queueOperations.isCurrent(revision)) return;
-
         final selectedIndex = _selectedQueueIndex ?? pendingIndex;
-        await _player.seek(
-          _pendingStartPosition ?? Duration.zero,
-          index: selectedIndex,
-        );
-        if (!_queueOperations.isCurrent(revision)) return;
-
-        _selectedQueueIndex = selectedIndex;
-        mediaItem.add(_mediaItem(_tracks[selectedIndex]));
-        if (_player.currentIndex == selectedIndex) {
+        if (_player.processingState == ProcessingState.idle) {
+          // setAudioSources already stored this initial index and position.
+          // Let play() trigger loading in the background instead of awaiting
+          // load() here and blocking the first interaction on the UI.
+          _selectedQueueIndex = selectedIndex;
           _pendingStartIndex = null;
           _pendingStartPosition = null;
+          mediaItem.add(_mediaItem(_tracks[selectedIndex]));
+          _publishPlaybackState();
+        } else {
+          await _ensureAudioReadyForSeek();
+          if (!_queueOperations.isCurrent(revision)) return;
+
+          await _player.seek(
+            _pendingStartPosition ?? Duration.zero,
+            index: selectedIndex,
+          );
+          if (!_queueOperations.isCurrent(revision)) return;
+
+          _selectedQueueIndex = selectedIndex;
+          mediaItem.add(_mediaItem(_tracks[selectedIndex]));
+          if (_player.currentIndex == selectedIndex) {
+            _pendingStartIndex = null;
+            _pendingStartPosition = null;
+          }
+          _publishPlaybackState();
         }
-        _publishPlaybackState();
       } else if (_player.processingState == ProcessingState.completed) {
         await _player.seek(Duration.zero);
         if (!_queueOperations.isCurrent(revision)) return;
