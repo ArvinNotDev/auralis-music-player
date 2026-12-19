@@ -17,6 +17,10 @@ class TrackRow extends StatelessWidget {
     required this.source,
     this.playlistId,
     this.showAlbum = false,
+    this.selectionMode = false,
+    this.isSelected = false,
+    this.onSelectionTap,
+    this.onSelectionStart,
     super.key,
   });
   final AppController app;
@@ -24,6 +28,10 @@ class TrackRow extends StatelessWidget {
   final List<Track> source;
   final String? playlistId;
   final bool showAlbum;
+  final bool selectionMode;
+  final bool isSelected;
+  final ValueChanged<Track>? onSelectionTap;
+  final ValueChanged<Track>? onSelectionStart;
 
   @override
   Widget build(BuildContext context) => StreamBuilder<bool>(
@@ -47,19 +55,23 @@ class TrackRow extends StatelessWidget {
         child: ListTile(
           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(17)),
           splashColor: Colors.transparent,
-          onLongPress: () => trackMenu(context, app, track, playlistId: playlistId),
+          onLongPress: onSelectionStart == null
+              ? () => trackMenu(context, app, track, playlistId: playlistId)
+              : () => onSelectionStart!(track),
           contentPadding: const EdgeInsetsDirectional.only(start: 8, end: 0),
           minLeadingWidth: 0,
           horizontalTitleGap: 10,
-          selected: active,
-          selectedTileColor: context.colors.primary.withValues(alpha: .11),
+          selected: selectionMode ? isSelected : active,
+          selectedTileColor: context.colors.primary.withValues(
+            alpha: selectionMode ? .16 : .11,
+          ),
           leading: SizedBox.square(
             dimension: 44,
             child: Stack(
               fit: StackFit.expand,
               children: [
                 Artwork(path: track.artworkPath, decodeSize: 144),
-                if (isPlaying)
+                if (isPlaying && !selectionMode)
                   PositionedDirectional(
                     end: 3,
                     bottom: 3,
@@ -73,6 +85,26 @@ class TrackRow extends StatelessWidget {
                         child: NowPlayingEqualizer(
                           height: 13,
                           color: Colors.white,
+                        ),
+                      ),
+                    ),
+                  ),
+                if (selectionMode)
+                  Positioned.fill(
+                    child: DecoratedBox(
+                      decoration: BoxDecoration(
+                        color: isSelected
+                            ? context.colors.primary.withValues(alpha: .88)
+                            : Colors.black.withValues(alpha: .30),
+                        borderRadius: BorderRadius.circular(12),
+                      ),
+                      child: Center(
+                        child: Icon(
+                          isSelected
+                              ? Icons.check_rounded
+                              : Icons.circle_outlined,
+                          color: Colors.white,
+                          size: 23,
                         ),
                       ),
                     ),
@@ -99,14 +131,18 @@ class TrackRow extends StatelessWidget {
             overflow: TextOverflow.ellipsis,
             style: context.muted,
           ),
-          onTap: () => track.available
-              ? attempt(
-                  context,
-                  () => app.play(track, source: source),
-                  error: playbackError,
-                )
-              : feedback(context, context.t('File not on this device')),
-          trailing: Row(
+          onTap: selectionMode
+              ? () => onSelectionTap?.call(track)
+              : () => track.available
+                  ? attempt(
+                      context,
+                      () => app.play(track, source: source),
+                      error: playbackError,
+                    )
+                  : feedback(context, context.t('File not on this device')),
+          trailing: selectionMode
+              ? const SizedBox(width: 12)
+              : Row(
             mainAxisSize: MainAxisSize.min,
             children: [
               if (track.favorite)
@@ -150,6 +186,9 @@ SliverList songSliver(
   List<Track> tracks, {
   String? playlistId,
   bool showAlbum = false,
+  Set<String>? selectedTrackIds,
+  ValueChanged<Track>? onSelectionTap,
+  ValueChanged<Track>? onSelectionStart,
 }) => SliverList.builder(
   itemCount: tracks.length,
   itemBuilder: (context, index) {
@@ -163,6 +202,14 @@ SliverList songSliver(
         source: tracks,
         playlistId: playlistId,
         showAlbum: showAlbum,
+        selectionMode: selectedTrackIds?.isNotEmpty == true,
+        isSelected: selectedTrackIds?.contains(track.id) == true,
+        onSelectionTap: onSelectionTap == null
+            ? null
+            : (_) => onSelectionTap(track),
+        onSelectionStart: onSelectionStart == null
+            ? null
+            : (_) => onSelectionStart(track),
       ),
     );
   },

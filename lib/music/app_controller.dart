@@ -591,6 +591,13 @@ class AppController extends ChangeNotifier {
     await load();
   }
 
+  Future<void> setTracksFavorite(Iterable<Track> selected, bool favorite) async {
+    final ids = selected.map((track) => track.id).toSet().toList();
+    if (ids.isEmpty) return;
+    await library.setTracksFavorite(ids, favorite);
+    await load();
+  }
+
   Future<void> deleteTrack(Track track) async {
     final queueIndex = playback.currentQueue.indexWhere(
       (item) => item.id == track.id,
@@ -606,6 +613,31 @@ class AppController extends ChangeNotifier {
     await preferences.setStringList(
       'recent_track_ids',
       recentIds.where((id) => id != track.id).toList(growable: false),
+    );
+    notifyListeners();
+  }
+
+  Future<void> deleteTracks(Iterable<Track> selected) async {
+    final ids = selected.map((track) => track.id).toSet().toList();
+    if (ids.isEmpty) return;
+
+    final selectedIds = ids.toSet();
+    final queueIndexes = playback.currentQueue.asMap().entries
+        .where((entry) => selectedIds.contains(entry.value.id))
+        .map((entry) => entry.key)
+        .toList()
+      ..sort((a, b) => b.compareTo(a));
+    for (final index in queueIndexes) {
+      await playback.removeQueueItemAt(index);
+    }
+
+    await library.deleteTracks(ids);
+    tracks = await library.tracks();
+    favorites = await library.favorites();
+    playlistTracks = await library.playlistPreviews();
+    await preferences.setStringList(
+      'recent_track_ids',
+      recentIds.where((id) => !selectedIds.contains(id)).toList(growable: false),
     );
     notifyListeners();
   }
@@ -667,6 +699,17 @@ class AppController extends ChangeNotifier {
 
   Future<void> addToPlaylist(String playlistId, Track track) async {
     await library.addToPlaylist(playlistId, track);
+    playlistTracks = await library.playlistPreviews();
+    notifyListeners();
+  }
+
+  Future<void> addTracksToPlaylist(
+    String playlistId,
+    Iterable<Track> selected,
+  ) async {
+    final tracks = selected.toList(growable: false);
+    if (tracks.isEmpty) return;
+    await library.addTracksToPlaylist(playlistId, tracks);
     playlistTracks = await library.playlistPreviews();
     notifyListeners();
   }

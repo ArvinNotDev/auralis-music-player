@@ -1,5 +1,6 @@
 // ignore: deprecated_member_use
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:path/path.dart' as p;
 
 import '../app/strings.dart';
@@ -8,6 +9,10 @@ import '../music/track.dart';
 import 'components.dart';
 import 'playlists.dart';
 import 'tracks.dart';
+
+const MethodChannel _trackActions = MethodChannel(
+  'dev.auralis.auralis/track_actions',
+);
 
 enum CollectionTab {
   songs('Songs', Icons.music_note_rounded),
@@ -63,7 +68,12 @@ class _LibraryPageState extends State<LibraryPage> {
   _Sort _sort = _Sort.date;
   final GlobalKey _headerKey = GlobalKey();
   double _headerHeight = 154;
+  final Set<String> _selectedTrackIds = <String>{};
   AppController get app => widget.app;
+  bool get _selectionMode => _selectedTrackIds.isNotEmpty;
+  List<Track> get _selectedTracks => _songs()
+      .where((track) => _selectedTrackIds.contains(track.id))
+      .toList(growable: false);
   CollectionTab get tab => widget.tab;
   double get _headerTop => MediaQuery.paddingOf(context).top + 5;
   double get _contentTop => _headerTop + _headerHeight + 8;
@@ -72,6 +82,324 @@ class _LibraryPageState extends State<LibraryPage> {
   void initState() {
     super.initState();
     _measureHeader();
+  }
+
+  @override
+  void didUpdateWidget(covariant LibraryPage oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.tab != widget.tab) _selectedTrackIds.clear();
+  }
+
+  void _startSelection(Track track) {
+    if (_selectedTrackIds.add(track.id)) setState(() {});
+  }
+
+  void _toggleSelection(Track track) {
+    setState(() {
+      if (!_selectedTrackIds.add(track.id)) {
+        _selectedTrackIds.remove(track.id);
+      }
+    });
+  }
+
+  void _clearSelection() {
+    if (_selectedTrackIds.isEmpty) return;
+    setState(_selectedTrackIds.clear);
+  }
+
+  void _toggleSelectAll() {
+    final visibleIds = _songs().map((track) => track.id).toSet();
+    if (visibleIds.isEmpty) return;
+    setState(() {
+      if (_selectedTrackIds.containsAll(visibleIds)) {
+        _selectedTrackIds.removeAll(visibleIds);
+      } else {
+        _selectedTrackIds.addAll(visibleIds);
+      }
+    });
+  }
+
+  bool get _allVisibleSelected {
+    final songs = _songs();
+    return songs.isNotEmpty &&
+        songs.every((track) => _selectedTrackIds.contains(track.id));
+  }
+
+  Widget _selectionAction(
+    BuildContext context,
+    String label,
+    IconData icon,
+    bool enabled,
+    VoidCallback onPressed,
+  ) => Padding(
+    padding: const EdgeInsetsDirectional.only(end: 7),
+    child: ActionChip(
+      avatar: Icon(icon, size: 18),
+      label: Text(context.t(label)),
+      onPressed: enabled ? onPressed : null,
+      visualDensity: VisualDensity.compact,
+      side: BorderSide(color: context.colors.outlineVariant),
+      shape: const StadiumBorder(),
+    ),
+  );
+
+  Widget _buildSelectionActions(BuildContext context) {
+    final selected = _selectedTracks;
+    final available = selected.where((track) => track.available).toList();
+    final allFavorite = available.isNotEmpty &&
+        available.every((track) => track.favorite);
+    return SingleChildScrollView(
+      scrollDirection: Axis.horizontal,
+      padding: const EdgeInsetsDirectional.fromSTEB(12, 0, 12, 10),
+      child: Row(
+        children: [
+          _selectionAction(
+            context,
+            'Play selected',
+            Icons.play_arrow_rounded,
+            available.isNotEmpty,
+            _playSelected,
+          ),
+          _selectionAction(
+            context,
+            'Add to queue',
+            Icons.queue_music_rounded,
+            available.isNotEmpty,
+            _queueSelected,
+          ),
+          _selectionAction(
+            context,
+            'Add to playlist',
+            Icons.playlist_add_rounded,
+            available.isNotEmpty,
+            _addSelectedToPlaylist,
+          ),
+          _selectionAction(
+            context,
+            allFavorite
+                ? 'Remove selected tracks from favorites'
+                : 'Add selected tracks to favorites',
+            allFavorite ? Icons.favorite_rounded : Icons.favorite_border_rounded,
+            available.isNotEmpty,
+            _toggleSelectedFavorite,
+          ),
+          _selectionAction(
+            context,
+            'Share selected tracks',
+            Icons.share_rounded,
+            available.isNotEmpty,
+            _shareSelected,
+          ),
+          _selectionAction(
+            context,
+            'Delete',
+            Icons.delete_outline_rounded,
+            selected.isNotEmpty,
+            _deleteSelected,
+          ),
+        ],
+      ),
+    );
+  }
+
+  Future<void> _playSelected() async {
+    final selected = _selectedTracks.where((track) => track.available).toList();
+    if (selected.isEmpty) return;
+    await attempt(
+      context,
+      () async {
+        await app.playAll(selected);
+        if (mounted) _clearSelection();
+      },
+      error: playbackError,
+    );
+  }
+
+  Future<void> _queueSelected() async {
+    final selected = _selectedTracks.where((track) => track.available).toList();
+    if (selected.isEmpty) return;
+    await attempt(
+      context,
+      () async {
+        for (final track in selected) {
+          await app.playback.addQueueItem(app.mediaItem(track));
+        }
+        if (mounted) feedback(context, context.t('Added selected tracks to queue'));
+      },
+      error: playbackError,
+    );
+  }
+
+  Future<void> _addSelectedToPlaylist() async {
+    final selected = _selectedTracks.where((track) => track.available).toList();
+    if (selected.isEmpty) return;
+    final id = await options(context, context.t('Add to playlist'), [
+      (
+        value: '',
+        label: context.t('New playlist'),
+        icon: Icons.add_rounded,
+        selected: false,
+      ),
+      for (final playlist in app.playlists)
+        (
+          value: playlist['id']! as String,
+          label: playlist['name']! as String,
+          icon: Icons.queue_music_rounded,
+          selected: false,
+        ),
+    ]);
+    if (!mounted || id == null) return;
+    String? playlistId = id;
+    if (id.isEmpty) {
+      final name = await playlistName(context);
+      if (!mounted || name == null) return;
+      playlistId = await app.createPlaylist(name);
+    }
+    final selectedPlaylistId = playlistId;
+    if (selectedPlaylistId == null || selectedPlaylistId.isEmpty || !mounted) {
+      return;
+    }
+    await attempt(context, () async {
+      await app.addTracksToPlaylist(selectedPlaylistId, selected);
+      if (mounted) feedback(context, context.t('Added selected tracks to playlist'));
+    });
+  }
+
+  Future<void> _toggleSelectedFavorite() async {
+    final selected = _selectedTracks
+        .where((track) => track.available)
+        .toList(growable: false);
+    if (selected.isEmpty) return;
+    final shouldFavorite = !selected.every((track) => track.favorite);
+    await attempt(context, () async {
+      await app.setTracksFavorite(selected, shouldFavorite);
+      if (mounted) {
+        if (!shouldFavorite && tab == CollectionTab.favorites) {
+          _clearSelection();
+        }
+        feedback(
+          context,
+          context.t(
+            shouldFavorite
+                ? 'Added selected tracks to favorites'
+                : 'Removed selected tracks from favorites',
+          ),
+        );
+      }
+    });
+  }
+
+  Future<void> _shareSelected() async {
+    final selected = _selectedTracks.where((track) => track.available).toList();
+    if (selected.isEmpty) return;
+    try {
+      await _trackActions.invokeMethod<bool>('shareTracks', {
+        'tracks': [
+          for (final track in selected)
+            {
+              'location': track.playbackLocation,
+              'displayName': track.fileName ?? track.title,
+            },
+        ],
+      });
+    } on PlatformException catch (error) {
+      if (mounted) {
+        feedback(
+          context,
+          error.message ?? context.t('Could not share the selected tracks.'),
+        );
+      }
+    } on MissingPluginException {
+      if (mounted) {
+        feedback(context, context.t('This action is not available on this device.'));
+      }
+    } catch (error) {
+      if (mounted) {
+        feedback(context, context.t('Could not share the selected tracks.'));
+      }
+    }
+  }
+
+  Future<void> _resumeSelectedTrack(String? trackId, bool wasPlaying) async {
+    if (!wasPlaying ||
+        trackId == null ||
+        app.playback.mediaItem.value?.id != trackId ||
+        app.playback.player.playing) {
+      return;
+    }
+    await app.playback.play();
+  }
+
+  Future<void> _deleteSelected() async {
+    final selected = _selectedTracks;
+    if (selected.isEmpty) return;
+    final accepted = await confirm(
+      context,
+      context.t('Delete selected tracks?'),
+      context.t(
+        'The selected audio files will be permanently deleted from this device and removed from your Auralis library and playlists.',
+      ),
+      context.t('Delete'),
+    );
+    if (!mounted || !accepted) return;
+
+    final available = selected.where((track) => track.available).toList();
+    final currentTrackId = app.playback.mediaItem.value?.id;
+    final wasPlaying = currentTrackId != null &&
+        selected.any((track) => track.id == currentTrackId) &&
+        app.playback.player.playing;
+
+    try {
+      if (wasPlaying) await app.playback.pause();
+      final deletedIds = available.isEmpty
+          ? <String>{}
+          : (await _trackActions.invokeMethod<List<dynamic>>('deleteTracks', {
+                  'tracks': [
+                    for (final track in available)
+                      {
+                        'id': track.id,
+                        'location': track.playbackLocation,
+                      },
+                  ],
+                }) ??
+                const <dynamic>[])
+              .whereType<String>()
+              .toSet();
+      final removed = selected
+          .where((track) => !track.available || deletedIds.contains(track.id))
+          .toList(growable: false);
+      if (removed.isEmpty) {
+        await _resumeSelectedTrack(currentTrackId, wasPlaying);
+        return;
+      }
+      final removedIds = removed.map((track) => track.id).toSet();
+      await app.deleteTracks(removed);
+      if (!removedIds.contains(currentTrackId)) {
+        await _resumeSelectedTrack(currentTrackId, wasPlaying);
+      }
+      if (mounted) {
+        setState(() => _selectedTrackIds.removeAll(removedIds));
+        feedback(context, context.t('Tracks deleted'));
+      }
+    } on PlatformException catch (error) {
+      await _resumeSelectedTrack(currentTrackId, wasPlaying);
+      if (mounted) {
+        feedback(
+          context,
+          error.message ?? context.t('The action could not be completed.'),
+        );
+      }
+    } on MissingPluginException {
+      await _resumeSelectedTrack(currentTrackId, wasPlaying);
+      if (mounted) {
+        feedback(context, context.t('This action is not available on this device.'));
+      }
+    } catch (error) {
+      await _resumeSelectedTrack(currentTrackId, wasPlaying);
+      if (mounted) {
+        feedback(context, context.t('The action could not be completed.'));
+      }
+    }
   }
 
   void _measureHeader() {
@@ -171,68 +499,101 @@ class _LibraryPageState extends State<LibraryPage> {
                     children: [
                       PageHeader(
                         context.t('Library'),
-                        eyebrow: context.t('Local library'),
+                        eyebrow: _selectionMode
+                            ? '${context.digits(_selectedTrackIds.length)} ${context.t('selected')}'
+                            : context.t('Local library'),
                         includeTopInset: false,
-                        actions: [
-                          LiquidIcon(
-                            tooltip: context.t('Search'),
-                            onPressed: widget.onSearch,
-                            icon: const Icon(Icons.search_rounded),
-                          ),
-                          LiquidIcon.filledTonal(
-                            tooltip: context.t('Import music'),
-                            onPressed: widget.onImport,
-                            icon: const Icon(Icons.add_rounded),
-                          ),
-                        ],
-                      ),
-                      SingleChildScrollView(
-                        scrollDirection: Axis.horizontal,
-                        padding: const EdgeInsetsDirectional.fromSTEB(
-                          14,
-                          0,
-                          14,
-                          11,
-                        ),
-                        child: Row(
-                          children: [
-                            for (final item in [
-                              CollectionTab.songs,
-                              CollectionTab.albums,
-                              CollectionTab.favorites,
-                              CollectionTab.artists,
-                              CollectionTab.albumArtists,
-                              CollectionTab.genres,
-                              CollectionTab.folders,
-                              CollectionTab.playlists,
-                              CollectionTab.recent,
-                              CollectionTab.added,
-                              CollectionTab.played,
-                            ])
-                              Padding(
-                                padding: const EdgeInsetsDirectional.only(
-                                  end: 7,
-                                ),
-                                child: ChoiceChip(
-                                  label: Text(context.t(item.label)),
-                                  labelStyle: context.type.labelLarge?.copyWith(color: tab == item ? context.colors.onPrimary : context.colors.onSurfaceVariant, fontWeight: tab == item ? FontWeight.w700 : FontWeight.w500),
-                                  selected: tab == item,
-                                  onSelected: (value) { if (value) widget.onTab(item); },
-                                  showCheckmark: false,
-                                  selectedColor: context.colors.primary,
-                                  side: BorderSide(
-                                    color: tab == item
-                                        ? context.colors.primary.withValues(
-                                            alpha: .38,
-                                          )
-                                        : context.colors.outlineVariant,
+                        actions: _selectionMode
+                            ? [
+                                LiquidIcon(
+                                  tooltip: context.t(
+                                    _allVisibleSelected
+                                        ? 'Deselect all'
+                                        : 'Select all',
                                   ),
-                                  shape: const StadiumBorder(),
+                                  onPressed: _toggleSelectAll,
+                                  icon: Icon(
+                                    Icons.done_all_rounded,
+                                  ),
                                 ),
-                              ),
-                          ],
-                        ),
+                                LiquidIcon.filledTonal(
+                                  tooltip: context.t('Done'),
+                                  onPressed: _clearSelection,
+                                  icon: const Icon(Icons.close_rounded),
+                                ),
+                              ]
+                            : [
+                                LiquidIcon(
+                                  tooltip: context.t('Search'),
+                                  onPressed: widget.onSearch,
+                                  icon: const Icon(Icons.search_rounded),
+                                ),
+                                LiquidIcon.filledTonal(
+                                  tooltip: context.t('Import music'),
+                                  onPressed: widget.onImport,
+                                  icon: const Icon(Icons.add_rounded),
+                                ),
+                              ],
                       ),
+                      if (_selectionMode)
+                        _buildSelectionActions(context)
+                      else
+                        SingleChildScrollView(
+                          scrollDirection: Axis.horizontal,
+                          padding: const EdgeInsetsDirectional.fromSTEB(
+                            14,
+                            0,
+                            14,
+                            11,
+                          ),
+                          child: Row(
+                            children: [
+                              for (final item in [
+                                CollectionTab.songs,
+                                CollectionTab.albums,
+                                CollectionTab.favorites,
+                                CollectionTab.artists,
+                                CollectionTab.albumArtists,
+                                CollectionTab.genres,
+                                CollectionTab.folders,
+                                CollectionTab.playlists,
+                                CollectionTab.recent,
+                                CollectionTab.added,
+                                CollectionTab.played,
+                              ])
+                                Padding(
+                                  padding: const EdgeInsetsDirectional.only(
+                                    end: 7,
+                                  ),
+                                  child: ChoiceChip(
+                                    label: Text(context.t(item.label)),
+                                    labelStyle: context.type.labelLarge?.copyWith(
+                                      color: tab == item
+                                          ? context.colors.onPrimary
+                                          : context.colors.onSurfaceVariant,
+                                      fontWeight: tab == item
+                                          ? FontWeight.w700
+                                          : FontWeight.w500,
+                                    ),
+                                    selected: tab == item,
+                                    onSelected: (value) {
+                                      if (value) widget.onTab(item);
+                                    },
+                                    showCheckmark: false,
+                                    selectedColor: context.colors.primary,
+                                    side: BorderSide(
+                                      color: tab == item
+                                          ? context.colors.primary.withValues(
+                                              alpha: .38,
+                                            )
+                                          : context.colors.outlineVariant,
+                                    ),
+                                    shape: const StadiumBorder(),
+                                  ),
+                                ),
+                            ],
+                          ),
+                        ),
                     ],
                   ),
                 ),
@@ -324,7 +685,14 @@ class _LibraryPageState extends State<LibraryPage> {
             ),
             SliverPadding(
               padding: pageInsets.copyWith(bottom: 170),
-              sliver: songSliver(app, songs, showAlbum: true),
+              sliver: songSliver(
+                app,
+                songs,
+                showAlbum: true,
+                selectedTrackIds: _selectedTrackIds,
+                onSelectionTap: _toggleSelection,
+                onSelectionStart: _startSelection,
+              ),
             ),
           ],
         );

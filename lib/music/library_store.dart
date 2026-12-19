@@ -627,15 +627,36 @@ class LibraryStore {
     whereArgs: [track.id],
   );
 
-  Future<void> deleteTrack(String trackId) => _db.transaction((txn) async {
-    await txn.delete(
-      'playlist_tracks',
-      where: 'track_id = ?',
-      whereArgs: [trackId],
-    );
-    await txn.delete('lyrics', where: 'track_id = ?', whereArgs: [trackId]);
-    await txn.delete('tracks', where: 'id = ?', whereArgs: [trackId]);
-  });
+  Future<void> setTracksFavorite(List<String> trackIds, bool favorite) =>
+      _db.transaction((txn) async {
+        for (final trackId in trackIds.toSet()) {
+          await txn.update(
+            'tracks',
+            {'favorite': favorite ? 1 : 0},
+            where: 'id = ?',
+            whereArgs: [trackId],
+          );
+        }
+      });
+
+  Future<void> deleteTrack(String trackId) => deleteTracks([trackId]);
+
+  Future<void> deleteTracks(List<String> trackIds) =>
+      _db.transaction((txn) async {
+        for (final trackId in trackIds.toSet()) {
+          await txn.delete(
+            'playlist_tracks',
+            where: 'track_id = ?',
+            whereArgs: [trackId],
+          );
+          await txn.delete(
+            'lyrics',
+            where: 'track_id = ?',
+            whereArgs: [trackId],
+          );
+          await txn.delete('tracks', where: 'id = ?', whereArgs: [trackId]);
+        }
+      });
 
   Future<void> recordPlay(Track track) => _db.rawUpdate(
     'UPDATE tracks SET play_count = play_count + 1 WHERE id = ?',
@@ -1084,6 +1105,32 @@ class LibraryStore {
       'position': count,
     }, conflictAlgorithm: ConflictAlgorithm.ignore);
   }
+
+  Future<void> addTracksToPlaylist(
+    String playlistId,
+    List<Track> tracks,
+  ) => _db.transaction((txn) async {
+    final count = Sqflite.firstIntValue(
+          await txn.rawQuery(
+            'SELECT COUNT(*) FROM playlist_tracks WHERE playlist_id = ?',
+            [playlistId],
+          ),
+        ) ??
+        0;
+    var position = count;
+    for (final track in tracks) {
+      final inserted = await txn.insert(
+        'playlist_tracks',
+        {
+          'playlist_id': playlistId,
+          'track_id': track.id,
+          'position': position,
+        },
+        conflictAlgorithm: ConflictAlgorithm.ignore,
+      );
+      if (inserted > 0) position++;
+    }
+  });
 
   Future<Map<String, List<Track>>> playlistPreviews() async {
     final rows = await _db.rawQuery('''SELECT playlist_tracks.playlist_id,

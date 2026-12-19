@@ -46,6 +46,21 @@ class MainActivity : AudioServiceActivity() {
         val retryAfterConsent: Boolean,
     )
 
+    private data class BulkDeleteItem(
+        val id: String,
+        val uri: Uri?,
+        val file: File?,
+    )
+
+    private data class PendingBulkDelete(
+        val items: List<BulkDeleteItem>,
+        val result: MethodChannel.Result,
+        val deletedIds: MutableList<String> = mutableListOf(),
+        var index: Int = 0,
+        var requestDeletesMediaStoreItems: Boolean = false,
+        var retryCurrentAfterConsent: Boolean = false,
+    )
+
     private data class PendingLegacySystemSound(
         val location: String,
         val displayName: String,
@@ -61,6 +76,7 @@ class MainActivity : AudioServiceActivity() {
 
     private var pendingSystemSound: PendingSystemSound? = null
     private var pendingDelete: PendingDelete? = null
+    private var pendingBulkDelete: PendingBulkDelete? = null
     private var pendingLegacySystemSound: PendingLegacySystemSound? = null
     private var pendingLegacyDelete: PendingLegacyDelete? = null
 
@@ -175,38 +191,70 @@ class MainActivity : AudioServiceActivity() {
             flutterEngine.dartExecutor.binaryMessenger,
             TRACK_ACTION_CHANNEL,
         ).setMethodCallHandler { call, result ->
-            val location = call.argument<String>("location")
-            val displayName = call.argument<String>("displayName") ?: "Auralis audio"
             if (call.method !in TRACK_ACTION_METHODS) {
                 result.notImplemented()
-            } else if (location.isNullOrBlank()) {
-                result.error("invalid_track", "The selected audio file has no valid location.", null)
-            } else {
-                try {
-                    when (call.method) {
-                        "shareTrack" -> shareTrack(location, displayName, result)
-                        "setAsRingtone" -> setSystemSound(
-                            location,
-                            displayName,
-                            call.argument<String>("mimeType"),
-                            RingtoneManager.TYPE_RINGTONE,
-                            result,
+            } else if (call.method == "shareTracks") {
+                val tracks = call.argument<List<Map<String, String>>>("tracks")
+                if (tracks.isNullOrEmpty()) {
+                    result.error("invalid_tracks", "No audio files were selected.", null)
+                } else {
+                    try {
+                        shareTracks(tracks, result)
+                    } catch (error: Exception) {
+                        result.error(
+                            "share_failed",
+                            error.message ?: "The selected audio files could not be shared.",
+                            null,
                         )
-                        "setAsNotification" -> setSystemSound(
-                            location,
-                            displayName,
-                            call.argument<String>("mimeType"),
-                            RingtoneManager.TYPE_NOTIFICATION,
-                            result,
-                        )
-                        "deleteTrack" -> deleteTrack(location, result)
                     }
-                } catch (error: Exception) {
-                    result.error(
-                        "track_action_failed",
-                        error.message ?: "The audio action failed.",
-                        null,
-                    )
+                }
+            } else if (call.method == "deleteTracks") {
+                val tracks = call.argument<List<Map<String, String>>>("tracks")
+                if (tracks.isNullOrEmpty()) {
+                    result.error("invalid_tracks", "No audio files were selected.", null)
+                } else {
+                    try {
+                        deleteTracks(tracks, result)
+                    } catch (error: Exception) {
+                        result.error(
+                            "delete_failed",
+                            error.message ?: "The selected audio files could not be deleted.",
+                            null,
+                        )
+                    }
+                }
+            } else {
+                val location = call.argument<String>("location")
+                val displayName = call.argument<String>("displayName") ?: "Auralis audio"
+                if (location.isNullOrBlank()) {
+                    result.error("invalid_track", "The selected audio file has no valid location.", null)
+                } else {
+                    try {
+                        when (call.method) {
+                            "shareTrack" -> shareTrack(location, displayName, result)
+                            "setAsRingtone" -> setSystemSound(
+                                location,
+                                displayName,
+                                call.argument<String>("mimeType"),
+                                RingtoneManager.TYPE_RINGTONE,
+                                result,
+                            )
+                            "setAsNotification" -> setSystemSound(
+                                location,
+                                displayName,
+                                call.argument<String>("mimeType"),
+                                RingtoneManager.TYPE_NOTIFICATION,
+                                result,
+                            )
+                            "deleteTrack" -> deleteTrack(location, result)
+                        }
+                    } catch (error: Exception) {
+                        result.error(
+                            "track_action_failed",
+                            error.message ?: "The audio action failed.",
+                            null,
+                        )
+                    }
                 }
             }
         }
@@ -276,6 +324,163 @@ class MainActivity : AudioServiceActivity() {
         }
     }
 
+    private fun shareTracks(
+        tracks: List<Map<String, String>>,
+        result: MethodChannel.Result,
+    ) {
+        val items = tracks.map { track ->
+            val location = track["location"]
+                ?.takeIf { it.isNotBlank() }
+                ?: throw IllegalArgumentException("A selected audio file has no valid location.")
+            val displayName = track["displayName"] ?: "Auralis audio"
+            val parsed = Uri.parse(location)
+            val uri = if (parsed.scheme == "content") {
+                parsed
+            } else {
+                val file = sourceFile(location)
+                if (!file.isFile) {
+                    throw IllegalStateException("An audio file is no longer available.")
+                }
+                FileProvider.getUriForFile(this, "$packageName.fileprovider", file)
+            }
+            displayName to uri
+        }
+
+        val clip = ClipData.newUri(contentResolver, items.first().first, items.first().second)
+        for ((name, uri) in items.drop(1)) {
+            clip.addItem(ClipData.Item(uri))
+        }
+        val send = Intent(Intent.ACTION_SEND_MULTIPLE).apply {
+            type = "audio/*"
+            putParcelableArrayListExtra(
+                Intent.EXTRA_STREAM,
+                ArrayList(items.map { it.second }),
+            )
+            clipData = clip
+            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        }
+        try {
+            startActivity(Intent.createChooser(send, "Share audio"))
+            result.success(true)
+        } catch (error: Exception) {
+            result.error("share_failed", "No app can share these audio files.", null)
+        }
+    }
+
+    private fun deleteTracks(
+        tracks: List<Map<String, String>>,
+        result: MethodChannel.Result,
+    ) {
+        if (hasPendingTrackAction()) {
+            result.error("action_in_progress", "Another file action is already running.", null)
+            return
+        }
+
+        val items = tracks.map { track ->
+            val id = track["id"]?.takeIf { it.isNotBlank() }
+                ?: throw IllegalArgumentException("A selected track has no valid identifier.")
+            val location = track["location"]?.takeIf { it.isNotBlank() }
+                ?: throw IllegalArgumentException("A selected audio file has no valid location.")
+            val mediaUri = resolveMediaUri(location)
+            if (mediaUri != null) {
+                BulkDeleteItem(id = id, uri = mediaUri, file = null)
+            } else {
+                val file = sourceFile(location)
+                if (!file.isFile || !isAppOwnedFile(file)) {
+                    throw IllegalStateException(
+                        "Android could not safely resolve one of the selected files for deletion.",
+                    )
+                }
+                BulkDeleteItem(id = id, uri = null, file = file)
+            }
+        }.distinctBy { it.id }
+
+        if (items.isEmpty()) {
+            result.success(emptyList<String>())
+            return
+        }
+
+        val pending = PendingBulkDelete(items = items, result = result)
+        val mediaUris = items.mapNotNull { it.uri }
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R && mediaUris.isNotEmpty()) {
+            try {
+                val request = MediaStore.createDeleteRequest(contentResolver, mediaUris)
+                pending.requestDeletesMediaStoreItems = true
+                pendingBulkDelete = pending
+                startIntentSenderForResult(
+                    request.intentSender,
+                    DELETE_MEDIA_REQUEST_CODE,
+                    null,
+                    0,
+                    0,
+                    0,
+                )
+            } catch (error: Exception) {
+                pendingBulkDelete = null
+                result.error(
+                    "delete_request_failed",
+                    "Android could not request permission to delete the selected tracks.",
+                    null,
+                )
+            }
+            return
+        }
+
+        pendingBulkDelete = pending
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q &&
+            mediaUris.isNotEmpty() &&
+            checkSelfPermission(Manifest.permission.WRITE_EXTERNAL_STORAGE) !=
+                PackageManager.PERMISSION_GRANTED
+        ) {
+            requestPermissions(
+                arrayOf(Manifest.permission.WRITE_EXTERNAL_STORAGE),
+                LEGACY_WRITE_PERMISSION_REQUEST_CODE,
+            )
+            return
+        }
+        continueBulkDelete(pending)
+    }
+
+    private fun continueBulkDelete(pending: PendingBulkDelete) {
+        while (pending.index < pending.items.size) {
+            val item = pending.items[pending.index]
+            try {
+                val deleted = if (item.uri != null) {
+                    contentResolver.delete(item.uri, null, null) > 0
+                } else {
+                    val file = item.file ?: return finishBulkDelete(pending)
+                    !file.exists() || file.delete()
+                }
+                if (deleted) pending.deletedIds.add(item.id)
+                pending.index++
+            } catch (error: RecoverableSecurityException) {
+                pending.retryCurrentAfterConsent = true
+                pendingBulkDelete = pending
+                try {
+                    startIntentSenderForResult(
+                        error.userAction.actionIntent.intentSender,
+                        DELETE_MEDIA_REQUEST_CODE,
+                        null,
+                        0,
+                        0,
+                        0,
+                    )
+                } catch (launchError: Exception) {
+                    finishBulkDelete(pending)
+                }
+                return
+            } catch (error: Exception) {
+                pending.index++
+            }
+        }
+        finishBulkDelete(pending)
+    }
+
+    private fun finishBulkDelete(pending: PendingBulkDelete) {
+        if (pendingBulkDelete === pending) pendingBulkDelete = null
+        pending.result.success(pending.deletedIds.toList())
+    }
+
     private fun setSystemSound(
         location: String,
         displayName: String,
@@ -314,6 +519,7 @@ class MainActivity : AudioServiceActivity() {
     private fun hasPendingTrackAction(): Boolean =
         pendingSystemSound != null ||
             pendingDelete != null ||
+            pendingBulkDelete != null ||
             pendingLegacySystemSound != null ||
             pendingLegacyDelete != null
 
@@ -662,6 +868,32 @@ class MainActivity : AudioServiceActivity() {
                 }
             }
             DELETE_MEDIA_REQUEST_CODE -> {
+                val bulk = pendingBulkDelete
+                if (bulk != null) {
+                    if (resultCode != Activity.RESULT_OK) {
+                        finishBulkDelete(bulk)
+                        return
+                    }
+                    if (bulk.requestDeletesMediaStoreItems) {
+                        for (item in bulk.items) {
+                            if (item.uri != null) {
+                                bulk.deletedIds.add(item.id)
+                            } else {
+                                val file = item.file
+                                if (file != null && (!file.exists() || file.delete())) {
+                                    bulk.deletedIds.add(item.id)
+                                }
+                            }
+                        }
+                        bulk.index = bulk.items.size
+                        finishBulkDelete(bulk)
+                    } else if (bulk.retryCurrentAfterConsent) {
+                        bulk.retryCurrentAfterConsent = false
+                        continueBulkDelete(bulk)
+                    }
+                    return
+                }
+
                 val pending = pendingDelete ?: return
                 pendingDelete = null
                 if (resultCode != Activity.RESULT_OK) {
@@ -692,9 +924,16 @@ class MainActivity : AudioServiceActivity() {
             val granted = grantResults.firstOrNull() == PackageManager.PERMISSION_GRANTED
             val pendingSound = pendingLegacySystemSound
             val pendingFileDelete = pendingLegacyDelete
+            val pendingBulk = pendingBulkDelete
             pendingLegacySystemSound = null
             pendingLegacyDelete = null
-            if (granted && pendingSound != null) {
+            if (pendingBulk != null) {
+                if (granted) {
+                    continueBulkDelete(pendingBulk)
+                } else {
+                    finishBulkDelete(pendingBulk)
+                }
+            } else if (granted && pendingSound != null) {
                 createLegacySystemSound(
                     pendingSound.location,
                     pendingSound.displayName,
@@ -728,10 +967,12 @@ class MainActivity : AudioServiceActivity() {
         mediaDiscovery = null
         pendingSystemSound?.result?.error("detached", "Host activity detached.", null)
         pendingDelete?.result?.error("detached", "Host activity detached.", null)
+        pendingBulkDelete?.result?.error("detached", "Host activity detached.", null)
         pendingLegacySystemSound?.result?.error("detached", "Host activity detached.", null)
         pendingLegacyDelete?.result?.error("detached", "Host activity detached.", null)
         pendingSystemSound = null
         pendingDelete = null
+        pendingBulkDelete = null
         pendingLegacySystemSound = null
         pendingLegacyDelete = null
         super.cleanUpFlutterEngine(flutterEngine)
@@ -749,9 +990,11 @@ class MainActivity : AudioServiceActivity() {
         const val LEGACY_WRITE_PERMISSION_REQUEST_CODE = 4110
         val TRACK_ACTION_METHODS = setOf(
             "shareTrack",
+            "shareTracks",
             "setAsRingtone",
             "setAsNotification",
             "deleteTrack",
+            "deleteTracks",
         )
     }
 }
