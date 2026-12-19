@@ -16,6 +16,7 @@ import 'lyrics.dart';
 import 'audio_effects.dart';
 import 'tracks.dart';
 import 'edit_metadata.dart';
+import 'system_volume_button.dart';
 
 const _artHero = 'auralis-current-artwork';
 const _trackActions = MethodChannel('dev.auralis.auralis/track_actions');
@@ -200,6 +201,28 @@ class _MiniPlayerState extends State<MiniPlayer> {
     }
   }
 
+  Widget _miniAction(
+    BuildContext context, {
+    required String tooltip,
+    required IconData icon,
+    required VoidCallback onPressed,
+    Color? color,
+  }) => IconButton(
+    tooltip: tooltip,
+    onPressed: onPressed,
+    icon: Icon(icon),
+    iconSize: 20,
+    padding: EdgeInsets.zero,
+    constraints: const BoxConstraints.tightFor(width: 33, height: 40),
+    style: IconButton.styleFrom(
+      foregroundColor: color ?? Theme.of(context).colorScheme.onSurface,
+      backgroundColor: Colors.transparent,
+      overlayColor: Theme.of(context).colorScheme.primary.withValues(alpha: .10),
+      tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+      visualDensity: VisualDensity.compact,
+    ),
+  );
+
   @override
   Widget build(BuildContext context) => StreamBuilder<MediaItem?>(
     stream: widget.app.playback.mediaItem,
@@ -242,22 +265,22 @@ class _MiniPlayerState extends State<MiniPlayer> {
                     0,
                   ),
                   child: Glass(
-                    radius: 23,
+                    radius: 22,
                     blur: true,
                     elevation: true,
-                    child: Column(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Padding(
-                          padding: const EdgeInsets.fromLTRB(6, 5, 6, 3),
-                          child: Row(
+                    child: Padding(
+                      padding: const EdgeInsets.fromLTRB(7, 6, 6, 4),
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Row(
                             children: [
                               Expanded(
                                 child: Semantics(
                                   button: true,
                                   hint: context.t('Open player'),
                                   child: LiquidPress(
-                                    radius: 14,
+                                    radius: 13,
                                     onTap: _open,
                                     child: ClipRect(
                                       child: AnimatedContainer(
@@ -275,41 +298,49 @@ class _MiniPlayerState extends State<MiniPlayer> {
                                           0,
                                         ),
                                         child: Padding(
-                                          padding: const EdgeInsets.all(4),
+                                          padding: const EdgeInsets.symmetric(
+                                            horizontal: 2,
+                                            vertical: 3,
+                                          ),
                                           child: Row(
                                             children: [
                                               SizedBox.square(
-                                                dimension: 44,
-                                                child: Hero(
-                                                  tag: _artHero,
-                                                  child: Artwork(
-                                                    path: artworkPath(
-                                                      item.artUri,
+                                                dimension: MediaQuery.sizeOf(context).width < 360
+                                                    ? 38
+                                                    : 42,
+                                                child: ClipRRect(
+                                                  borderRadius: BorderRadius.circular(10),
+                                                  child: Hero(
+                                                    tag: _artHero,
+                                                    child: Artwork(
+                                                      path: artworkPath(item.artUri),
+                                                      decodeSize: 160,
+                                                      radius: 10,
                                                     ),
-                                                    decodeSize: 176,
                                                   ),
                                                 ),
                                               ),
-                                              const SizedBox(width: 11),
+                                              const SizedBox(width: 8),
                                               Expanded(
                                                 child: Column(
-                                                  mainAxisSize:
-                                                      MainAxisSize.min,
-                                                  crossAxisAlignment:
-                                                      CrossAxisAlignment.start,
+                                                  mainAxisSize: MainAxisSize.min,
+                                                  crossAxisAlignment: CrossAxisAlignment.start,
                                                   children: [
                                                     _MarqueeTitle(
                                                       title: item.title,
-                                                      textStyle: context.type.titleMedium
+                                                      textStyle: context.type.titleSmall
                                                           ?.copyWith(
-                                                            fontWeight: FontWeight.w600,
+                                                            fontWeight: FontWeight.w700,
+                                                            height: 1.15,
                                                           ),
                                                     ),
+                                                    const SizedBox(height: 1),
                                                     _MarqueeTitle(
                                                       title: context.artist(item.artist),
                                                       textStyle: context.type.bodySmall
                                                           ?.copyWith(
                                                             color: context.colors.onSurfaceVariant,
+                                                            height: 1.1,
                                                           ),
                                                     ),
                                                   ],
@@ -323,20 +354,65 @@ class _MiniPlayerState extends State<MiniPlayer> {
                                   ),
                                 ),
                               ),
-                              _PlayButton(app: widget.app),
+                              const SizedBox(width: 2),
+                              Directionality(
+                                textDirection: TextDirection.ltr,
+                                child: Row(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    _miniAction(
+                                      context,
+                                      tooltip: context.t('Previous'),
+                                      icon: Icons.skip_previous_rounded,
+                                      onPressed: () => attempt(
+                                        context,
+                                        widget.app.playback.skipToPrevious,
+                                        error: playbackError,
+                                      ),
+                                    ),
+                                    _PlayButton(app: widget.app, mini: true),
+                                    _miniAction(
+                                      context,
+                                      tooltip: context.t('Next'),
+                                      icon: Icons.skip_next_rounded,
+                                      onPressed: () => attempt(
+                                        context,
+                                        widget.app.playback.skipToNext,
+                                        error: playbackError,
+                                      ),
+                                    ),
+                                    _miniAction(
+                                      context,
+                                      tooltip: context.t('Stop'),
+                                      icon: Icons.stop_rounded,
+                                      color: context.colors.onSurfaceVariant,
+                                      onPressed: () => attempt(
+                                        context,
+                                        () async {
+                                          await widget.app.playback.stop();
+                                          if (mounted) {
+                                            setState(() => _dismissed = true);
+                                          }
+                                        },
+                                        error: playbackError,
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
                             ],
                           ),
-                        ),
-                        Padding(
-                          padding: const EdgeInsets.symmetric(horizontal: 13),
-                          child: _Timeline(
-                            key: ValueKey(item.id),
-                            app: widget.app,
-                            item: item,
-                            compact: true,
+                          Padding(
+                            padding: const EdgeInsets.only(top: 1),
+                            child: _Timeline(
+                              key: ValueKey(item.id),
+                              app: widget.app,
+                              item: item,
+                              compact: true,
+                            ),
                           ),
-                        ),
-                      ],
+                        ],
+                      ),
                     ),
                   ),
                 ),
@@ -411,8 +487,11 @@ class _PlayerState extends State<_Player> {
           final path = artworkPath(item?.artUri);
           final previousTrack = app.playback.previousTrack;
           final nextTrack = app.playback.nextTrack;
-          return RepaintBoundary(
-            child: SafeArea(
+          return Stack(
+            fit: StackFit.expand,
+            children: [
+              RepaintBoundary(
+                child: SafeArea(
               child: Column(
                 children: [
                   _header(context, item),
@@ -444,11 +523,12 @@ class _PlayerState extends State<_Player> {
                         return Padding(
                           padding: EdgeInsets.fromLTRB(
                             horizontalPadding,
-                            compact ? 1 : 7,
+                            compact ? 0 : 1,
                             horizontalPadding,
-                            compact ? 5 : 11,
+                            compact ? 4 : 8,
                           ),
-                          child: Center(
+                          child: Align(
+                            alignment: Alignment.topCenter,
                             child: ConstrainedBox(
                               constraints: const BoxConstraints(maxWidth: 440),
                               child: Column(
@@ -465,14 +545,11 @@ class _PlayerState extends State<_Player> {
                                             420.0,
                                             math.min(
                                               artBounds.maxWidth,
-                                              artBounds.maxHeight - 14,
+                                              artBounds.maxHeight,
                                             ),
                                           ),
                                         ).toDouble();
-                                        final artHeight = math.min(
-                                          artBounds.maxHeight,
-                                          side + 14,
-                                        ).toDouble();
+                                        final artHeight = side;
                                         return SizedBox(
                                           height: artHeight,
                                           child: Center(
@@ -626,6 +703,17 @@ class _PlayerState extends State<_Player> {
                 ],
               ),
             ),
+              ),
+              PositionedDirectional(
+                end: 12,
+                top: MediaQuery.sizeOf(context).height * .46,
+                child: SafeArea(
+                  top: false,
+                  bottom: false,
+                  child: const SystemVolumeButton(),
+                ),
+              ),
+            ],
           );
         },
       ),
@@ -633,7 +721,7 @@ class _PlayerState extends State<_Player> {
   );
 
   Widget _header(BuildContext context, MediaItem? item) => Padding(
-    padding: const EdgeInsetsDirectional.fromSTEB(16, 4, 12, 1),
+    padding: const EdgeInsetsDirectional.fromSTEB(16, 2, 12, 0),
     child: GestureDetector(
       behavior: HitTestBehavior.translucent,
       onVerticalDragStart: _dragStart,
@@ -651,9 +739,9 @@ class _PlayerState extends State<_Player> {
               borderRadius: BorderRadius.circular(4),
             ),
           ),
-          const SizedBox(height: 4),
+          const SizedBox(height: 2),
           SizedBox(
-            height: 46,
+            height: 40,
             child: Stack(
               alignment: Alignment.center,
               children: [
@@ -1634,9 +1722,14 @@ class _MarqueeMotionState extends State<_MarqueeMotion>
 }
 
 class _PlayButton extends StatelessWidget {
-  const _PlayButton({required this.app, this.large = false});
+  const _PlayButton({
+    required this.app,
+    this.large = false,
+    this.mini = false,
+  });
   final AppController app;
   final bool large;
+  final bool mini;
 
   @override
   Widget build(BuildContext context) => StreamBuilder<PlayerState>(
@@ -1651,7 +1744,7 @@ class _PlayButton extends StatelessWidget {
           state?.processingState == ProcessingState.loading;
       final icon = busy && playing
           ? SizedBox.square(
-              dimension: large ? 26 : 19,
+              dimension: large ? 26 : (mini ? 16 : 19),
               child: CircularProgressIndicator(
                 strokeWidth: 2,
                 color: large
@@ -1735,8 +1828,8 @@ class _PlayButton extends StatelessWidget {
         tooltip: tooltip,
         onPressed: control,
         icon: visual,
-        iconSize: large ? 35 : 28,
-        size: large ? 60 : 48,
+        iconSize: large ? 35 : (mini ? 23 : 28),
+        size: large ? 60 : (mini ? 38 : 48),
         prominent: large,
       );
     },

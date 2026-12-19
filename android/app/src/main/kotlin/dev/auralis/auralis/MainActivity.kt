@@ -7,6 +7,7 @@ import android.content.ClipData
 import android.content.ContentValues
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.media.AudioManager
 import android.media.MediaScannerConnection
 import android.media.RingtoneManager
 import android.net.Uri
@@ -86,6 +87,11 @@ class MainActivity : AudioServiceActivity() {
         super.onCreate(savedInstanceState)
     }
 
+    override fun onResume() {
+        super.onResume()
+        setVolumeControlStream(AudioManager.STREAM_MUSIC)
+    }
+
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         setIntent(intent)
@@ -140,6 +146,33 @@ class MainActivity : AudioServiceActivity() {
         ).setMethodCallHandler { call, result ->
             when (call.method) {
                 "requestPermission" -> requestNotificationPermission(result)
+                else -> result.notImplemented()
+            }
+        }
+
+        MethodChannel(
+            flutterEngine.dartExecutor.binaryMessenger,
+            SYSTEM_VOLUME_CHANNEL,
+        ).setMethodCallHandler { call, result ->
+            when (call.method) {
+                "showSystemVolumeUi" -> {
+                    try {
+                        val audioManager = getSystemService(AudioManager::class.java)
+                            ?: throw IllegalStateException("Android audio service is unavailable.")
+                        audioManager.adjustStreamVolume(
+                            AudioManager.STREAM_MUSIC,
+                            AudioManager.ADJUST_SAME,
+                            AudioManager.FLAG_SHOW_UI,
+                        )
+                        result.success(true)
+                    } catch (error: Exception) {
+                        result.error(
+                            "volume_ui_unavailable",
+                            error.message ?: "Android could not show the system volume controls.",
+                            null,
+                        )
+                    }
+                }
                 else -> result.notImplemented()
             }
         }
@@ -980,6 +1013,7 @@ class MainActivity : AudioServiceActivity() {
 
     private companion object {
         const val NOTIFICATION_CHANNEL = "dev.auralis.auralis/notifications"
+        const val SYSTEM_VOLUME_CHANNEL = "dev.auralis.auralis/system_volume"
         const val WIDGET_CHANNEL = "dev.auralis.auralis/widgets"
         const val EXTERNAL_LINK_CHANNEL = "dev.auralis.auralis/external_links"
         const val TRACK_ACTION_CHANNEL = "dev.auralis.auralis/track_actions"

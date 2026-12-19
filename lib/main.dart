@@ -17,6 +17,7 @@ import 'ui/player.dart';
 import 'ui/playlists.dart';
 import 'ui/search.dart';
 import 'ui/settings.dart';
+import 'ui/system_volume_button.dart';
 
 const MethodChannel _notificationPermissionChannel = MethodChannel(
   'dev.auralis.auralis/notifications',
@@ -751,6 +752,15 @@ class _AuralisShellState extends State<AuralisShell>
               index: _destination.index,
               destinations: destinations,
               onSelect: (index) => _select(destinations[index]),
+            ),
+            PositionedDirectional(
+              end: 12,
+              top: MediaQuery.sizeOf(context).height * .46,
+              child: SafeArea(
+                top: false,
+                bottom: false,
+                child: const SystemVolumeButton(),
+              ),
             ),
           ],
         ),
