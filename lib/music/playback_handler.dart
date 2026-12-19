@@ -395,14 +395,28 @@ class AuralisPlaybackHandler extends BaseAudioHandler
         try {
           // Warm the restored track during startup so the first user Play
           // command does not pay the initial decoder and audio-session cost.
-          // just_audio lazily prepares the other playlist items.
+          // Other playlist items remain lazily prepared by just_audio.
           _loadedQueueSnapshot = null;
-          await _player.setAudioSources(
-            restoredTracks.map(_source).toList(growable: false),
-            preload: true,
-            initialIndex: index,
-            initialPosition: initialPosition,
-          );
+          final sources = restoredTracks.map(_source).toList(growable: false);
+          try {
+            await _player.setAudioSources(
+              sources,
+              preload: true,
+              initialIndex: index,
+              initialPosition: initialPosition,
+            );
+          } on Object {
+            if (!_queueOperations.isCurrent(revision)) return;
+
+            // A stale or inaccessible resume file must not block app startup.
+            // Retain the queue and defer the actual file error until playback.
+            await _player.setAudioSources(
+              sources,
+              preload: false,
+              initialIndex: index,
+              initialPosition: initialPosition,
+            );
+          }
           _loadedQueueSnapshot = restoredTracks;
         } on Object catch (error, stackTrace) {
           if (!_queueOperations.isCurrent(revision)) return;
