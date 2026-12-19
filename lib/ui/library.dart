@@ -80,6 +80,10 @@ class _LibraryPageState extends State<LibraryPage> {
   List<MusicGroup>? _groupsCache;
   List<Track>? _groupsCacheTracks;
   CollectionTab? _groupsCacheTab;
+  late final _currentTrackIdStream = app.playback.mediaItem
+      .map((item) => item?.id)
+      .distinct();
+  late final _playingStream = app.playback.player.playingStream;
   AppController get app => widget.app;
   bool get _selectionMode => _selectedTrackIds.isNotEmpty;
   List<Track> get _selectedTracks => _songs()
@@ -555,7 +559,7 @@ class _LibraryPageState extends State<LibraryPage> {
                         context.t('Library'),
                         eyebrow: _selectionMode
                             ? '${context.digits(_selectedTrackIds.length)} ${context.t('selected')}'
-                            : context.t('Local library'),
+                            : tracksCount(context, app.tracks.length),
                         includeTopInset: false,
                         actions: _selectionMode
                             ? [
@@ -705,10 +709,10 @@ class _LibraryPageState extends State<LibraryPage> {
           return _empty('Your library is waiting', _importIntro, import: true);
         }
         return StreamBuilder<String?>(
-          stream: app.playback.mediaItem.map((item) => item?.id).distinct(),
+          stream: _currentTrackIdStream,
           initialData: app.playback.mediaItem.value?.id,
           builder: (context, currentTrack) => StreamBuilder<bool>(
-            stream: app.playback.player.playingStream,
+            stream: _playingStream,
             initialData: app.playback.player.playing,
             builder: (context, playing) => CustomScrollView(
               key: PageStorageKey(tab),
@@ -722,7 +726,6 @@ class _LibraryPageState extends State<LibraryPage> {
                       children: [
                         if (tab != CollectionTab.songs)
                           SectionTitle(context.t(tab.label)),
-                        MetricPill(tracksCount(context, songs.length), active: true),
                         const SizedBox(height: 7),
                         Directionality(
                           textDirection: TextDirection.ltr,
