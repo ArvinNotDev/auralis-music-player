@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:audio_service/audio_service.dart';
 // ignore: deprecated_member_use
@@ -440,10 +441,10 @@ class _PlayerState extends State<_Player> {
                     child: LayoutBuilder(
                       builder: (context, bounds) {
                         if (item == null) {
-                          return ListView(
+                          return Padding(
                             padding: pageInsets,
-                            children: [
-                              BlankState(
+                            child: Center(
+                              child: BlankState(
                                 icon: Icons.headphones_rounded,
                                 title: context.t('Nothing playing'),
                                 detail: context.t(
@@ -454,192 +455,182 @@ class _PlayerState extends State<_Player> {
                                   child: Text(context.t('Back')),
                                 ),
                               ),
-                            ],
+                            ),
                           );
                         }
-                        final artSize = (bounds.maxHeight - 262)
-                            .clamp(130.0, 420.0)
-                            .toDouble();
-                        final side = (bounds.maxWidth - 44)
-                            .clamp(100.0, artSize)
-                            .toDouble();
-                        return SingleChildScrollView(
-                          padding: const EdgeInsets.fromLTRB(22, 10, 22, 16),
+
+                        final compact = bounds.maxHeight < 590;
+                        final horizontalPadding =
+                            bounds.maxWidth < 360 ? 14.0 : 20.0;
+                        return Padding(
+                          padding: EdgeInsets.fromLTRB(
+                            horizontalPadding,
+                            compact ? 1 : 7,
+                            horizontalPadding,
+                            compact ? 5 : 11,
+                          ),
                           child: Center(
                             child: ConstrainedBox(
                               constraints: const BoxConstraints(maxWidth: 440),
                               child: Column(
                                 crossAxisAlignment: CrossAxisAlignment.stretch,
                                 children: [
-                                  Center(
-                                    child: SizedBox.square(
-                                      dimension: side,
-                                      child: DecoratedBox(
-                                        decoration: BoxDecoration(
-                                          borderRadius: BorderRadius.circular(
-                                            24,
-                                          ),
-                                          boxShadow: [
-                                            BoxShadow(
-                                              color: context.colors.shadow
-                                                  .withValues(alpha: .26),
-                                              blurRadius: 26,
-                                              offset: const Offset(0, 12),
-                                            ),
-                                          ],
-                                        ),
-                                        child: GestureDetector(
-                                          behavior: HitTestBehavior.opaque,
-                                          onVerticalDragStart: _dragStart,
-                                          onVerticalDragUpdate: _dragUpdate,
-                                          onVerticalDragEnd: _dragEnd,
-                                          onVerticalDragCancel: () =>
-                                              _settle(0, cancel: true),
-                                          onTap: () =>
-                                              openLyrics(context, app, item),
-                                          child: Semantics(
-                                            button: true,
-                                            label: context.t('Open lyrics'),
-                                            child: Hero(
-                                              tag: _artHero,
-                                              child: _QueueSwipeArtwork(
-                                                itemId: item.id,
-                                                path: path,
-                                                side: side,
-                                                previousPath:
-                                                    previousTrack?.artworkPath,
-                                                nextPath:
-                                                    nextTrack?.artworkPath,
-                                                hasPrevious:
-                                                    previousTrack != null,
-                                                hasNext: nextTrack != null,
-                                                onPrevious: () => attempt(
+                                  Expanded(
+                                    child: LayoutBuilder(
+                                      builder: (context, artBounds) {
+                                        final side = math
+                                            .min(
+                                              420.0,
+                                              math.min(
+                                                artBounds.maxWidth,
+                                                artBounds.maxHeight,
+                                              ),
+                                            )
+                                            .toDouble();
+                                        return Center(
+                                          child: SizedBox.square(
+                                            dimension: side,
+                                            child: DecoratedBox(
+                                              decoration: BoxDecoration(
+                                                borderRadius:
+                                                    BorderRadius.circular(24),
+                                                boxShadow: [
+                                                  BoxShadow(
+                                                    color: context.colors.shadow
+                                                        .withValues(alpha: .26),
+                                                    blurRadius: 26,
+                                                    offset: const Offset(0, 12),
+                                                  ),
+                                                ],
+                                              ),
+                                              child: GestureDetector(
+                                                behavior: HitTestBehavior.opaque,
+                                                onVerticalDragStart: _dragStart,
+                                                onVerticalDragUpdate: _dragUpdate,
+                                                onVerticalDragEnd: _dragEnd,
+                                                onVerticalDragCancel: () =>
+                                                    _settle(0, cancel: true),
+                                                onTap: () => openLyrics(
                                                   context,
-                                                  app
-                                                      .playback
-                                                      .skipToPreviousTrack,
-                                                  error: playbackError,
+                                                  app,
+                                                  item,
                                                 ),
-                                                onNext: () => attempt(
-                                                  context,
-                                                  app.playback.skipToNext,
-                                                  error: playbackError,
+                                                child: Semantics(
+                                                  button: true,
+                                                  label: context.t('Open lyrics'),
+                                                  child: Hero(
+                                                    tag: _artHero,
+                                                    child: _QueueSwipeArtwork(
+                                                      itemId: item.id,
+                                                      path: path,
+                                                      side: side,
+                                                      previousPath:
+                                                          previousTrack?.artworkPath,
+                                                      nextPath:
+                                                          nextTrack?.artworkPath,
+                                                      hasPrevious:
+                                                          previousTrack != null,
+                                                      hasNext: nextTrack != null,
+                                                      onPrevious: () => attempt(
+                                                        context,
+                                                        app.playback
+                                                            .skipToPreviousTrack,
+                                                        error: playbackError,
+                                                      ),
+                                                      onNext: () => attempt(
+                                                        context,
+                                                        app.playback.skipToNext,
+                                                        error: playbackError,
+                                                      ),
+                                                    ),
+                                                  ),
                                                 ),
                                               ),
                                             ),
                                           ),
-                                        ),
-                                      ),
+                                        );
+                                      },
                                     ),
                                   ),
-                                  const SizedBox(height: 10),
-                                  GestureDetector(
-                                    onVerticalDragStart: _dragStart,
-                                    onVerticalDragUpdate: _dragUpdate,
-                                    onVerticalDragEnd: _dragEnd,
-                                    onVerticalDragCancel: () =>
-                                        _settle(0, cancel: true),
-                                    child: _LyricsHint(app: app, item: item),
+                                  SizedBox(height: compact ? 1 : 6),
+                                  _TrackInfo(
+                                    app: app,
+                                    item: item,
+                                    compact: compact,
                                   ),
-                                  const SizedBox(height: 8),
-                                  _TrackInfo(app: app, item: item),
                                   _PlaybackWarning(app: app),
+                                  SizedBox(height: compact ? 0 : 2),
                                   _Timeline(
                                     key: ValueKey(item.id),
                                     app: app,
                                     item: item,
                                   ),
-                                  const SizedBox(height: 7),
+                                  SizedBox(height: compact ? 0 : 5),
                                   Glass(
-                                    radius: 32,
+                                    radius: 30,
                                     blur: true,
                                     elevation: false,
                                     child: Padding(
-                                      padding: const EdgeInsets.symmetric(
-                                        horizontal: 4,
-                                        vertical: 7,
+                                      padding: EdgeInsets.symmetric(
+                                        horizontal: 3,
+                                        vertical: compact ? 2 : 5,
                                       ),
-                                      child: Row(
-                                        mainAxisAlignment:
-                                            MainAxisAlignment.spaceEvenly,
-                                        children: [
-                                          Expanded(
-                                            child: ModeButton(
-                                              app: app,
-                                              shuffle: true,
-                                            ),
-                                          ),
-                                          Expanded(
-                                            child: LiquidIcon(
-                                              tooltip: context.t('Previous'),
-                                              onPressed: () => attempt(
-                                                context,
-                                                app.playback.skipToPrevious,
-                                                error: playbackError,
-                                              ),
-                                              iconSize: 32,
-                                              icon: const Icon(
-                                                Icons.skip_previous_rounded,
+                                      child: Directionality(
+                                        textDirection: TextDirection.ltr,
+                                        child: Row(
+                                          mainAxisAlignment:
+                                              MainAxisAlignment.spaceEvenly,
+                                          children: [
+                                            Expanded(
+                                              child: _PlaybackModeButton(
+                                                app: app,
                                               ),
                                             ),
-                                          ),
-                                          _PlayButton(app: app, large: true),
-                                          Expanded(
-                                            child: LiquidIcon(
-                                              tooltip: context.t('Next'),
-                                              onPressed: () => attempt(
-                                                context,
-                                                app.playback.skipToNext,
-                                                error: playbackError,
-                                              ),
-                                              iconSize: 32,
-                                              icon: const Icon(
-                                                Icons.skip_next_rounded,
+                                            Expanded(
+                                              child: LiquidIcon(
+                                                tooltip: context.t('Previous'),
+                                                onPressed: () => attempt(
+                                                  context,
+                                                  app.playback.skipToPrevious,
+                                                  error: playbackError,
+                                                ),
+                                                iconSize: 30,
+                                                icon: const Icon(
+                                                  Icons.skip_previous_rounded,
+                                                ),
                                               ),
                                             ),
-                                          ),
-                                          Expanded(
-                                            child: ModeButton(
-                                              app: app,
-                                              shuffle: false,
+                                            _PlayButton(app: app, large: true),
+                                            Expanded(
+                                              child: LiquidIcon(
+                                                tooltip: context.t('Next'),
+                                                onPressed: () => attempt(
+                                                  context,
+                                                  app.playback.skipToNext,
+                                                  error: playbackError,
+                                                ),
+                                                iconSize: 30,
+                                                icon: const Icon(
+                                                  Icons.skip_next_rounded,
+                                                ),
+                                              ),
                                             ),
-                                          ),
-                                        ],
+                                            Expanded(
+                                              child: LiquidIcon(
+                                                tooltip: context.t('Queue'),
+                                                onPressed: () =>
+                                                    openQueue(context, app),
+                                                iconSize: 25,
+                                                icon: const Icon(
+                                                  Icons.queue_music_rounded,
+                                                ),
+                                              ),
+                                            ),
+                                          ],
+                                        ),
                                       ),
                                     ),
                                   ),
-                                  const SizedBox(height: 8),
-                                  Row(
-                                    textDirection: TextDirection.ltr,
-                                    children: [
-                                      Expanded(
-                                        child: LiquidAction.icon(
-                                          onPressed: () =>
-                                              openQueue(context, app),
-                                          label: Text(context.t('Queue')),
-                                          icon: const Icon(
-                                            Icons.queue_music_rounded,
-                                          ),
-                                          secondary: true,
-                                        ),
-                                      ),
-                                      const SizedBox(width: 12),
-                                      Expanded(
-                                        child: LiquidAction.icon(
-                                          onPressed: () =>
-                                              openAudioEffects(context, app),
-                                          label: Text(
-                                            context.t('Audio effects'),
-                                          ),
-                                          icon: const Icon(
-                                            Icons.equalizer_rounded,
-                                          ),
-                                          secondary: true,
-                                        ),
-                                      ),
-                                    ],
-                                  ),
-                                  const SizedBox(height: 7),
                                 ],
                               ),
                             ),
@@ -658,7 +649,7 @@ class _PlayerState extends State<_Player> {
   );
 
   Widget _header(BuildContext context, MediaItem? item) => Padding(
-    padding: const EdgeInsetsDirectional.fromSTEB(16, 7, 12, 3),
+    padding: const EdgeInsetsDirectional.fromSTEB(16, 4, 12, 1),
     child: GestureDetector(
       behavior: HitTestBehavior.translucent,
       onVerticalDragStart: _dragStart,
@@ -678,7 +669,7 @@ class _PlayerState extends State<_Player> {
           ),
           const SizedBox(height: 4),
           SizedBox(
-            height: 48,
+            height: 46,
             child: Stack(
               alignment: Alignment.center,
               children: [
@@ -713,9 +704,20 @@ class _PlayerState extends State<_Player> {
                 ),
                 Align(
                   alignment: AlignmentDirectional.centerStart,
-                  child: LiquidIcon.filledTonal(
+                  child: IconButton(
                     tooltip: context.t('Collapse player'),
                     onPressed: () => Navigator.pop(context),
+                    iconSize: 35,
+                    padding: EdgeInsets.zero,
+                    constraints: const BoxConstraints.tightFor(
+                      width: 48,
+                      height: 48,
+                    ),
+                    style: IconButton.styleFrom(
+                      foregroundColor: context.colors.onSurface,
+                      backgroundColor: Colors.transparent,
+                      overlayColor: Colors.transparent,
+                    ),
                     icon: const Icon(Icons.keyboard_arrow_down_rounded),
                   ),
                 ),
@@ -944,97 +946,125 @@ class _QueueSwipeArtworkState extends State<_QueueSwipeArtwork>
 }
 
 class _TrackInfo extends StatelessWidget {
-  const _TrackInfo({required this.app, required this.item});
+  const _TrackInfo({
+    required this.app,
+    required this.item,
+    this.compact = false,
+  });
+
   final AppController app;
   final MediaItem item;
+  final bool compact;
 
   @override
-  Widget build(BuildContext context) => Row(
-    children: [
-      Expanded(
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            _MarqueeTitle(key: ValueKey(item.id), title: item.title),
-            const SizedBox(height: 3),
-            Text(
-              context.artist(item.artist),
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: context.type.titleMedium?.copyWith(
-                color: context.colors.onSurfaceVariant,
-              ),
+  Widget build(BuildContext context) => Padding(
+    padding: EdgeInsets.only(
+      top: compact ? 1 : 4,
+      bottom: compact ? 0 : 2,
+    ),
+    child: Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        _MarqueeTitle(key: ValueKey(item.id), title: item.title),
+        const SizedBox(height: 2),
+        Text(
+          context.artist(item.artist),
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: context.type.titleMedium?.copyWith(
+            color: context.colors.onSurfaceVariant,
+          ),
+        ),
+        if (item.album != null &&
+            item.album!.isNotEmpty &&
+            item.album != 'Unknown album')
+          Text(
+            item.album!,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: context.type.bodySmall?.copyWith(
+              color: context.colors.onSurfaceVariant,
             ),
-            if (item.album != null &&
-                item.album!.isNotEmpty &&
-                item.album != 'Unknown album')
-              Text(
-                item.album!,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: context.type.bodySmall?.copyWith(
-                  color: context.colors.onSurfaceVariant,
+          ),
+        SizedBox(height: compact ? 0 : 2),
+        Directionality(
+          textDirection: TextDirection.ltr,
+          child: Row(
+            children: [
+              IconButton(
+                tooltip: context.t('Audio effects'),
+                onPressed: () => openAudioEffects(context, app),
+                iconSize: 24,
+                padding: EdgeInsets.zero,
+                constraints: const BoxConstraints.tightFor(
+                  width: 46,
+                  height: 42,
                 ),
+                style: IconButton.styleFrom(
+                  foregroundColor: context.colors.onSurfaceVariant,
+                  backgroundColor: Colors.transparent,
+                  overlayColor: Colors.transparent,
+                ),
+                icon: const Icon(Icons.equalizer_rounded),
               ),
-          ],
-        ),
-      ),
-      ListenableBuilder(
-        listenable: app,
-        builder: (context, _) {
-          final track = app.tracks
-              .where((track) => track.id == item.id)
-              .firstOrNull;
-          if (track == null) return const SizedBox.shrink();
-          return LiquidIcon.filledTonal(
-            tooltip: context.t(
-              track.favorite ? 'Remove favorite' : 'Add to favorites',
-            ),
-            isSelected: track.favorite,
-            onPressed: () => attempt(context, () => app.toggleFavorite(track)),
-            selectedIcon: Icon(
-              Icons.favorite_rounded,
-              color: context.colors.primary,
-            ),
-            icon: const Icon(Icons.favorite_border_rounded),
-          );
-        },
-      ),
-    ],
-  );
-}
+              const Spacer(),
+              ListenableBuilder(
+                listenable: app,
+                builder: (context, _) {
+                  final track = app.tracks
+                      .where((track) => track.id == item.id)
+                      .firstOrNull;
+                  if (track == null) return const SizedBox(width: 46);
+                  final active = track.favorite;
 
-class _LyricsHint extends StatelessWidget {
-  const _LyricsHint({required this.app, required this.item});
-  final AppController app;
-  final MediaItem item;
-
-  @override
-  Widget build(BuildContext context) => Semantics(
-    button: true,
-    label: context.t('Swipe up or tap to see the lyrics'),
-    child: InkWell(
-      borderRadius: BorderRadius.circular(18),
-      onTap: () => openLyrics(context, app, item),
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 3),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Icon(
-              Icons.keyboard_arrow_up_rounded,
-              size: 20,
-              color: context.colors.primary,
-            ),
-            Text(
-              context.t('Swipe up or tap to see the lyrics'),
-              style: context.type.labelSmall?.copyWith(
-                color: context.colors.onSurfaceVariant,
+                  return IconButton(
+                    tooltip: context.t(
+                      active ? 'Remove favorite' : 'Add to favorites',
+                    ),
+                    onPressed: () =>
+                        attempt(context, () => app.toggleFavorite(track)),
+                    iconSize: 28,
+                    padding: EdgeInsets.zero,
+                    constraints: const BoxConstraints.tightFor(
+                      width: 46,
+                      height: 42,
+                    ),
+                    style: IconButton.styleFrom(
+                      foregroundColor: active
+                          ? context.colors.primary
+                          : context.colors.onSurfaceVariant,
+                      backgroundColor: Colors.transparent,
+                      overlayColor: Colors.transparent,
+                    ),
+                    icon: AnimatedSwitcher(
+                      duration: MediaQuery.disableAnimationsOf(context)
+                          ? Duration.zero
+                          : const Duration(milliseconds: 220),
+                      transitionBuilder: (child, animation) => ScaleTransition(
+                        scale: CurvedAnimation(
+                          parent: animation,
+                          curve: Curves.easeOutBack,
+                        ),
+                        child: FadeTransition(
+                          opacity: animation,
+                          child: child,
+                        ),
+                      ),
+                      child: Icon(
+                        active
+                            ? Icons.favorite_rounded
+                            : Icons.favorite_border_rounded,
+                        key: ValueKey(active),
+                      ),
+                    ),
+                  );
+                },
               ),
-            ),
-          ],
+            ],
+          ),
         ),
-      ),
+      ],
     ),
   );
 }
@@ -1061,7 +1091,35 @@ class _PlayerOptionsMenu extends StatelessWidget {
     final canUseFile = track?.available == true;
     return PopupMenuButton<String>(
       tooltip: context.t('More options'),
-      icon: const Icon(Icons.more_vert_rounded),
+      position: PopupMenuPosition.under,
+      offset: const Offset(0, 14),
+      elevation: 18,
+      color: context.colors.surfaceContainerHigh,
+      surfaceTintColor: Colors.transparent,
+      shadowColor: Colors.black.withValues(alpha: .32),
+      constraints: const BoxConstraints(minWidth: 232, maxWidth: 276),
+      padding: EdgeInsets.zero,
+      menuPadding: const EdgeInsets.symmetric(vertical: 7),
+      popUpAnimationStyle: MediaQuery.disableAnimationsOf(context)
+          ? AnimationStyle.noAnimation
+          : const AnimationStyle(
+              duration: Duration(milliseconds: 250),
+              reverseDuration: Duration(milliseconds: 190),
+            ),
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(20),
+        side: BorderSide(
+          color: context.colors.outlineVariant.withValues(alpha: .65),
+        ),
+      ),
+      iconSize: 25,
+      style: IconButton.styleFrom(
+        foregroundColor: context.colors.onSurface,
+        backgroundColor: Colors.transparent,
+        overlayColor: Colors.transparent,
+        padding: EdgeInsets.zero,
+      ),
+      icon: const Icon(Icons.more_horiz_rounded),
       onSelected: (value) async {
         final current = track;
         switch (value) {
@@ -1110,16 +1168,19 @@ class _PlayerOptionsMenu extends StatelessWidget {
       itemBuilder: (context) => [
         if (canUseFile)
           PopupMenuItem(
+            height: 52,
             value: 'setAs',
             child: _MenuOption(icon: Icons.music_note_rounded, label: 'Set as'),
           ),
         if (canUseFile)
           PopupMenuItem(
+            height: 52,
             value: 'share',
             child: _MenuOption(icon: Icons.share_rounded, label: 'Share'),
           ),
         if (track != null)
           PopupMenuItem(
+            height: 52,
             value: 'details',
             child: _MenuOption(
               icon: Icons.info_outline_rounded,
@@ -1128,14 +1189,17 @@ class _PlayerOptionsMenu extends StatelessWidget {
           ),
         if (canUseFile)
           PopupMenuItem(
+            height: 52,
             value: 'delete',
             child: _MenuOption(
               icon: Icons.delete_outline_rounded,
               label: 'Delete',
+              danger: true,
             ),
           ),
         const PopupMenuDivider(),
         PopupMenuItem(
+          height: 52,
           value: 'speed',
           child: _MenuOption(
             icon: Icons.speed_rounded,
@@ -1144,6 +1208,7 @@ class _PlayerOptionsMenu extends StatelessWidget {
         ),
         if (canUseFile)
           PopupMenuItem(
+            height: 52,
             value: 'editMetadata',
             child: _MenuOption(
               icon: Icons.edit_note_rounded,
@@ -1152,6 +1217,7 @@ class _PlayerOptionsMenu extends StatelessWidget {
           ),
         if (track != null)
           PopupMenuItem(
+            height: 52,
             value: 'track',
             child: _MenuOption(
               icon: Icons.more_horiz_rounded,
@@ -1337,14 +1403,47 @@ void _showTrackDetails(BuildContext context, Track track) {
 }
 
 class _MenuOption extends StatelessWidget {
-  const _MenuOption({required this.icon, required this.label});
+  const _MenuOption({
+    required this.icon,
+    required this.label,
+    this.danger = false,
+  });
+
   final IconData icon;
   final String label;
+  final bool danger;
 
   @override
-  Widget build(BuildContext context) => Row(
-    children: [Icon(icon), const SizedBox(width: 12), Text(context.t(label))],
-  );
+  Widget build(BuildContext context) {
+    final iconColor = danger ? context.colors.error : context.colors.primary;
+    final tint = danger ? context.colors.error : context.colors.primary;
+    return Row(
+      children: [
+        Container(
+          width: 34,
+          height: 34,
+          decoration: BoxDecoration(
+            color: tint.withValues(alpha: .10),
+            borderRadius: BorderRadius.circular(11),
+          ),
+          alignment: Alignment.center,
+          child: Icon(icon, size: 19, color: iconColor),
+        ),
+        const SizedBox(width: 12),
+        Expanded(
+          child: Text(
+            context.t(label),
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: context.type.bodyMedium?.copyWith(
+              color: danger ? context.colors.error : null,
+              fontWeight: FontWeight.w600,
+            ),
+          ),
+        ),
+      ],
+    );
+  }
 }
 
 class _MarqueeTitle extends StatelessWidget {
@@ -1601,19 +1700,37 @@ class _PlayButton extends StatelessWidget {
       final visual = AnimatedSwitcher(
         duration: MediaQuery.disableAnimationsOf(context)
             ? Duration.zero
-            : const Duration(milliseconds: 175),
+            : const Duration(milliseconds: 360),
+        switchInCurve: Curves.easeOutBack,
+        switchOutCurve: Curves.easeInCubic,
+        layoutBuilder: (currentChild, previousChildren) => Stack(
+          alignment: Alignment.center,
+          children: [
+            ...previousChildren,
+            if (currentChild != null) currentChild,
+          ],
+        ),
         transitionBuilder: (child, animation) {
-          final motion = CurvedAnimation(
+          final scale = CurvedAnimation(
+            parent: animation,
+            curve: Curves.easeOutBack,
+            reverseCurve: Curves.easeInCubic,
+          );
+          final turn = CurvedAnimation(
             parent: animation,
             curve: Curves.easeOutCubic,
           );
-          return SlideTransition(
-            position: motion.drive(
-              Tween(begin: const Offset(0, .08), end: Offset.zero),
+          return FadeTransition(
+            opacity: CurvedAnimation(
+              parent: animation,
+              curve: Curves.easeOut,
             ),
             child: ScaleTransition(
-              scale: motion.drive(Tween(begin: .88, end: 1.0)),
-              child: child,
+              scale: Tween<double>(begin: .48, end: 1).animate(scale),
+              child: RotationTransition(
+                turns: Tween<double>(begin: -.12, end: 0).animate(turn),
+                child: child,
+              ),
             ),
           );
         },
@@ -1712,7 +1829,7 @@ class _TimelineState extends State<_Timeline> {
                     child: Slider(
                       padding: EdgeInsets.symmetric(
                         horizontal: widget.compact ? 12 : 0,
-                        vertical: widget.compact ? 17 : 28,
+                        vertical: widget.compact ? 4 : 8,
                       ),
                       value: value,
                       max: max,
@@ -1734,37 +1851,43 @@ class _TimelineState extends State<_Timeline> {
                     ),
                   ),
                   if (!widget.compact)
-                    Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                      children: [
-                        Text(
-                          context.time(Duration(milliseconds: value.round())),
-                          style: _scrub == null
-                              ? context.muted
-                              : context.type.bodyMedium?.copyWith(
-                                  color: context.colors.primary,
-                                  fontWeight: FontWeight.w700,
-                                ),
-                        ),
-                        InkWell(
-                          borderRadius: BorderRadius.circular(12),
-                          onTap: duration <= Duration.zero
-                              ? null
-                              : () => setState(() => _remaining = !_remaining),
-                          child: Padding(
-                            padding: const EdgeInsets.symmetric(
-                              vertical: 6,
-                              horizontal: 4,
+                    Padding(
+                      padding: const EdgeInsets.only(top: 1),
+                      child: Row(
+                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                        children: [
+                          Text(
+                            context.time(
+                              Duration(milliseconds: value.round()),
                             ),
-                            child: Text(
-                              _remaining && duration > Duration.zero
-                                  ? '−${context.time(duration - Duration(milliseconds: value.round()))}'
-                                  : context.time(duration),
-                              style: context.muted,
+                            style: _scrub == null
+                                ? context.muted
+                                : context.type.bodyMedium?.copyWith(
+                                    color: context.colors.primary,
+                                    fontWeight: FontWeight.w700,
+                                  ),
+                          ),
+                          InkWell(
+                            borderRadius: BorderRadius.circular(12),
+                            onTap: duration <= Duration.zero
+                                ? null
+                                : () =>
+                                    setState(() => _remaining = !_remaining),
+                            child: Padding(
+                              padding: const EdgeInsets.symmetric(
+                                vertical: 6,
+                                horizontal: 4,
+                              ),
+                              child: Text(
+                                _remaining && duration > Duration.zero
+                                    ? '−${context.time(duration - Duration(milliseconds: value.round()))}'
+                                    : context.time(duration),
+                                style: context.muted,
+                              ),
                             ),
                           ),
-                        ),
-                      ],
+                        ],
+                      ),
                     ),
                 ],
               ),
@@ -1799,6 +1922,82 @@ class _PlaybackWarning extends StatelessWidget {
             ),
           ),
   );
+}
+
+class _PlaybackModeButton extends StatelessWidget {
+  const _PlaybackModeButton({required this.app});
+
+  final AppController app;
+
+  @override
+  Widget build(BuildContext context) {
+    (AudioServiceShuffleMode, AudioServiceRepeatMode) modes(
+      PlaybackState state,
+    ) => (state.shuffleMode, state.repeatMode);
+
+    return StreamBuilder<(AudioServiceShuffleMode, AudioServiceRepeatMode)>(
+      stream: app.playback.playbackState.map(modes).distinct(),
+      initialData: modes(app.playback.playbackState.value),
+      builder: (context, snapshot) {
+        final current = snapshot.data!;
+        final shuffle = current.$1 != AudioServiceShuffleMode.none;
+        final repeat = current.$2;
+        final mode = shuffle
+            ? 'shuffle'
+            : repeat == AudioServiceRepeatMode.one
+            ? 'one'
+            : repeat == AudioServiceRepeatMode.none
+            ? 'off'
+            : 'all';
+        final active = mode != 'off';
+        final label = context.t(switch (mode) {
+          'shuffle' => 'Shuffle on',
+          'one' => 'Repeat one',
+          'all' => 'Repeat all',
+          _ => 'Repeat off',
+        });
+        final icon = switch (mode) {
+          'shuffle' => Icons.shuffle_rounded,
+          'one' => Icons.repeat_one_rounded,
+          _ => Icons.repeat_rounded,
+        };
+
+        return LiquidIcon(
+          tooltip: label,
+          onPressed: () => attempt(
+            context,
+            app.playback.cyclePlaybackMode,
+          ),
+          color: active
+              ? context.colors.primary
+              : context.colors.onSurfaceVariant,
+          isSelected: active,
+          iconSize: 26,
+          icon: AnimatedSwitcher(
+            duration: MediaQuery.disableAnimationsOf(context)
+                ? Duration.zero
+                : const Duration(milliseconds: 250),
+            transitionBuilder: (child, animation) => RotationTransition(
+              turns: Tween<double>(begin: -.08, end: 0).animate(
+                CurvedAnimation(
+                  parent: animation,
+                  curve: Curves.easeOutBack,
+                ),
+              ),
+              child: ScaleTransition(
+                scale: CurvedAnimation(
+                  parent: animation,
+                  curve: Curves.easeOutBack,
+                ),
+                child: FadeTransition(opacity: animation, child: child),
+              ),
+            ),
+            child: Icon(icon, key: ValueKey(mode)),
+          ),
+        );
+      },
+    );
+  }
 }
 
 class ModeButton extends StatelessWidget {

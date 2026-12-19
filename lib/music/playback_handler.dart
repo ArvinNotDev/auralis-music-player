@@ -803,6 +803,30 @@ class AuralisPlaybackHandler extends BaseAudioHandler
     _publishPlaybackState();
   }
 
+  /// Cycles the player control through Off → Repeat all → Repeat one → Shuffle.
+  Future<void> cyclePlaybackMode() async {
+    if (_shuffle) {
+      await setShuffleMode(AudioServiceShuffleMode.none);
+      return;
+    }
+
+    switch (_repeat) {
+      case AudioServiceRepeatMode.none:
+        await setRepeatMode(AudioServiceRepeatMode.all);
+        return;
+      case AudioServiceRepeatMode.all:
+        await setRepeatMode(AudioServiceRepeatMode.one);
+        return;
+      case AudioServiceRepeatMode.one:
+        await setRepeatMode(AudioServiceRepeatMode.none);
+        await setShuffleMode(AudioServiceShuffleMode.all);
+        return;
+      case AudioServiceRepeatMode.group:
+        await setRepeatMode(AudioServiceRepeatMode.one);
+        return;
+    }
+  }
+
   @override
   Future<void> setSpeed(double speed) => _player.setSpeed(speed);
 

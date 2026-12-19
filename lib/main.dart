@@ -54,43 +54,72 @@ class _Bootstrap extends StatelessWidget {
         theme: AuralisTheme.fromPreset(ThemePreset.obsidian),
         home: Builder(
           builder: (context) => Scaffold(
-            body: SafeArea(
-              child: Center(
-                child: SingleChildScrollView(
-                  padding: pageInsets,
-                  child: snapshot.hasError
-                      ? BlankState(
-                          icon: Icons.error_outline_rounded,
-                          title: context.t('Could not open your library'),
-                          detail: context.t(
-                            'Restart Auralis and check that device storage is available.',
+            backgroundColor: const Color(0xFF0B031D),
+            body: AnnotatedRegion<SystemUiOverlayStyle>(
+              value: SystemUiOverlayStyle.light.copyWith(
+                statusBarColor: Colors.transparent,
+                systemNavigationBarColor: const Color(0xFF0B031D),
+                systemNavigationBarIconBrightness: Brightness.light,
+              ),
+              child: SafeArea(
+                child: Center(
+                  child: Padding(
+                    padding: const EdgeInsets.all(28),
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        const _AuralisBrandMark(size: 78),
+                        const SizedBox(height: 22),
+                        Text(
+                          'AURALIS',
+                          style: context.type.titleLarge?.copyWith(
+                            color: const Color(0xFFEAF5FA),
+                            fontWeight: FontWeight.w800,
+                            letterSpacing: 4.5,
                           ),
-                        )
-                      : Column(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            Icon(
-                              Icons.graphic_eq_rounded,
-                              size: 53,
-                              color: context.colors.primary,
-                            ),
-                            const SizedBox(height: 14),
-                            Text(
-                              context.t('Auralis'),
-                              style: context.type.headlineLarge,
-                            ),
-                            const SizedBox(height: 8),
-                            Text(
-                              context.t('Opening your library…'),
-                              style: context.muted,
-                            ),
-                            const SizedBox(height: 17),
-                            const SizedBox(
-                              width: 88,
-                              child: LinearProgressIndicator(minHeight: 2),
-                            ),
-                          ],
                         ),
+                        const SizedBox(height: 10),
+                        if (snapshot.hasError) ...[
+                          Text(
+                            context.t('Could not open your library'),
+                            textAlign: TextAlign.center,
+                            style: context.type.titleMedium?.copyWith(
+                              color: const Color(0xFFEAF5FA),
+                            ),
+                          ),
+                          const SizedBox(height: 6),
+                          Text(
+                            context.t(
+                              'Restart Auralis and check that device storage is available.',
+                            ),
+                            textAlign: TextAlign.center,
+                            style: context.muted?.copyWith(
+                              color: const Color(0xFF9FB5C5),
+                            ),
+                          ),
+                        ] else ...[
+                          Text(
+                            context.t('Opening your library…'),
+                            style: context.muted?.copyWith(
+                              color: const Color(0xFF9FB5C5),
+                            ),
+                          ),
+                          const SizedBox(height: 22),
+                          SizedBox(
+                            width: 76,
+                            child: ClipRRect(
+                              borderRadius: BorderRadius.circular(4),
+                              child: const LinearProgressIndicator(
+                                minHeight: 3,
+                                backgroundColor: Color(0xFF263447),
+                                color: Color(0xFF42CFE2),
+                              ),
+                            ),
+                          ),
+                        ],
+                      ],
+                    ),
+                  ),
                 ),
               ),
             ),
@@ -99,6 +128,91 @@ class _Bootstrap extends StatelessWidget {
       );
     },
   );
+}
+
+class _AuralisBrandMark extends StatelessWidget {
+  const _AuralisBrandMark({this.size = 78});
+
+  final double size;
+
+  @override
+  Widget build(BuildContext context) => Container(
+    width: size,
+    height: size,
+    decoration: BoxDecoration(
+      color: const Color(0xFF081724),
+      borderRadius: BorderRadius.circular(size * .265),
+      border: Border.all(
+        color: Color(0xFF42CFE2).withValues(alpha: .18),
+      ),
+      boxShadow: [
+        BoxShadow(
+          color: Color(0xFF42CFE2).withValues(alpha: .12),
+          blurRadius: 28,
+          spreadRadius: 1,
+        ),
+      ],
+    ),
+    child: CustomPaint(
+      painter: _AuralisBrandMarkPainter(),
+    ),
+  );
+}
+
+class _AuralisBrandMarkPainter extends CustomPainter {
+  @override
+  void paint(Canvas canvas, Size size) {
+    final scale = size.width / 144;
+    canvas.save();
+    canvas.scale(scale);
+
+    canvas.drawRRect(
+      RRect.fromRectAndRadius(
+        const Rect.fromLTRB(13, 13, 131, 131),
+        const Radius.circular(31),
+      ),
+      Paint()..color = const Color(0xFF102D3B),
+    );
+
+    final wave = Path()
+      ..moveTo(31, 83)
+      ..cubicTo(40, 83, 40, 56, 50, 56)
+      ..cubicTo(60, 56, 59, 98, 72, 98)
+      ..cubicTo(85, 98, 84, 41, 98, 41)
+      ..cubicTo(112, 41, 110, 83, 123, 83);
+
+    canvas.drawPath(
+      wave,
+      Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 9
+        ..strokeCap = StrokeCap.round
+        ..strokeJoin = StrokeJoin.round
+        ..shader = LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: const [
+            Color(0xFF7CF0E8),
+            Color(0xFF42CFE2),
+            Color(0xFF669BFF),
+          ],
+        ).createShader(const Rect.fromLTWH(25, 35, 102, 66)),
+    );
+
+    canvas.drawLine(
+      const Offset(45, 111),
+      const Offset(109, 111),
+      Paint()
+        ..color = Color(0xFFB3F4F2).withValues(alpha: .8)
+        ..strokeWidth = 4
+        ..strokeCap = StrokeCap.round,
+    );
+
+    canvas.restore();
+  }
+
+  @override
+  bool shouldRepaint(covariant _AuralisBrandMarkPainter oldDelegate) => false;
 }
 
 class AuralisApp extends StatelessWidget {

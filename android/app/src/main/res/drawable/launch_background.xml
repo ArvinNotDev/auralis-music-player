@@ -6,6 +6,6 @@
         </shape>
     </item>
     <item
-        android:drawable="@mipmap/ic_launcher"
+        android:drawable="@drawable/auralis_splash_app_icon"
         android:gravity="center" />
 </layer-list>
