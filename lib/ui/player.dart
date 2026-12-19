@@ -1759,9 +1759,12 @@ class _PlayButton extends StatelessWidget {
       final visual = AnimatedSwitcher(
         duration: MediaQuery.disableAnimationsOf(context)
             ? Duration.zero
-            : const Duration(milliseconds: 480),
-        switchInCurve: Curves.elasticOut,
-        switchOutCurve: Curves.easeInBack,
+            : const Duration(milliseconds: 230),
+        reverseDuration: MediaQuery.disableAnimationsOf(context)
+            ? Duration.zero
+            : const Duration(milliseconds: 180),
+        switchInCurve: Curves.easeOutCubic,
+        switchOutCurve: Curves.easeInCubic,
         layoutBuilder: (currentChild, previousChildren) => Stack(
           alignment: Alignment.center,
           children: [
@@ -1770,36 +1773,16 @@ class _PlayButton extends StatelessWidget {
           ],
         ),
         transitionBuilder: (child, animation) {
-          final bounce = CurvedAnimation(
-            parent: animation,
-            curve: Curves.elasticOut,
-            reverseCurve: Curves.easeInBack,
-          );
-          final turn = CurvedAnimation(
+          final motion = CurvedAnimation(
             parent: animation,
             curve: Curves.easeOutCubic,
-          );
-          final slide = CurvedAnimation(
-            parent: animation,
-            curve: Curves.easeOutCubic,
+            reverseCurve: Curves.easeInCubic,
           );
           return FadeTransition(
-            opacity: CurvedAnimation(
-              parent: animation,
-              curve: Curves.easeOut,
-            ),
-            child: SlideTransition(
-              position: Tween<Offset>(
-                begin: const Offset(0, .16),
-                end: Offset.zero,
-              ).animate(slide),
-              child: ScaleTransition(
-                scale: Tween<double>(begin: .36, end: 1).animate(bounce),
-                child: RotationTransition(
-                  turns: Tween<double>(begin: -.2, end: 0).animate(turn),
-                  child: child,
-                ),
-              ),
+            opacity: motion,
+            child: ScaleTransition(
+              scale: Tween<double>(begin: .82, end: 1).animate(motion),
+              child: child,
             ),
           );
         },
