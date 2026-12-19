@@ -420,6 +420,9 @@ class _PlayerState extends State<_Player> {
   @override
   Widget build(BuildContext context) => Scaffold(
     body: AmbientBackground(
+      backgroundImagePath: app.backgroundImagePath,
+      blurSigma: 24,
+      overlayOpacity: .52,
       child: StreamBuilder<MediaItem?>(
         stream: app.playback.mediaItem,
         initialData: app.playback.mediaItem.value,

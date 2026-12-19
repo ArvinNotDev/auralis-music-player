@@ -1,5 +1,6 @@
 import 'dart:io';
 import 'dart:math' as math;
+import 'dart:ui' as ui;
 
 // ignore: deprecated_member_use
 import 'package:flutter/material.dart';
@@ -56,32 +57,83 @@ class MetricPill extends StatelessWidget {
 }
 
 class AmbientBackground extends StatelessWidget {
-  const AmbientBackground({required this.child, super.key});
+  const AmbientBackground({
+    required this.child,
+    this.backgroundImagePath,
+    this.blurSigma = 0,
+    this.overlayOpacity = .72,
+    super.key,
+  });
   final Widget child;
+  final String? backgroundImagePath;
+  final double blurSigma;
+  final double overlayOpacity;
+
+  Widget _backgroundImage() {
+    final image = Image.file(
+      File(backgroundImagePath!),
+      fit: BoxFit.cover,
+      cacheWidth: 1600,
+      filterQuality: FilterQuality.low,
+      gaplessPlayback: true,
+      errorBuilder: (context, error, stackTrace) => const SizedBox.expand(),
+    );
+    if (blurSigma <= 0) return image;
+    return ImageFiltered(
+      imageFilter: ui.ImageFilter.blur(
+        sigmaX: blurSigma,
+        sigmaY: blurSigma,
+      ),
+      child: image,
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
     final colors = context.colors;
     final base = colors.surfaceContainerLowest;
-    return DecoratedBox(
-      decoration: BoxDecoration(
-        gradient: LinearGradient(
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-          colors: [
-            Color.alphaBlend(
-              colors.secondary.withValues(
-                alpha: colors.brightness == Brightness.light ? .10 : .16,
+    final hasImage = backgroundImagePath != null &&
+        backgroundImagePath!.isNotEmpty;
+    final overlay = hasImage
+        ? base.withValues(alpha: overlayOpacity.clamp(0, 1).toDouble())
+        : base;
+    return Stack(
+      fit: StackFit.expand,
+      children: [
+        if (hasImage)
+          Positioned.fill(
+            child: ClipRect(
+              child: RepaintBoundary(
+                child: _backgroundImage(),
               ),
-              base,
             ),
-            base,
-            Color.alphaBlend(colors.primary.withValues(alpha: .045), base),
-          ],
-          stops: const [0, .58, 1],
+          ),
+        Positioned.fill(
+          child: DecoratedBox(
+            decoration: BoxDecoration(
+              gradient: LinearGradient(
+                begin: Alignment.topLeft,
+                end: Alignment.bottomRight,
+                colors: [
+                  Color.alphaBlend(
+                    colors.secondary.withValues(
+                      alpha: colors.brightness == Brightness.light ? .10 : .16,
+                    ),
+                    overlay,
+                  ),
+                  overlay,
+                  Color.alphaBlend(
+                    colors.primary.withValues(alpha: .045),
+                    overlay,
+                  ),
+                ],
+                stops: const [0, .58, 1],
+              ),
+            ),
+          ),
         ),
-      ),
-      child: child,
+        child,
+      ],
     );
   }
 }

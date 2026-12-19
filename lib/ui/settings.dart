@@ -35,6 +35,48 @@ class SettingsPage extends StatelessWidget {
     }
   }
 
+  Future<void> _background(BuildContext context) async {
+    final hasBackground = app.backgroundImagePath != null;
+    final choice = await options(context, context.t('App background'), [
+      (
+        value: 'choose',
+        label: context.t(
+          hasBackground ? 'Change background image' : 'Choose background image',
+        ),
+        icon: Icons.wallpaper_rounded,
+        selected: false,
+      ),
+      if (hasBackground)
+        (
+          value: 'remove',
+          label: context.t('Remove background image'),
+          icon: Icons.delete_outline_rounded,
+          selected: false,
+        ),
+    ]);
+    if (!context.mounted || choice == null) return;
+    if (choice == 'remove') {
+      await attempt(context, app.clearCustomBackground);
+      return;
+    }
+    final files = await FilePicker.pickFiles(
+      type: FileType.custom,
+      allowedExtensions: const ['jpg', 'jpeg', 'png', 'webp'],
+      allowMultiple: false,
+    );
+    if (!context.mounted || files.isEmpty) return;
+    final path = files.first.path;
+    if (path == null) {
+      feedback(context, context.t('The selected image could not be opened.'));
+      return;
+    }
+    await attempt(
+      context,
+      () => app.setCustomBackground(path),
+      error: 'Could not set the background image.',
+    );
+  }
+
   Future<void> _language(BuildContext context) async {
     final selection = await options(context, context.t('Language'), [
       (
@@ -90,6 +132,17 @@ class SettingsPage extends StatelessWidget {
               value: app.glassBlurEnabled,
               onChanged: (enabled) =>
                   attempt(context, () => app.setGlassBlurEnabled(enabled)),
+            ),
+            _setting(
+              context,
+              Icons.wallpaper_rounded,
+              'App background',
+              context.t(
+                app.backgroundImagePath == null
+                    ? 'Set a photo for the app background'
+                    : 'Custom image active',
+              ),
+              () => _background(context),
             ),
             _setting(
               context,

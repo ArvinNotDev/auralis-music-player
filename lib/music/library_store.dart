@@ -170,6 +170,28 @@ class LibraryStore {
         );
       });
 
+  Future<bool> markMediaMissing(String uri) async =>
+      await _db.update(
+        'tracks',
+        {'available': 0},
+        where: 'media_uri = ? AND available = 1',
+        whereArgs: [uri],
+      ) > 0;
+
+  Future<void> saveMediaVolumeCheckpoint(
+    String volume,
+    Map<String, Object?> info,
+  ) => _db.update(
+    'media_sync',
+    {
+      'version': info['version'],
+      'generation': info['generation'],
+      'attached': 1,
+    },
+    where: 'volume = ?',
+    whereArgs: [volume],
+  );
+
   Future<void> markMediaSeen(
     String volume,
     Iterable<String> uris,
@@ -432,36 +454,71 @@ class LibraryStore {
 
   Future<int> importPaths(Iterable<String> paths) async {
     final seen = <String>{};
-    var imported = 0;
+    final candidates = <String>[];
+    for (final path in paths) {
+      final normalized = p.normalize(path);
+      if (seen.add(normalized) &&
+          _extensions.contains(p.extension(path).toLowerCase())) {
+        candidates.add(path);
+      }
+    }
+    if (candidates.isEmpty) return 0;
+
     final appSupport = await getApplicationSupportDirectory();
     final artworkDir = Directory(p.join(appSupport.path, 'artwork'));
     await artworkDir.create(recursive: true);
-    for (final path in paths) {
-      final normalized = p.normalize(path);
-      if (!seen.add(normalized) ||
-          !_extensions.contains(p.extension(path).toLowerCase())) {
-        continue;
+    final artworkDirectoryPath = artworkDir.path;
+    var imported = 0;
+    const batchSize = 48;
+
+    for (var offset = 0; offset < candidates.length; offset += batchSize) {
+      final batch = candidates.skip(offset).take(batchSize).toList(
+        growable: false,
+      );
+      final existingFiles = <String>[];
+      for (final path in batch) {
+        try {
+          if (await File(path).exists()) existingFiles.add(path);
+        } on FileSystemException {
+          // A file can disappear while a folder import is in progress.
+        }
       }
-      try {
-        final file = File(path);
-        if (!await file.exists()) continue;
-        final data = await Isolate.run(
-          () => _readMetadata(path, artworkDir.path),
+      if (existingFiles.isEmpty) continue;
+
+      final metadata = await Isolate.run(
+        () => _readMetadataBatch(existingFiles, artworkDirectoryPath),
+      );
+      if (metadata.isEmpty) continue;
+
+      final existingSources = <String>{};
+      if (mediaAccess) {
+        final canonicalPaths = existingFiles.map(_canonical).toSet().toList();
+        final rows = await _db.query(
+          'tracks',
+          columns: ['source_path'],
+          where:
+              'available = 1 AND source_path IN (${List.filled(canonicalPaths.length, '?').join(',')})',
+          whereArgs: canonicalPaths,
         );
+        existingSources.addAll(
+          rows.map((row) => row['source_path'] as String? ?? ''),
+        );
+      }
+
+      final pending = <Map<String, Object?>>[];
+      for (final data in metadata) {
+        final path = data['path']! as String;
+        if (mediaAccess && existingSources.contains(_canonical(path))) {
+          continue;
+        }
+
         if (mediaAccess) {
-          final samePath = await _db.query(
-            'tracks',
-            columns: ['id'],
-            where: 'source_path = ? AND available = 1',
-            whereArgs: [_canonical(path)],
-            limit: 1,
-          );
-          if (samePath.isNotEmpty) continue;
           final duration = data['duration_ms'] as int? ?? 0;
-          final candidates = await _db.query(
+          final mediaCandidates = await _db.query(
             'tracks',
             columns: ['media_uri', 'media_size'],
-            where: 'media_uri IS NOT NULL AND available = 1 AND ((title = ? COLLATE NOCASE AND duration_ms BETWEEN ? AND ?) OR file_name = ? COLLATE NOCASE)',
+            where:
+                'media_uri IS NOT NULL AND available = 1 AND ((title = ? COLLATE NOCASE AND duration_ms BETWEEN ? AND ?) OR file_name = ? COLLATE NOCASE)',
             whereArgs: [
               data['title'],
               duration - 1500,
@@ -470,7 +527,7 @@ class LibraryStore {
             ],
           );
           var matched = false;
-          for (final candidate in candidates) {
+          for (final candidate in mediaCandidates) {
             if (await _sameFile(
               candidate['media_uri']! as String,
               path,
@@ -482,23 +539,40 @@ class LibraryStore {
           }
           if (matched) continue;
         }
-        final inserted = await _db.transaction((txn) async {
+        pending.add(data);
+      }
+
+      if (pending.isEmpty) continue;
+      await _db.transaction((txn) async {
+        for (final data in pending) {
           await txn.insert(
             'tracks',
             data,
             conflictAlgorithm: ConflictAlgorithm.ignore,
           );
-          return Sqflite.firstIntValue(
-                await txn.rawQuery('SELECT changes()'),
-              ) ==
-              1;
-        });
-        if (inserted) imported++;
-      } on Object {
-        // Invalid or unsupported files are skipped without stopping the scan.
-      }
+          if (Sqflite.firstIntValue(await txn.rawQuery('SELECT changes()')) ==
+              1) {
+            imported++;
+          }
+        }
+      });
     }
     return imported;
+  }
+
+  static List<Map<String, Object?>> _readMetadataBatch(
+    List<String> paths,
+    String artworkDirectory,
+  ) {
+    final result = <Map<String, Object?>>[];
+    for (final path in paths) {
+      try {
+        result.add(_readMetadata(path, artworkDirectory));
+      } on Object {
+        // Skip invalid files without stopping the current batch.
+      }
+    }
+    return result;
   }
 
   static Map<String, Object?> _readMetadata(

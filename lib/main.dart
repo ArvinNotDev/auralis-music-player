@@ -112,6 +112,7 @@ class AuralisApp extends StatelessWidget {
     builder: (context, child) => _MaterialShell(
       theme: controller.currentTheme,
       persian: controller.preferPersian,
+      backgroundImagePath: controller.backgroundImagePath,
       glassBlurEnabled: controller.glassBlurEnabled,
       home: child!,
     ),
@@ -124,10 +125,12 @@ class _MaterialShell extends StatefulWidget {
     required this.home,
     this.persian,
     this.glassBlurEnabled = true,
+    this.backgroundImagePath,
   });
   final AuralisTheme theme;
   final bool? persian;
   final bool glassBlurEnabled;
+  final String? backgroundImagePath;
   final Widget home;
 
   @override
@@ -200,6 +203,9 @@ class _MaterialShellState extends State<_MaterialShell>
       builder: (context, navigator) => AnnotatedRegion<SystemUiOverlayStyle>(
         value: overlay,
         child: AmbientBackground(
+          backgroundImagePath: widget.backgroundImagePath,
+          blurSigma: 0,
+          overlayOpacity: .70,
           child: AuralisLanguage(
             persian: persian,
             child: Directionality(

@@ -7,6 +7,8 @@ import 'dart:io';
 import 'package:audio_service/audio_service.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/foundation.dart';
+import 'package:path/path.dart' as p;
+import 'package:path_provider/path_provider.dart';
 import 'package:flutter/services.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -263,6 +265,75 @@ class AppController extends ChangeNotifier {
     canScan: () => !importing,
   );
   bool get glassBlurEnabled => preferences.getBool('glass_effects') ?? true;
+
+  static const _customBackgroundKey = 'custom_background_image';
+  String? get backgroundImagePath => preferences.getString(_customBackgroundKey);
+
+  Future<void> setCustomBackground(String sourcePath) async {
+    final source = File(sourcePath);
+    if (!await source.exists()) {
+      throw FileSystemException('The selected image is no longer available.', sourcePath);
+    }
+    final extension = p.extension(sourcePath).toLowerCase();
+    if (!const {'.jpg', '.jpeg', '.png', '.webp'}.contains(extension)) {
+      throw const FormatException('Choose a JPG, PNG, or WebP image.');
+    }
+    final length = await source.length();
+    if (length == 0 || length > 25 * 1024 * 1024) {
+      throw const FormatException('The selected image must be smaller than 25 MB.');
+    }
+
+    final support = await getApplicationSupportDirectory();
+    final directory = Directory(p.join(support.path, 'custom-background'));
+    await directory.create(recursive: true);
+    final target = File(
+      p.join(
+        directory.path,
+        'wallpaper-${DateTime.now().microsecondsSinceEpoch}$extension',
+      ),
+    );
+    final previous = backgroundImagePath;
+    try {
+      await source.copy(target.path);
+      await preferences.setString(_customBackgroundKey, target.path);
+      if (previous != null && previous != target.path) {
+        final root = p.normalize(p.absolute(directory.path)) + p.separator;
+        final oldPath = p.normalize(p.absolute(previous));
+        if (oldPath.startsWith(root)) {
+          final oldFile = File(oldPath);
+          try {
+            if (await oldFile.exists()) await oldFile.delete();
+          } on FileSystemException {
+            // A stale previous wallpaper must not invalidate the new selection.
+          }
+        }
+      }
+    } catch (_) {
+      if (await target.exists()) await target.delete();
+      rethrow;
+    }
+    notifyListeners();
+  }
+
+  Future<void> clearCustomBackground() async {
+    final previous = backgroundImagePath;
+    await preferences.remove(_customBackgroundKey);
+    notifyListeners();
+    if (previous == null) return;
+    final support = await getApplicationSupportDirectory();
+    final root = p.normalize(
+      p.absolute(p.join(support.path, 'custom-background')),
+    ) + p.separator;
+    final oldPath = p.normalize(p.absolute(previous));
+    if (oldPath.startsWith(root)) {
+      final oldFile = File(oldPath);
+      try {
+        if (await oldFile.exists()) await oldFile.delete();
+      } on FileSystemException {
+        // Removing the preference is enough to disable the wallpaper.
+      }
+    }
+  }
 
   bool get equalizerEnabled =>
       preferences.getBool('audio_equalizer_enabled') ?? false;

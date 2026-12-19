@@ -9,6 +9,7 @@ import '../music/track.dart';
 import 'components.dart';
 import 'playlists.dart';
 import 'tracks.dart';
+import 'play_statistics.dart';
 
 const MethodChannel _trackActions = MethodChannel(
   'dev.auralis.auralis/track_actions',
@@ -669,6 +670,13 @@ class _LibraryPageState extends State<LibraryPage> {
                         children: [
                           playButtons(context, app, songs, compact: true),
                           const Spacer(),
+                          LiquidIcon(
+                            tooltip: context.t('Play statistics'),
+                            onPressed: () => showPlayStatistics(context, app),
+                            icon: const Icon(Icons.bar_chart_rounded),
+                            size: 48,
+                            iconSize: 21,
+                          ),
                           LiquidIcon(
                             tooltip: context.t('Sort songs'),
                             onPressed: _selectSort,
