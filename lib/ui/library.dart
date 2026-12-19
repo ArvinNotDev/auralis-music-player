@@ -444,8 +444,11 @@ class _LibraryPageState extends State<LibraryPage> {
 
   List<Track> _songs() {
     final tracks = app.tracks;
-    final favorites = app.favorites;
-    final recentIds = app.recentIds;
+    final favorites = tab == CollectionTab.favorites ? app.favorites : null;
+    final recentIds = tab == CollectionTab.recent ||
+            (tab == CollectionTab.songs && _sort == _Sort.recent)
+        ? app.recentIds
+        : const <String>[];
     final cached = _songsCache;
 
     if (_songsCacheTab == tab &&
@@ -459,7 +462,7 @@ class _LibraryPageState extends State<LibraryPage> {
 
     List<Track> songs;
     if (tab == CollectionTab.favorites) {
-      songs = [...favorites];
+      songs = [...favorites!];
     } else if (tab == CollectionTab.added) {
       songs = [...tracks]
         ..sort((a, b) => b.importOrder.compareTo(a.importOrder));
@@ -467,8 +470,13 @@ class _LibraryPageState extends State<LibraryPage> {
       final byId = {for (final track in tracks) track.id: track};
       songs = recentIds.map((id) => byId[id]).whereType<Track>().toList();
     } else {
-      int byTitle(Track a, Track b) =>
-          a.title.toLowerCase().compareTo(b.title.toLowerCase());
+      // Normalize each sort key at most once per track per sort.
+      final titles = Map<Track, String>.identity();
+      final fields = Map<Track, String>.identity();
+      String title(Track t) => titles[t] ??= t.title.toLowerCase();
+      String field(Track t) => fields[t] ??=
+          (_sort == _Sort.artist ? t.artist : t.album).toLowerCase();
+      int byTitle(Track a, Track b) => title(a).compareTo(title(b));
 
       if (tab == CollectionTab.played) {
         songs = tracks.where((song) => song.playCount > 0).toList()
@@ -487,12 +495,7 @@ class _LibraryPageState extends State<LibraryPage> {
           ..sort((a, b) {
             final result = switch (_sort) {
               _Sort.title => byTitle(a, b),
-              _Sort.artist => a.artist.toLowerCase().compareTo(
-                b.artist.toLowerCase(),
-              ),
-              _Sort.album => a.album.toLowerCase().compareTo(
-                b.album.toLowerCase(),
-              ),
+              _Sort.artist || _Sort.album => field(a).compareTo(field(b)),
               _Sort.date => b.importOrder.compareTo(a.importOrder),
               _Sort.duration => a.durationMs.compareTo(b.durationMs),
               _Sort.recent => (rank[a.id] ?? rank.length).compareTo(
@@ -638,14 +641,11 @@ class _LibraryPageState extends State<LibraryPage> {
                                       if (value) widget.onTab(item);
                                     },
                                     showCheckmark: false,
+                                    elevation: 0,
+                                    pressElevation: 0,
+                                    backgroundColor: Colors.transparent,
                                     selectedColor: context.colors.primary,
-                                    side: BorderSide(
-                                      color: tab == item
-                                          ? context.colors.primary.withValues(
-                                              alpha: .38,
-                                            )
-                                          : context.colors.outlineVariant,
-                                    ),
+                                    side: BorderSide.none,
                                     shape: const StadiumBorder(),
                                   ),
                                 ),
@@ -708,13 +708,7 @@ class _LibraryPageState extends State<LibraryPage> {
           }
           return _empty('Your library is waiting', _importIntro, import: true);
         }
-        return StreamBuilder<String?>(
-          stream: _currentTrackIdStream,
-          initialData: app.playback.mediaItem.value?.id,
-          builder: (context, currentTrack) => StreamBuilder<bool>(
-            stream: _playingStream,
-            initialData: app.playback.player.playing,
-            builder: (context, playing) => CustomScrollView(
+        return CustomScrollView(
               key: PageStorageKey(tab),
               scrollCacheExtent: const ScrollCacheExtent.pixels(160),
               slivers: [
@@ -756,24 +750,33 @@ class _LibraryPageState extends State<LibraryPage> {
                 ),
                 SliverPadding(
                   padding: pageInsets.copyWith(bottom: 170),
-                  sliver: songSliver(
-                    app,
-                    songs,
-                    showAlbum: true,
-                    selectedTrackIds: _selectedTrackIds,
-                    onSelectionTap: _toggleSelection,
-                    onSelectionStart: _startSelection,
-                    listenToPlayback: false,
-                    currentTrackId: currentTrack.data,
-                    currentTrackPlaying: playing.data == true,
-                  ),
+                  sliver: _playbackRows(songs),
                 ),
               ],
-            ),
-          ),
         );
     }
   }
+
+  // Keep playback updates local to the rows, outside the toolbar and viewport.
+  Widget _playbackRows(List<Track> songs) => StreamBuilder<String?>(
+    stream: _currentTrackIdStream,
+    initialData: app.playback.mediaItem.value?.id,
+    builder: (context, currentTrack) => StreamBuilder<bool>(
+      stream: _playingStream,
+      initialData: app.playback.player.playing,
+      builder: (context, playing) => songSliver(
+        app,
+        songs,
+        showAlbum: true,
+        selectedTrackIds: _selectedTrackIds,
+        onSelectionTap: _toggleSelection,
+        onSelectionStart: _startSelection,
+        listenToPlayback: false,
+        currentTrackId: currentTrack.data,
+        currentTrackPlaying: playing.data == true,
+      ),
+    ),
+  );
 
   Widget _empty(String title, String detail, {bool import = false}) => ListView(
     padding: pageInsets.copyWith(top: _contentTop, bottom: 170),
@@ -880,23 +883,25 @@ Widget groupSliver(
           groupTile(context, app, category, groups[index]),
     );
   }
+  final width = MediaQuery.sizeOf(context).width;
+  final extent = ((width - 52) / 2 + 70).clamp(174.0, 270.0).toDouble();
+  final decodeSize = ((extent - 70) * MediaQuery.devicePixelRatioOf(context))
+      .ceil().clamp(160, 480).toInt();
   return SliverGrid.builder(
     gridDelegate: SliverGridDelegateWithMaxCrossAxisExtent(
       maxCrossAxisExtent: 255,
       mainAxisSpacing: 14,
       crossAxisSpacing: 12,
-      mainAxisExtent: ((MediaQuery.sizeOf(context).width - 52) / 2 + 70)
-          .clamp(174.0, 270.0)
-          .toDouble(),
+      mainAxisExtent: extent,
     ),
     itemCount: groups.length,
     itemBuilder: (context, index) {
       final group = groups[index];
       return withoutTapFeedback(context, Material(
-        color: context.colors.surface,
+        color: context.colors.surfaceContainerLow,
         borderRadius: BorderRadius.circular(20),
-        clipBehavior: Clip.antiAlias,
         child: InkWell(
+          borderRadius: BorderRadius.circular(20),
           onTap: () => openGroup(context, app, category, group),
           child: Padding(
             padding: const EdgeInsets.all(9),
@@ -910,7 +915,7 @@ Widget groupSliver(
                       child: Artwork(
                         path: coverOf(group.tracks),
                         radius: category == CollectionTab.artists ? 180 : 15,
-                        decodeSize: 480,
+                        decodeSize: decodeSize,
                         icon: category.icon,
                       ),
                     ),
@@ -944,6 +949,7 @@ Widget groupTile(
   CollectionTab category,
   MusicGroup group,
 ) => withoutTapFeedback(context, Card(
+  elevation: 0,
   margin: const EdgeInsets.only(bottom: 4),
   child: ListTile(
     leading: SizedBox.square(

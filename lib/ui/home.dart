@@ -1,4 +1,4 @@
-import 'package:audio_service/audio_service.dart';
+import 'package:flutter/foundation.dart';
 // ignore: deprecated_member_use
 import 'package:flutter/material.dart';
 
@@ -9,7 +9,7 @@ import 'components.dart';
 import 'library.dart';
 import 'tracks.dart';
 
-class HomePage extends StatelessWidget {
+class HomePage extends StatefulWidget {
   const HomePage({
     required this.app,
     required this.onOpen,
@@ -23,6 +23,46 @@ class HomePage extends StatelessWidget {
   final VoidCallback onImport;
   final VoidCallback onPlaylists;
   final VoidCallback onSettings;
+
+  @override
+  State<HomePage> createState() => _HomePageState();
+}
+
+class _HomePageState extends State<HomePage> {
+  AppController get app => widget.app;
+  List<Track> _added = const [];
+  List<Track> _most = const [];
+  List<Track> _recent = const [];
+  List<String> _ids = const [];
+  Map<String, Track> _byId = const {};
+  List<(Track, Object?, Object?)> _snapshot = const [];
+
+  void _refresh() {
+    final tracks = app.tracks;
+    var changed = tracks.length != _snapshot.length;
+    var countsChanged = changed;
+    for (var i = 0; !changed && i < tracks.length; i++) {
+      final previous = _snapshot[i];
+      final track = tracks[i];
+      changed = !identical(previous.$1, track) || previous.$2 != track.importOrder;
+      if (previous.$3 != track.playCount) countsChanged = true;
+    }
+    if (changed) {
+      _byId = {for (final t in tracks) t.id: t};
+      _added = [...tracks]
+        ..sort((a, b) => b.importOrder.compareTo(a.importOrder));
+    }
+    if (changed || countsChanged) {
+      _snapshot = [for (final t in tracks) (t, t.importOrder, t.playCount)];
+      _most = tracks.where((t) => t.playCount > 0).toList()
+        ..sort((a, b) => b.playCount.compareTo(a.playCount));
+    }
+    final ids = app.recentIds;
+    if (changed || !listEquals(_ids, ids)) {
+      _ids = List<String>.of(ids);
+      _recent = ids.map((id) => _byId[id]).whereType<Track>().toList();
+    }
+  }
 
   @override
   Widget build(BuildContext context) => ListenableBuilder(
@@ -41,16 +81,10 @@ class HomePage extends StatelessWidget {
       < 22 => 'Good evening',
       _ => 'Night owl mode?',
     });
-    final recentIds = app.recentIds;
-    final byId = {if (recentIds.isNotEmpty) for (final track in app.tracks) track.id: track};
-    final recent = recentIds
-        .map((id) => byId[id])
-        .whereType<Track>()
-        .toList();
-    final added = [...app.tracks]
-      ..sort((a, b) => b.importOrder.compareTo(a.importOrder));
-    final most = app.tracks.where((track) => track.playCount > 0).toList()
-      ..sort((a, b) => b.playCount.compareTo(a.playCount));
+    _refresh();
+    final recent = _recent;
+    final added = _added;
+    final most = _most;
     return ListView(
       key: const PageStorageKey('home-scroll'),
       padding: const EdgeInsets.only(bottom: 174),
@@ -59,7 +93,7 @@ class HomePage extends StatelessWidget {
           greeting,
           eyebrow: context.t('Auralis'),
           actions: [
-            _SettingsAction(onPressed: onSettings),
+            _SettingsAction(onPressed: widget.onSettings),
             const SizedBox(width: 8),
           ],
         ),
@@ -122,6 +156,7 @@ class HomePage extends StatelessWidget {
           _heading(context, CollectionTab.played),
           for (final (index, track) in most.take(3).indexed)
             withoutTapFeedback(context, Card(
+              elevation: 0,
               margin: const EdgeInsets.fromLTRB(20, 0, 20, 4),
               child: ListTile(
                 leading: CircleAvatar(radius: 17, backgroundColor: context.colors.primary.withValues(alpha: .10), child: Text(context.digits(index + 1), style: context.type.titleSmall?.copyWith(color: context.colors.primary, fontWeight: FontWeight.w800))),
@@ -230,7 +265,7 @@ class HomePage extends StatelessWidget {
                 width: double.infinity,
                 child: LiquidAction.icon(
                   onPressed: song == null
-                      ? onImport
+                      ? widget.onImport
                       : () => attempt(
                           context,
                           () => app.play(song, source: source),
@@ -259,19 +294,21 @@ class HomePage extends StatelessWidget {
     child: SectionTitle(
       context.t(tab.label),
       action: TextButton(
-        onPressed: () => onOpen(tab),
+        onPressed: () => widget.onOpen(tab),
         child: Text(context.t('See all')),
       ),
     ),
   );
 
-  Widget _shortcut(BuildContext context, CollectionTab item) => Glass(
-    blur: false,
-    elevation: false,
-    radius: 19,
+  Widget _shortcut(BuildContext context, CollectionTab item) => DecoratedBox(
+    decoration: BoxDecoration(
+      color: context.colors.surfaceContainerLow,
+      borderRadius: BorderRadius.circular(19),
+      border: Border.all(color: context.colors.onSurface.withValues(alpha: .06)),
+    ),
     child: LiquidPress(
       radius: 19,
-      onTap: item == CollectionTab.playlists ? onPlaylists : () => onOpen(item),
+      onTap: item == CollectionTab.playlists ? widget.onPlaylists : () => widget.onOpen(item),
       child: Padding(
         padding: const EdgeInsets.all(10),
         child: Row(
@@ -323,23 +360,30 @@ class _AnimatedRecentShelfState extends State<_AnimatedRecentShelf> {
   static const _motionDuration = Duration(milliseconds: 360);
   static const _itemGap = 12.0;
 
+  late Stream<String?> _mediaIds = _idsFor(widget.app);
+
+  Stream<String?> _idsFor(AppController app) =>
+      app.playback.mediaItem.map((item) => item?.id).distinct();
+
   @override
   void didUpdateWidget(_AnimatedRecentShelf oldWidget) {
     super.didUpdateWidget(oldWidget);
+    if (!identical(oldWidget.app, widget.app)) _mediaIds = _idsFor(widget.app);
+    if (identical(oldWidget.tracks, widget.tracks)) return;
     // Keep keyed cards alive; each card animates only its paint offset.
     _items = widget.tracks.take(12).toList(growable: false);
   }
 
   @override
-  Widget build(BuildContext context) => StreamBuilder<MediaItem?>(
-    stream: widget.app.playback.mediaItem,
-    initialData: widget.app.playback.mediaItem.value,
+  Widget build(BuildContext context) => StreamBuilder<String?>(
+    stream: _mediaIds,
+    initialData: widget.app.playback.mediaItem.value?.id,
     builder: (context, mediaSnapshot) => StreamBuilder<bool>(
       stream: widget.app.playback.player.playingStream,
       initialData: widget.app.playback.player.playing,
       builder: (context, playingSnapshot) {
         final currentTrackId = playingSnapshot.data == true
-            ? mediaSnapshot.data?.id
+            ? mediaSnapshot.data
             : null;
         final width = (MediaQuery.sizeOf(context).width * .39)
             .clamp(112.0, 175.0)
@@ -446,7 +490,7 @@ class _RecentShelfEntryState extends State<_RecentShelfEntry>
     _offset = Tween<double>(
       begin: _offset.value,
       end: widget.targetOffset,
-    ).animate(CurvedAnimation(parent: _motion, curve: Curves.easeOutCubic));
+    ).chain(CurveTween(curve: Curves.easeOutCubic)).animate(_motion);
     _motion.forward(from: 0);
   }
 
@@ -533,7 +577,10 @@ class _RecentTrackCard extends StatelessWidget {
                 Artwork(
                   path: song.artworkPath,
                   radius: 18,
-                  decodeSize: 420,
+                  decodeSize: ((MediaQuery.sizeOf(context).width * .39)
+                              .clamp(112.0, 175.0) *
+                          MediaQuery.devicePixelRatioOf(context))
+                      .ceil().clamp(128, 420).toInt(),
                 ),
                 if (isPlaying)
                   PositionedDirectional(

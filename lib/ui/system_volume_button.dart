@@ -4,7 +4,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../app/strings.dart';
-import 'liquid_glass.dart';
 
 const MethodChannel _systemVolumeChannel = MethodChannel(
   'dev.auralis.auralis/system_volume',
@@ -20,7 +19,9 @@ class SystemVolumeButton extends StatefulWidget {
 }
 
 class _SystemVolumeButtonState extends State<SystemVolumeButton> {
+  static const double _height = 76;
   bool _opening = false;
+  bool _pressed = false;
 
   Future<void> _showSystemVolume() async {
     if (_opening) return;
@@ -36,100 +37,139 @@ class _SystemVolumeButtonState extends State<SystemVolumeButton> {
     }
   }
 
-  @override
-  Widget build(BuildContext context) => SizedBox(
-    width: 50,
-    child: LayoutBuilder(
-      builder: (context, constraints) {
-        const notchHeight = 88.0;
-        final maxOffset = math.max(
-          0.0,
-          (constraints.maxHeight - notchHeight) / 2,
-        );
-        final radius = BorderRadiusDirectional.only(
-          topStart: const Radius.circular(24),
-          bottomStart: const Radius.circular(24),
-        );
+  void _setPressed(bool value) {
+    if (mounted && _pressed != value) setState(() => _pressed = value);
+  }
 
-        return ValueListenableBuilder<double>(
-          valueListenable: _systemVolumeOffset,
-          builder: (context, offset, _) => Align(
-            alignment: AlignmentDirectional.centerEnd,
-            child: Transform.translate(
-              offset: Offset(
-                0,
-                offset.clamp(-maxOffset, maxOffset).toDouble(),
-              ),
-              child: GestureDetector(
-                behavior: HitTestBehavior.opaque,
-                onVerticalDragUpdate: (details) {
-                  _systemVolumeOffset.value =
-                      (_systemVolumeOffset.value + details.delta.dy)
-                          .clamp(-maxOffset, maxOffset)
-                          .toDouble();
-                },
-                child: Tooltip(
-                  message: context.t('System volume'),
-                  child: Semantics(
-                    button: true,
-                    label: context.t('Open system volume controls'),
-                    onTap: _showSystemVolume,
-                    child: ClipRRect(
-                      borderRadius: radius,
-                      child: Glass(
-                        radius: 0,
-                        blur: true,
-                        elevation: true,
-                        blurSigma: 3,
-                        child: Material(
-                          type: MaterialType.transparency,
-                          child: InkWell(
-                            onTap: _showSystemVolume,
-                            customBorder: RoundedRectangleBorder(
-                              borderRadius: radius,
-                            ),
-                            child: SizedBox(
-                              width: 50,
-                              height: notchHeight,
-                              child: Stack(
-                                alignment: Alignment.center,
-                                children: [
-                                  Icon(
-                                    Icons.volume_up_rounded,
-                                    size: 23,
-                                    color: Theme.of(context).colorScheme.onSurface,
-                                  ),
-                                  Align(
-                                    alignment: AlignmentDirectional.centerEnd,
-                                    child: Container(
-                                      width: 3,
-                                      height: 20,
-                                      margin: const EdgeInsetsDirectional.only(
-                                        end: 4,
-                                      ),
-                                      decoration: BoxDecoration(
-                                        color: Theme.of(context)
-                                            .colorScheme
-                                            .onSurfaceVariant
-                                            .withValues(alpha: .48),
-                                        borderRadius: BorderRadius.circular(4),
-                                      ),
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            ),
-                          ),
-                        ),
-                      ),
-                    ),
-                  ),
+  @override
+  Widget build(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
+    final reduceMotion = MediaQuery.disableAnimationsOf(context);
+    final button = Tooltip(
+      message: context.t('System volume'),
+      excludeFromSemantics: true,
+      child: Semantics(
+        button: true,
+        label: context.t('Open system volume controls'),
+        onTap: _showSystemVolume,
+        child: Material(
+          type: MaterialType.transparency,
+          child: InkWell(
+            excludeFromSemantics: true,
+            onTap: _showSystemVolume,
+            onHighlightChanged: _setPressed,
+            customBorder: const StadiumBorder(),
+            splashFactory: NoSplash.splashFactory,
+            highlightColor: Colors.transparent,
+            focusColor: colors.primary.withValues(alpha: .20),
+            child: SizedBox(
+              width: 50,
+              height: _height,
+              child: Center(
+                child: AnimatedScale(
+                  scale: _pressed && !reduceMotion ? .94 : 1,
+                  duration: Duration(milliseconds: _pressed ? 85 : 190),
+                  curve: Curves.easeOutCubic,
+                  child: _VolumeCapsule(pressed: _pressed),
                 ),
               ),
             ),
           ),
-        );
-      },
-    ),
-  );
+        ),
+      ),
+    );
+
+    return SizedBox(
+      width: 50,
+      child: LayoutBuilder(
+        builder: (context, constraints) {
+          final limit = constraints.hasBoundedHeight
+              ? math.max(0.0, (constraints.maxHeight - _height) / 2)
+              : 0.0;
+          double bound(double y) => y.clamp(-limit, limit).toDouble();
+
+          return Align(
+            alignment: AlignmentDirectional.centerEnd,
+            child: ValueListenableBuilder<double>(
+              valueListenable: _systemVolumeOffset,
+              builder: (context, offset, child) => Transform.translate(
+                offset: Offset(0, bound(offset)),
+                child: child,
+              ),
+              // Dragging changes only the translation, not the button tree.
+              child: GestureDetector(
+                behavior: HitTestBehavior.opaque,
+                onVerticalDragUpdate: (details) {
+                  if (limit == 0) return;
+                  final y = bound(_systemVolumeOffset.value);
+                  _systemVolumeOffset.value = bound(y + details.delta.dy);
+                },
+                child: button,
+              ),
+            ),
+          );
+        },
+      ),
+    );
+  }
+}
+
+class _VolumeCapsule extends StatelessWidget {
+  const _VolumeCapsule({required this.pressed});
+
+  final bool pressed;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
+    final light = colors.brightness == Brightness.light;
+    final base = Color.alphaBlend(
+      colors.primary.withValues(alpha: light ? .045 : .08),
+      colors.surfaceContainerHigh,
+    );
+    final ink = pressed ? colors.primary : colors.onSurface;
+
+    return Container(
+      width: 40,
+      height: 66,
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(
+          color: colors.onSurface.withValues(alpha: light ? .10 : .15),
+          width: .8,
+        ),
+        gradient: LinearGradient(
+          begin: const Alignment(-.55, -1),
+          end: const Alignment(.55, 1),
+          colors: [
+            Color.alphaBlend(
+              Colors.white.withValues(alpha: light ? .67 : .105),
+              base,
+            ),
+            base,
+            Color.alphaBlend(Colors.black.withValues(alpha: light ? .035 : .12), base),
+          ],
+          stops: const [0, .58, 1],
+        ),
+      ),
+      child: FittedBox(
+        fit: BoxFit.scaleDown,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(Icons.volume_up_rounded, size: 22, color: ink),
+            const SizedBox(height: 7),
+            Container(
+              width: 13,
+              height: 2.5,
+              decoration: BoxDecoration(
+                color: ink.withValues(alpha: pressed ? .52 : .26),
+                borderRadius: BorderRadius.circular(2),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
 }

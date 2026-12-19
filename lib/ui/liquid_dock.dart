@@ -217,7 +217,7 @@ class _LiquidDockState extends State<LiquidDock>
       radius: radius,
       blur: true,
       elevation: true,
-      blurSigma: 3,
+      blurSigma: 2.7,
       child: DecoratedBox(
         decoration: BoxDecoration(
           borderRadius: BorderRadius.circular(radius),
@@ -247,7 +247,8 @@ class _LiquidDockState extends State<LiquidDock>
                 },
                 onPointerUp: (event) => _end(event),
                 onPointerCancel: (event) => _end(event, cancelled: true),
-                child: tabs,
+                // Keep icon animations from repainting the glass decoration.
+                child: RepaintBoundary(child: tabs),
               );
             }),
           ),
@@ -498,9 +499,9 @@ class _DockItemState extends State<_DockItem> {
                   icon
                 else
                   AnimatedScale(
-                    scale: widget.pressed ? 1.18 : (selected ? 1.09 : 1.0),
+                    scale: widget.pressed ? .97 : (selected ? 1.09 : 1.0),
                     duration: Duration(milliseconds: widget.pressed ? 85 : 330),
-                    curve: widget.pressed ? Curves.easeOutCubic : Curves.easeOutBack,
+                    curve: widget.pressed ? Curves.easeOut : Curves.easeOutBack,
                     child: icon,
                   ),
                 const SizedBox(height: 4),
