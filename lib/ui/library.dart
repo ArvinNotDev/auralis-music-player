@@ -84,6 +84,9 @@ class _LibraryPageState extends State<LibraryPage> {
       .map((item) => item?.id)
       .distinct();
   late final _playingStream = app.playback.player.playingStream;
+  static const int _songPageSize = 150;
+  int _visibleSongCount = _songPageSize;
+  List<Track>? _visibleSongsSource;
   AppController get app => widget.app;
   bool get _selectionMode => _selectedTrackIds.isNotEmpty;
   List<Track> get _selectedTracks => _songs()
@@ -564,94 +567,9 @@ class _LibraryPageState extends State<LibraryPage> {
                             ? '${context.digits(_selectedTrackIds.length)} ${context.t('selected')}'
                             : tracksCount(context, app.tracks.length),
                         includeTopInset: false,
-                        actions: _selectionMode
-                            ? [
-                                LiquidIcon(
-                                  tooltip: context.t(
-                                    _allVisibleSelected
-                                        ? 'Deselect all'
-                                        : 'Select all',
-                                  ),
-                                  onPressed: _toggleSelectAll,
-                                  icon: Icon(
-                                    Icons.done_all_rounded,
-                                  ),
-                                ),
-                                LiquidIcon.filledTonal(
-                                  tooltip: context.t('Done'),
-                                  onPressed: _clearSelection,
-                                  icon: const Icon(Icons.close_rounded),
-                                ),
-                              ]
-                            : [
-                                LiquidIcon(
-                                  tooltip: context.t('Search'),
-                                  onPressed: widget.onSearch,
-                                  icon: const Icon(Icons.search_rounded),
-                                ),
-                                LiquidIcon.filledTonal(
-                                  tooltip: context.t('Import music'),
-                                  onPressed: widget.onImport,
-                                  icon: const Icon(Icons.add_rounded),
-                                ),
-                              ],
+                        actions: [_animatedHeaderActions(context)],
                       ),
-                      if (_selectionMode)
-                        _buildSelectionActions(context)
-                      else
-                        SingleChildScrollView(
-                          scrollDirection: Axis.horizontal,
-                          padding: const EdgeInsetsDirectional.fromSTEB(
-                            14,
-                            0,
-                            14,
-                            11,
-                          ),
-                          child: Row(
-                            children: [
-                              for (final item in [
-                                CollectionTab.songs,
-                                CollectionTab.albums,
-                                CollectionTab.favorites,
-                                CollectionTab.artists,
-                                CollectionTab.albumArtists,
-                                CollectionTab.genres,
-                                CollectionTab.folders,
-                                CollectionTab.playlists,
-                                CollectionTab.recent,
-                                CollectionTab.added,
-                                CollectionTab.played,
-                              ])
-                                Padding(
-                                  padding: const EdgeInsetsDirectional.only(
-                                    end: 7,
-                                  ),
-                                  child: ChoiceChip(
-                                    label: Text(context.t(item.label)),
-                                    labelStyle: context.type.labelLarge?.copyWith(
-                                      color: tab == item
-                                          ? context.colors.onPrimary
-                                          : context.colors.onSurfaceVariant,
-                                      fontWeight: tab == item
-                                          ? FontWeight.w700
-                                          : FontWeight.w500,
-                                    ),
-                                    selected: tab == item,
-                                    onSelected: (value) {
-                                      if (value) widget.onTab(item);
-                                    },
-                                    showCheckmark: false,
-                                    elevation: 0,
-                                    pressElevation: 0,
-                                    backgroundColor: Colors.transparent,
-                                    selectedColor: context.colors.primary,
-                                    side: BorderSide.none,
-                                    shape: const StadiumBorder(),
-                                  ),
-                                ),
-                            ],
-                          ),
-                        ),
+                      _animatedLibraryFilters(context),
                     ],
                   ),
                 ),
@@ -659,6 +577,130 @@ class _LibraryPageState extends State<LibraryPage> {
             ),
           ),
         ),
+      ],
+    ),
+  );
+
+  Widget _animatedHeaderActions(BuildContext context) => AnimatedSwitcher(
+    duration: MediaQuery.disableAnimationsOf(context)
+        ? Duration.zero
+        : const Duration(milliseconds: 220),
+    switchInCurve: Curves.easeOutCubic,
+    switchOutCurve: Curves.easeInCubic,
+    transitionBuilder: (child, animation) => FadeTransition(
+      opacity: animation,
+      child: SlideTransition(
+        position: Tween<Offset>(
+          begin: const Offset(0, .10),
+          end: Offset.zero,
+        ).animate(
+          CurvedAnimation(parent: animation, curve: Curves.easeOutCubic),
+        ),
+        child: child,
+      ),
+    ),
+    child: Row(
+      key: ValueKey(_selectionMode),
+      mainAxisSize: MainAxisSize.min,
+      children: _selectionMode
+          ? [
+              LiquidIcon(
+                tooltip: context.t(
+                  _allVisibleSelected ? 'Deselect all' : 'Select all',
+                ),
+                onPressed: _toggleSelectAll,
+                icon: const Icon(Icons.done_all_rounded),
+              ),
+              LiquidIcon.filledTonal(
+                tooltip: context.t('Done'),
+                onPressed: _clearSelection,
+                icon: const Icon(Icons.close_rounded),
+              ),
+            ]
+          : [
+              LiquidIcon(
+                tooltip: context.t('Search'),
+                onPressed: widget.onSearch,
+                icon: const Icon(Icons.search_rounded),
+              ),
+              LiquidIcon.filledTonal(
+                tooltip: context.t('Import music'),
+                onPressed: widget.onImport,
+                icon: const Icon(Icons.add_rounded),
+              ),
+            ],
+    ),
+  );
+
+  Widget _animatedLibraryFilters(BuildContext context) => AnimatedSwitcher(
+    duration: MediaQuery.disableAnimationsOf(context)
+        ? Duration.zero
+        : const Duration(milliseconds: 240),
+    switchInCurve: Curves.easeOutCubic,
+    switchOutCurve: Curves.easeInCubic,
+    transitionBuilder: (child, animation) => FadeTransition(
+      opacity: animation,
+      child: SlideTransition(
+        position: Tween<Offset>(
+          begin: const Offset(0, .08),
+          end: Offset.zero,
+        ).animate(
+          CurvedAnimation(parent: animation, curve: Curves.easeOutCubic),
+        ),
+        child: child,
+      ),
+    ),
+    child: KeyedSubtree(
+      key: ValueKey(_selectionMode),
+      child: _selectionMode
+          ? _buildSelectionActions(context)
+          : _buildCollectionTabs(context),
+    ),
+  );
+
+  Widget _buildCollectionTabs(BuildContext context) => SingleChildScrollView(
+    scrollDirection: Axis.horizontal,
+    padding: const EdgeInsetsDirectional.fromSTEB(14, 0, 14, 11),
+    child: Row(
+      children: [
+        for (final item in [
+          CollectionTab.songs,
+          CollectionTab.albums,
+          CollectionTab.favorites,
+          CollectionTab.artists,
+          CollectionTab.albumArtists,
+          CollectionTab.genres,
+          CollectionTab.folders,
+          CollectionTab.playlists,
+          CollectionTab.recent,
+          CollectionTab.added,
+          CollectionTab.played,
+        ])
+          Padding(
+            padding: const EdgeInsetsDirectional.only(end: 7),
+            child: ChoiceChip(
+              label: Text(context.t(item.label)),
+              labelStyle: context.type.labelLarge?.copyWith(
+                color: tab == item
+                    ? context.colors.onPrimary
+                    : context.colors.onSurfaceVariant,
+                fontWeight: tab == item
+                    ? FontWeight.w700
+                    : FontWeight.w500,
+              ),
+              selected: tab == item,
+              onSelected: (value) {
+                if (value) widget.onTab(item);
+              },
+              showCheckmark: false,
+              elevation: 0,
+              pressElevation: 0,
+              backgroundColor: Colors.transparent,
+              selectedColor: context.colors.primary,
+              side: BorderSide.none,
+              shape: const StadiumBorder(),
+            ),
+          ),
       ],
     ),
   );
@@ -693,6 +735,12 @@ class _LibraryPageState extends State<LibraryPage> {
         );
       default:
         final songs = _songs();
+        if (!identical(_visibleSongsSource, songs)) {
+          _visibleSongsSource = songs;
+          _visibleSongCount = songs.length < _songPageSize
+              ? songs.length
+              : _songPageSize;
+        }
         if (songs.isEmpty) {
           if (tab == CollectionTab.favorites) {
             return _empty(
@@ -708,7 +756,23 @@ class _LibraryPageState extends State<LibraryPage> {
           }
           return _empty('Your library is waiting', _importIntro, import: true);
         }
-        return CustomScrollView(
+        return NotificationListener<ScrollNotification>(
+          onNotification: (notification) {
+            if (notification.depth == 0 &&
+                notification is ScrollUpdateNotification &&
+                notification.metrics.axis == Axis.vertical &&
+                notification.metrics.extentAfter < 640 &&
+                _visibleSongCount < songs.length) {
+              final nextCount = _visibleSongCount + _songPageSize;
+              setState(() {
+                _visibleSongCount = nextCount < songs.length
+                    ? nextCount
+                    : songs.length;
+              });
+            }
+            return false;
+          },
+          child: CustomScrollView(
               key: PageStorageKey(tab),
               scrollCacheExtent: const ScrollCacheExtent.pixels(160),
               slivers: [
@@ -753,6 +817,7 @@ class _LibraryPageState extends State<LibraryPage> {
                   sliver: _playbackRows(songs),
                 ),
               ],
+          ),
         );
     }
   }
@@ -771,6 +836,7 @@ class _LibraryPageState extends State<LibraryPage> {
         selectedTrackIds: _selectedTrackIds,
         onSelectionTap: _toggleSelection,
         onSelectionStart: _startSelection,
+        itemCount: _visibleSongCount,
         listenToPlayback: false,
         currentTrackId: currentTrack.data,
         currentTrackPlaying: playing.data == true,
