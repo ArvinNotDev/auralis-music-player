@@ -692,7 +692,7 @@ class _PlayerState extends State<_Player> {
                 end: 0,
                 top: 0,
                 bottom: 0,
-                child: SafeArea(child: const SystemVolumeButton()),
+                child: SafeArea(left: false, right: false, child: const SystemVolumeButton()),
               ),
             ],
           );
