@@ -1723,7 +1723,7 @@ class _PlayButton extends StatelessWidget {
       final busy =
           state?.processingState == ProcessingState.buffering ||
           state?.processingState == ProcessingState.loading;
-      final icon = busy && playing
+      final icon = busy
           ? SizedBox.square(
               dimension: large ? 26 : (mini ? 16 : 19),
               child: CircularProgressIndicator(
