@@ -558,21 +558,69 @@ Future<bool> confirm(
 ) async =>
     (await showDialog<bool>(
       context: context,
-      builder: (context) => AlertDialog(
-        title: Text(title),
-        content: Text(detail),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context),
-            child: Text(context.t('Cancel')),
+      builder: (context) {
+        final colors = context.colors;
+        return AlertDialog(
+          icon: DecoratedBox(
+            decoration: BoxDecoration(
+              color: colors.errorContainer,
+              shape: BoxShape.circle,
+            ),
+            child: SizedBox.square(
+              dimension: 54,
+              child: Icon(
+                Icons.delete_outline_rounded,
+                color: colors.error,
+                size: 27,
+              ),
+            ),
           ),
-          LiquidAction(
-            secondary: true,
-            onPressed: () => Navigator.pop(context, true),
-            label: Text(action, style: TextStyle(color: context.colors.error)),
+          iconPadding: const EdgeInsets.only(top: 24, bottom: 8),
+          title: Text(title, textAlign: TextAlign.center),
+          titlePadding: const EdgeInsets.fromLTRB(24, 0, 24, 10),
+          content: DecoratedBox(
+            decoration: BoxDecoration(
+              color: colors.surfaceContainerHigh.withValues(alpha: .55),
+              borderRadius: BorderRadius.circular(16),
+            ),
+            child: Padding(
+              padding: const EdgeInsets.all(14),
+              child: Text(
+                detail,
+                textAlign: TextAlign.center,
+                style: context.type.bodyMedium?.copyWith(
+                  color: colors.onSurfaceVariant,
+                  height: 1.5,
+                ),
+              ),
+            ),
           ),
-        ],
-      ),
+          contentPadding: const EdgeInsets.fromLTRB(24, 0, 24, 20),
+          actionsAlignment: MainAxisAlignment.center,
+          actionsPadding: const EdgeInsets.fromLTRB(20, 0, 20, 20),
+          actions: [
+            SizedBox(
+              height: 48,
+              child: OutlinedButton(
+                onPressed: () => Navigator.pop(context, false),
+                child: Text(context.t('Cancel')),
+              ),
+            ),
+            SizedBox(
+              height: 48,
+              child: FilledButton.icon(
+                style: FilledButton.styleFrom(
+                  backgroundColor: colors.error,
+                  foregroundColor: colors.onError,
+                ),
+                onPressed: () => Navigator.pop(context, true),
+                icon: const Icon(Icons.delete_outline_rounded, size: 19),
+                label: Text(action),
+              ),
+            ),
+          ],
+        );
+      },
     )) ??
     false;
 
