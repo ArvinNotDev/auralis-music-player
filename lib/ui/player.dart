@@ -381,22 +381,6 @@ class _MiniPlayerState extends State<MiniPlayer> {
                                         error: playbackError,
                                       ),
                                     ),
-                                    _miniAction(
-                                      context,
-                                      tooltip: context.t('Stop'),
-                                      icon: Icons.stop_rounded,
-                                      color: context.colors.onSurfaceVariant,
-                                      onPressed: () => attempt(
-                                        context,
-                                        () async {
-                                          await widget.app.playback.stop();
-                                          if (mounted) {
-                                            setState(() => _dismissed = true);
-                                          }
-                                        },
-                                        error: playbackError,
-                                      ),
-                                    ),
                                   ],
                                 ),
                               ),
@@ -523,7 +507,7 @@ class _PlayerState extends State<_Player> {
                         return Padding(
                           padding: EdgeInsets.fromLTRB(
                             horizontalPadding,
-                            compact ? 0 : 1,
+                            compact ? 12 : 18,
                             horizontalPadding,
                             compact ? 4 : 8,
                           ),
@@ -618,24 +602,24 @@ class _PlayerState extends State<_Player> {
                                       },
                                     ),
                                   ),
-                                  SizedBox(height: compact ? 0 : 2),
+                                  SizedBox(height: compact ? 7 : 12),
                                   _TrackInfo(
                                     app: app,
                                     item: item,
                                     compact: compact,
                                   ),
                                   _PlaybackWarning(app: app),
-                                  SizedBox(height: compact ? 0 : 2),
+                                  SizedBox(height: compact ? 6 : 10),
                                   _Timeline(
                                     key: ValueKey(item.id),
                                     app: app,
                                     item: item,
                                   ),
-                                  SizedBox(height: compact ? 0 : 2),
+                                  SizedBox(height: compact ? 7 : 11),
                                   Padding(
                                     padding: EdgeInsets.symmetric(
                                       horizontal: 0,
-                                      vertical: compact ? 0 : 2,
+                                      vertical: compact ? 2 : 5,
                                     ),
                                     child: Directionality(
                                         textDirection: TextDirection.ltr,
@@ -705,13 +689,10 @@ class _PlayerState extends State<_Player> {
             ),
               ),
               PositionedDirectional(
-                end: 12,
-                top: MediaQuery.sizeOf(context).height * .46,
-                child: SafeArea(
-                  top: false,
-                  bottom: false,
-                  child: const SystemVolumeButton(),
-                ),
+                end: 0,
+                top: 0,
+                bottom: 0,
+                child: SafeArea(child: const SystemVolumeButton()),
               ),
             ],
           );
@@ -721,7 +702,7 @@ class _PlayerState extends State<_Player> {
   );
 
   Widget _header(BuildContext context, MediaItem? item) => Padding(
-    padding: const EdgeInsetsDirectional.fromSTEB(16, 2, 12, 0),
+    padding: const EdgeInsetsDirectional.fromSTEB(16, 8, 12, 0),
     child: GestureDetector(
       behavior: HitTestBehavior.translucent,
       onVerticalDragStart: _dragStart,
