@@ -205,6 +205,7 @@ SliverList songSliver(
   Set<String>? selectedTrackIds,
   ValueChanged<Track>? onSelectionTap,
   ValueChanged<Track>? onSelectionStart,
+  int? itemCount,
   bool listenToPlayback = true,
   String? currentTrackId,
   bool currentTrackPlaying = false,
@@ -235,7 +236,9 @@ SliverList songSliver(
         ),
       );
     },
-    childCount: tracks.length,
+    childCount: (itemCount ?? tracks.length)
+        .clamp(0, tracks.length)
+        .toInt(),
     addAutomaticKeepAlives: false,
   ),
 );
