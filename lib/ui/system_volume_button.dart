@@ -103,8 +103,6 @@ class _SystemVolumeButtonState extends State<SystemVolumeButton> {
                           CustomPaint(
                             painter: _StickyNotchPainter(
                               primary: colors.primary,
-                              surface: colors.surface,
-                              shadow: colors.shadow,
                               light: colors.brightness == Brightness.light,
                               rtl: rtl,
                             ),
@@ -233,15 +231,11 @@ class _StickyNotchClipper extends CustomClipper<Path> {
 class _StickyNotchPainter extends CustomPainter {
   const _StickyNotchPainter({
     required this.primary,
-    required this.surface,
-    required this.shadow,
     required this.light,
     required this.rtl,
   });
 
   final Color primary;
-  final Color surface;
-  final Color shadow;
   final bool light;
   final bool rtl;
 
@@ -292,8 +286,6 @@ class _StickyNotchPainter extends CustomPainter {
   @override
   bool shouldRepaint(covariant _StickyNotchPainter oldDelegate) =>
       oldDelegate.primary != primary ||
-      oldDelegate.surface != surface ||
-      oldDelegate.shadow != shadow ||
       oldDelegate.light != light ||
       oldDelegate.rtl != rtl;
 }
