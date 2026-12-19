@@ -1,4 +1,5 @@
 import 'dart:math' as math;
+import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -19,7 +20,8 @@ class SystemVolumeButton extends StatefulWidget {
 }
 
 class _SystemVolumeButtonState extends State<SystemVolumeButton> {
-  static const double _height = 76;
+  static const double _width = 72;
+  static const double _height = 116;
   bool _opening = false;
   bool _pressed = false;
 
@@ -44,67 +46,129 @@ class _SystemVolumeButtonState extends State<SystemVolumeButton> {
   @override
   Widget build(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
-    final reduceMotion = MediaQuery.disableAnimationsOf(context);
-    final button = Tooltip(
-      message: context.t('System volume'),
-      excludeFromSemantics: true,
-      child: Semantics(
-        button: true,
-        label: context.t('Open system volume controls'),
-        onTap: _showSystemVolume,
-        child: Material(
-          type: MaterialType.transparency,
-          child: InkWell(
-            excludeFromSemantics: true,
-            onTap: _showSystemVolume,
-            onHighlightChanged: _setPressed,
-            customBorder: const StadiumBorder(),
-            splashFactory: NoSplash.splashFactory,
-            highlightColor: Colors.transparent,
-            focusColor: colors.primary.withValues(alpha: .20),
-            child: SizedBox(
-              width: 50,
-              height: _height,
-              child: Center(
-                child: AnimatedScale(
-                  scale: _pressed && !reduceMotion ? .94 : 1,
-                  duration: Duration(milliseconds: _pressed ? 85 : 190),
-                  curve: Curves.easeOutCubic,
-                  child: _VolumeCapsule(pressed: _pressed),
-                ),
-              ),
-            ),
-          ),
-        ),
-      ),
-    );
+    final reducedMotion = MediaQuery.disableAnimationsOf(context);
 
     return SizedBox(
-      width: 50,
+      width: _width,
       child: LayoutBuilder(
         builder: (context, constraints) {
           final limit = constraints.hasBoundedHeight
               ? math.max(0.0, (constraints.maxHeight - _height) / 2)
               : 0.0;
-          double bound(double y) => y.clamp(-limit, limit).toDouble();
+          double clampOffset(double value) =>
+              value.clamp(-limit, limit).toDouble();
 
-          return Align(
-            alignment: AlignmentDirectional.centerEnd,
-            child: ValueListenableBuilder<double>(
-              valueListenable: _systemVolumeOffset,
-              builder: (context, offset, child) => Transform.translate(
-                offset: Offset(0, bound(offset)),
-                child: child,
-              ),
-              // Dragging changes only the translation, not the button tree.
-              child: GestureDetector(
-                behavior: HitTestBehavior.opaque,
-                onVerticalDragUpdate: (details) {
-                  if (limit == 0) return;
-                  final y = bound(_systemVolumeOffset.value);
-                  _systemVolumeOffset.value = bound(y + details.delta.dy);
-                },
-                child: button,
+          return ValueListenableBuilder<double>(
+            valueListenable: _systemVolumeOffset,
+            builder: (context, offset, _) => Align(
+              alignment: AlignmentDirectional.centerEnd,
+              child: Transform.translate(
+                offset: Offset(0, clampOffset(offset)),
+                child: GestureDetector(
+                  behavior: HitTestBehavior.opaque,
+                  onVerticalDragUpdate: (details) {
+                    if (limit == 0) return;
+                    _systemVolumeOffset.value = clampOffset(
+                      clampOffset(_systemVolumeOffset.value) + details.delta.dy,
+                    );
+                  },
+                  child: Semantics(
+                    button: true,
+                    label: context.t('Open system volume controls'),
+                    onTap: _showSystemVolume,
+                    child: ClipPath(
+                      clipper: const _StickyNotchClipper(),
+                      child: Stack(
+                        fit: StackFit.passthrough,
+                        children: [
+                          BackdropFilter(
+                            filter: ui.ImageFilter.blur(
+                              sigmaX: 9,
+                              sigmaY: 9,
+                            ),
+                            child: DecoratedBox(
+                              decoration: BoxDecoration(
+                                gradient: LinearGradient(
+                                  begin: Alignment.topLeft,
+                                  end: Alignment.bottomRight,
+                                  colors: [
+                                    colors.surface.withValues(alpha: .42),
+                                    colors.primary.withValues(alpha: .18),
+                                    colors.surface.withValues(alpha: .30),
+                                  ],
+                                  stops: const [0, .48, 1],
+                                ),
+                              ),
+                              child: SizedBox(
+                                width: _width,
+                                height: _height,
+                              ),
+                            ),
+                          ),
+                          CustomPaint(
+                            painter: _StickyNotchPainter(
+                              primary: colors.primary,
+                              surface: colors.surface,
+                              shadow: colors.shadow,
+                              light: colors.brightness == Brightness.light,
+                            ),
+                            child: Material(
+                              type: MaterialType.transparency,
+                              child: InkWell(
+                                onTap: _showSystemVolume,
+                                onHighlightChanged: _setPressed,
+                                splashFactory: NoSplash.splashFactory,
+                                highlightColor: Colors.transparent,
+                                child: SizedBox(
+                                  width: _width,
+                                  height: _height,
+                                  child: Center(
+                                    child: Padding(
+                                      padding: const EdgeInsetsDirectional.only(
+                                        end: 5,
+                                      ),
+                                      child: Column(
+                                        mainAxisSize: MainAxisSize.min,
+                                        children: [
+                                          AnimatedScale(
+                                            scale: _pressed && !reducedMotion
+                                                ? .90
+                                                : 1,
+                                            duration: Duration(
+                                              milliseconds:
+                                                  _pressed ? 100 : 210,
+                                            ),
+                                            curve: Curves.easeOutCubic,
+                                            child: Icon(
+                                              Icons.volume_up_rounded,
+                                              size: 25,
+                                              color: colors.onSurface,
+                                            ),
+                                          ),
+                                          const SizedBox(height: 8),
+                                          Container(
+                                            width: 16,
+                                            height: 2.5,
+                                            decoration: BoxDecoration(
+                                              color: colors.onSurfaceVariant
+                                                  .withValues(alpha: .48),
+                                              borderRadius:
+                                                  BorderRadius.circular(4),
+                                            ),
+                                          ),
+                                        ],
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
               ),
             ),
           );
@@ -114,62 +178,94 @@ class _SystemVolumeButtonState extends State<SystemVolumeButton> {
   }
 }
 
-class _VolumeCapsule extends StatelessWidget {
-  const _VolumeCapsule({required this.pressed});
-
-  final bool pressed;
+class _StickyNotchClipper extends CustomClipper<Path> {
+  const _StickyNotchClipper();
 
   @override
-  Widget build(BuildContext context) {
-    final colors = Theme.of(context).colorScheme;
-    final light = colors.brightness == Brightness.light;
-    final base = Color.alphaBlend(
-      colors.primary.withValues(alpha: light ? .045 : .08),
-      colors.surfaceContainerHigh,
-    );
-    final ink = pressed ? colors.primary : colors.onSurface;
+  Path getClip(Size size) {
+    final width = size.width;
+    final height = size.height;
+    final path = Path()
+      ..moveTo(width, 0)
+      ..lineTo(width, height)
+      ..cubicTo(width - 7, height, width - 8, height - 15, width - 25, height - 20)
+      ..cubicTo(width - 55, height - 24, width - 62, height * .69, width - 62, height * .5)
+      ..cubicTo(width - 62, height * .31, width - 55, 24, width - 25, 20)
+      ..cubicTo(width - 8, 15, width - 7, 0, width, 0)
+      ..close();
+    return path;
+  }
 
-    return Container(
-      width: 40,
-      height: 66,
-      decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(20),
-        border: Border.all(
-          color: colors.onSurface.withValues(alpha: light ? .10 : .15),
-          width: .8,
-        ),
-        gradient: LinearGradient(
-          begin: const Alignment(-.55, -1),
-          end: const Alignment(.55, 1),
-          colors: [
-            Color.alphaBlend(
-              Colors.white.withValues(alpha: light ? .67 : .105),
-              base,
-            ),
-            base,
-            Color.alphaBlend(Colors.black.withValues(alpha: light ? .035 : .12), base),
+  @override
+  bool shouldReclip(covariant _StickyNotchClipper oldClipper) => false;
+}
+
+class _StickyNotchPainter extends CustomPainter {
+  const _StickyNotchPainter({
+    required this.primary,
+    required this.surface,
+    required this.shadow,
+    required this.light,
+  });
+
+  final Color primary;
+  final Color surface;
+  final Color shadow;
+  final bool light;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final path = const _StickyNotchClipper().getClip(size);
+    final rect = Offset.zero & size;
+
+    canvas.drawPath(
+      path,
+      Paint()
+        ..color = shadow.withValues(alpha: light ? .13 : .30)
+        ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 8),
+    );
+
+    canvas.drawPath(
+      path,
+      Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 1.15
+        ..shader = ui.Gradient.linear(
+          rect.topRight,
+          rect.bottomLeft,
+          [
+            Colors.white.withValues(alpha: light ? .76 : .48),
+            primary.withValues(alpha: light ? .30 : .40),
+            Colors.white.withValues(alpha: light ? .38 : .20),
           ],
-          stops: const [0, .58, 1],
+          const [0, .53, 1],
         ),
-      ),
-      child: FittedBox(
-        fit: BoxFit.scaleDown,
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Icon(Icons.volume_up_rounded, size: 22, color: ink),
-            const SizedBox(height: 7),
-            Container(
-              width: 13,
-              height: 2.5,
-              decoration: BoxDecoration(
-                color: ink.withValues(alpha: pressed ? .52 : .26),
-                borderRadius: BorderRadius.circular(2),
-              ),
-            ),
-          ],
-        ),
-      ),
+    );
+
+    final highlight = Path()
+      ..moveTo(size.width - 4, 7)
+      ..cubicTo(
+        size.width - 17,
+        9,
+        size.width - 19,
+        23,
+        size.width - 42,
+        27,
+      );
+    canvas.drawPath(
+      highlight,
+      Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeCap = StrokeCap.round
+        ..strokeWidth = 1.25
+        ..color = Colors.white.withValues(alpha: light ? .42 : .22),
     );
   }
+
+  @override
+  bool shouldRepaint(covariant _StickyNotchPainter oldDelegate) =>
+      oldDelegate.primary != primary ||
+      oldDelegate.surface != surface ||
+      oldDelegate.shadow != shadow ||
+      oldDelegate.light != light;
 }
