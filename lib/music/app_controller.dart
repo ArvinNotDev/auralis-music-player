@@ -12,6 +12,7 @@ import 'package:path_provider/path_provider.dart';
 import 'package:flutter/services.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../app/graphic_mode.dart';
 import '../app/auralis_theme.dart';
 import 'device_discovery.dart';
 import 'library_store.dart';
@@ -264,7 +265,15 @@ class AppController extends ChangeNotifier {
     load,
     canScan: () => !importing,
   );
-  bool get glassBlurEnabled => preferences.getBool('glass_effects') ?? true;
+  static const _graphicModeKey = 'graphic_mode';
+
+  GraphicMode get graphicMode {
+    final saved = preferences.getString(_graphicModeKey);
+    if (saved != null) return GraphicMode.fromStorage(saved);
+    return preferences.getBool('glass_effects') == false
+        ? GraphicMode.lite
+        : GraphicMode.medium;
+  }
 
   static const _customBackgroundKey = 'custom_background_image';
   String? get backgroundImagePath => preferences.getString(_customBackgroundKey);
@@ -363,8 +372,9 @@ class AppController extends ChangeNotifier {
         gains.map((gain) => gain.toString()).toList(growable: false),
       );
 
-  Future<void> setGlassBlurEnabled(bool enabled) async {
-    await preferences.setBool('glass_effects', enabled);
+  Future<void> setGraphicMode(GraphicMode mode) async {
+    await preferences.setString(_graphicModeKey, mode.name);
+    await preferences.setBool('glass_effects', mode != GraphicMode.lite);
     notifyListeners();
   }
 

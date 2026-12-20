@@ -266,7 +266,8 @@ class _MiniPlayerState extends State<MiniPlayer> {
                   ),
                   child: Glass(
                     radius: 22,
-                    blur: true,
+                    role: GlassRole.miniPlayer,
+                    blurSigma: 16,
                     elevation: true,
                     child: Padding(
                       padding: const EdgeInsets.fromLTRB(7, 6, 6, 4),

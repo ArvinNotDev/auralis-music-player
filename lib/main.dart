@@ -6,6 +6,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 
 import 'app/auralis_theme.dart';
+import 'app/graphic_mode.dart';
 import 'app/strings.dart';
 import 'music/app_controller.dart';
 import 'ui/components.dart';
@@ -304,7 +305,7 @@ class AuralisApp extends StatelessWidget {
       theme: controller.currentTheme,
       persian: controller.preferPersian,
       backgroundImagePath: controller.backgroundImagePath,
-      glassBlurEnabled: controller.glassBlurEnabled,
+      graphicMode: controller.graphicMode,
       home: child!,
     ),
   );
@@ -315,12 +316,12 @@ class _MaterialShell extends StatefulWidget {
     required this.theme,
     required this.home,
     this.persian,
-    this.glassBlurEnabled = true,
+    this.graphicMode = GraphicMode.medium,
     this.backgroundImagePath,
   });
   final AuralisTheme theme;
   final bool? persian;
-  final bool glassBlurEnabled;
+  final GraphicMode graphicMode;
   final String? backgroundImagePath;
   final Widget home;
 
@@ -402,7 +403,7 @@ class _MaterialShellState extends State<_MaterialShell>
             child: Directionality(
               textDirection: persian ? TextDirection.rtl : TextDirection.ltr,
               child: GlassQuality(
-                realBlurEnabled: widget.glassBlurEnabled,
+                mode: widget.graphicMode,
                 child: navigator!,
               ),
             ),

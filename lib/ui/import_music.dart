@@ -217,7 +217,6 @@ class _DeviceScan extends StatelessWidget {
       _ => 'Allow audio access to find music in Android’s media library.',
     };
     return Glass(
-      blur: false,
       elevation: false,
       radius: 28,
       accented: true,

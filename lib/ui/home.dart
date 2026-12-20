@@ -270,7 +270,6 @@ class _FeaturedCard extends StatelessWidget {
 
     return Glass(
       radius: 28,
-      blur: false,
       elevation: false,
       accented: true,
       child: Stack(

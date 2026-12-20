@@ -188,7 +188,6 @@ class _AudioEffectsPageState extends State<_AudioEffectsPage> {
       padding: pageInsets,
       children: [
         Glass(
-          blur: false,
           elevation: false,
           child: SwitchListTile.adaptive(
             secondary: Icon(
@@ -260,7 +259,6 @@ class _AudioEffectsPageState extends State<_AudioEffectsPage> {
         const SizedBox(height: 16),
         SectionTitle(context.t('Equalizer bands')),
         Glass(
-          blur: false,
           elevation: false,
           child: LayoutBuilder(
             builder: (context, constraints) {
@@ -305,7 +303,6 @@ class _AudioEffectsPageState extends State<_AudioEffectsPage> {
     String message, {
     Widget? action,
   }) => Glass(
-    blur: false,
     elevation: false,
     child: Padding(
       padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),

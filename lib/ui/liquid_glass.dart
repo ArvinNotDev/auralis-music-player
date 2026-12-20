@@ -2,6 +2,8 @@ import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
 
+import '../app/graphic_mode.dart';
+
 /// Directional edge light. No backdrop sampling or offscreen layer.
 class LensCoating extends CustomPainter {
   const LensCoating(
@@ -75,25 +77,36 @@ class LensCoating extends CustomPainter {
       oldDelegate.sheen != sheen;
 }
 
-/// Real blur stays opt-in, including when no GlassQuality is present.
+enum GlassRole { content, dock, miniPlayer }
+
+/// Applies the selected rendering profile to every glass surface.
 class GlassQuality extends InheritedWidget {
   const GlassQuality({
-    required this.realBlurEnabled,
+    required this.mode,
     required super.child,
     super.key,
   });
 
-  final bool realBlurEnabled;
+  final GraphicMode mode;
 
-  static bool allowsRealBlur(BuildContext context) =>
-      context
-          .dependOnInheritedWidgetOfExactType<GlassQuality>()
-          ?.realBlurEnabled ??
-      false;
+  static bool allowsRealBlur(
+    BuildContext context, {
+    GlassRole role = GlassRole.content,
+  }) {
+    final mode = context
+        .dependOnInheritedWidgetOfExactType<GlassQuality>()
+        ?.mode;
+    return switch (mode) {
+      GraphicMode.lite || null => false,
+      GraphicMode.medium =>
+        role == GlassRole.dock || role == GlassRole.miniPlayer,
+      GraphicMode.liquidGlass => true,
+    };
+  }
 
   @override
   bool updateShouldNotify(GlassQuality oldWidget) =>
-      realBlurEnabled != oldWidget.realBlurEnabled;
+      mode != oldWidget.mode;
 }
 
 class Glass extends StatelessWidget {
@@ -101,8 +114,8 @@ class Glass extends StatelessWidget {
     required this.child,
     this.radius = 24,
     this.elevation = false,
-    this.blur = false,
-    this.blurSigma = 1.5,
+    this.role = GlassRole.content,
+    this.blurSigma = 14,
     this.accented = false,
     this.clipContent = true,
     this.backdropKey,
@@ -111,7 +124,8 @@ class Glass extends StatelessWidget {
 
   final Widget child;
   final double radius, blurSigma;
-  final bool elevation, blur, accented, clipContent;
+  final bool elevation, accented, clipContent;
+  final GlassRole role;
 
   /// Share only between non-overlapping filters with the same blur.
   final BackdropKey? backdropKey;
@@ -122,7 +136,7 @@ class Glass extends StatelessWidget {
     final light = colors.brightness == Brightness.light;
     final corners = BorderRadius.circular(radius);
     final useBlur =
-        blur && blurSigma > 0 && GlassQuality.allowsRealBlur(context);
+        blurSigma > 0 && GlassQuality.allowsRealBlur(context, role: role);
     final base = accented
         ? Color.alphaBlend(
             colors.primary.withValues(alpha: light ? .10 : .15),

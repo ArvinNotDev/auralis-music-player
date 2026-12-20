@@ -4,6 +4,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import '../app/graphic_mode.dart';
 import 'theme_customizer.dart';
 import '../app/strings.dart';
 import '../music/app_controller.dart';
@@ -105,6 +106,129 @@ class SettingsPage extends StatelessWidget {
     }
   }
 
+  Widget _graphicModePicker(BuildContext context) => Padding(
+    padding: const EdgeInsets.fromLTRB(16, 14, 16, 8),
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          context.t('Graphics mode'),
+          style: context.type.titleMedium?.copyWith(
+            fontWeight: FontWeight.w700,
+          ),
+        ),
+        const SizedBox(height: 4),
+        for (final mode in GraphicMode.values)
+          _graphicModeOption(context, mode),
+      ],
+    ),
+  );
+
+  Widget _graphicModeOption(BuildContext context, GraphicMode mode) {
+    final selected = app.graphicMode == mode;
+    final (title, description, icon) = switch (mode) {
+      GraphicMode.lite => (
+        'Lite',
+        'No real-time blur. All animations stay enabled.',
+        Icons.speed_rounded,
+      ),
+      GraphicMode.medium => (
+        'Medium',
+        'Blur on the dock and mini-player only.',
+        Icons.blur_on_rounded,
+      ),
+      GraphicMode.liquidGlass => (
+        'Liquid Glass',
+        'Frosted glass across the interface, tuned for powerful phones.',
+        Icons.auto_awesome_rounded,
+      ),
+    };
+    final colors = context.colors;
+    final radius = BorderRadius.circular(17);
+
+    return Padding(
+      padding: const EdgeInsets.only(top: 8),
+      child: Material(
+        color: Colors.transparent,
+        child: InkWell(
+          borderRadius: radius,
+          onTap: selected
+              ? null
+              : () => attempt(context, () => app.setGraphicMode(mode)),
+          child: AnimatedContainer(
+            duration: gentle,
+            curve: Curves.easeInOutCubic,
+            padding: const EdgeInsetsDirectional.fromSTEB(12, 11, 12, 11),
+            decoration: BoxDecoration(
+              color: selected
+                  ? colors.primary.withValues(alpha: .10)
+                  : colors.surface.withValues(alpha: .32),
+              borderRadius: radius,
+              border: Border.all(
+                color: selected
+                    ? colors.primary.withValues(alpha: .72)
+                    : colors.outlineVariant.withValues(alpha: .70),
+                width: selected ? 1.25 : 1,
+              ),
+            ),
+            child: Row(
+              children: [
+                AnimatedContainer(
+                  duration: gentle,
+                  width: 38,
+                  height: 38,
+                  decoration: BoxDecoration(
+                    color: selected
+                        ? colors.primary.withValues(alpha: .16)
+                        : colors.surfaceContainerHigh,
+                    borderRadius: BorderRadius.circular(13),
+                  ),
+                  child: Icon(
+                    icon,
+                    size: 20,
+                    color: selected ? colors.primary : colors.onSurfaceVariant,
+                  ),
+                ),
+                const SizedBox(width: 11),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        context.t(title),
+                        style: context.type.titleSmall?.copyWith(
+                          fontWeight: FontWeight.w700,
+                          color: selected ? colors.primary : colors.onSurface,
+                        ),
+                      ),
+                      const SizedBox(height: 2),
+                      Text(context.t(description), style: context.muted),
+                    ],
+                  ),
+                ),
+                const SizedBox(width: 8),
+                AnimatedSwitcher(
+                  duration: gentle,
+                  child: selected
+                      ? Icon(
+                          Icons.check_circle_rounded,
+                          key: const ValueKey('selected'),
+                          color: colors.primary,
+                        )
+                      : Icon(
+                          Icons.circle_outlined,
+                          key: const ValueKey('unselected'),
+                          color: colors.onSurfaceVariant.withValues(alpha: .6),
+                        ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) => ListenableBuilder(
     listenable: app,
@@ -122,16 +246,7 @@ class SettingsPage extends StatelessWidget {
               context.t(app.currentTheme.name),
               () => present<void>(context, ThemeGalleryPage(app: app)),
             ),
-            SwitchListTile(
-              secondary: const Icon(Icons.blur_on_rounded),
-              title: Text(context.t('Glass blur')),
-              subtitle: Text(
-                context.t('Turn off backdrop blur for a lighter interface.'),
-              ),
-              value: app.glassBlurEnabled,
-              onChanged: (enabled) =>
-                  attempt(context, () => app.setGlassBlurEnabled(enabled)),
-            ),
+            _graphicModePicker(context),
             _setting(
               context,
               Icons.wallpaper_rounded,
@@ -239,7 +354,6 @@ class SettingsPage extends StatelessWidget {
 
   Widget _group(List<Widget> items) => Glass(
     radius: 23,
-    blur: false,
     elevation: false,
     child: Column(
       children: [
@@ -388,7 +502,6 @@ class _BackupRestorePageState extends State<_BackupRestorePage> {
         ),
         const SizedBox(height: 14),
         Glass(
-          blur: false,
           elevation: false,
           child: Column(
             children: [

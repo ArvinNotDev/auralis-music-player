@@ -110,7 +110,6 @@ class PlaylistOverview extends StatelessWidget {
                           return withoutTapFeedback(context, Glass(
                             radius: 23,
                             elevation: false,
-                            blur: false,
                             child: LiquidPress(
                               radius: 23,
                               onTap: () => openPlaylist(context, app, id),

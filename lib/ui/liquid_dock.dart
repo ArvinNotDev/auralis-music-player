@@ -215,9 +215,9 @@ class _LiquidDockState extends State<LiquidDock>
     final tabs = _tabs(selected, colors, light);
     return Glass(
       radius: radius,
-      blur: true,
+      role: GlassRole.dock,
       elevation: true,
-      blurSigma: 1.5,
+      blurSigma: 16,
       child: DecoratedBox(
         decoration: BoxDecoration(
           borderRadius: BorderRadius.circular(radius),

@@ -458,7 +458,6 @@ class BlankState extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Glass(
     radius: 27,
-    blur: false,
     elevation: false,
     child: Padding(
       padding: const EdgeInsets.symmetric(horizontal: 22, vertical: 30),
@@ -524,7 +523,6 @@ Future<T?> sheet<T>(
   String title,
   WidgetBuilder content, {
   double fraction = .76,
-  bool blur = true,
 }) => showModalBottomSheet<T>(
   context: context,
   isScrollControlled: true,
@@ -548,7 +546,6 @@ Future<T?> sheet<T>(
       top: false,
       child: Glass(
         radius: 29,
-        blur: blur,
         elevation: true,
         child: ConstrainedBox(
           constraints: BoxConstraints(
