@@ -16,33 +16,33 @@ final ValueNotifier<double> _systemVolumeOffset = ValueNotifier<double>(0);
 class _NotchStyle {
   const _NotchStyle._();
 
-  // Geometry
-  static const double touchWidth = 52;
-  static const double height = 94;
-  static const double depth = 25;
+ // Geometry
+static const double touchWidth = 52;
+static const double height = 94;
+static const double depth = 30;
 
-  static const double shoulderHeight = 20;
-  static const double shoulderWidth = 16;
+static const double shoulderHeight = 24;
+static const double shoulderWidth = 12;
 
-  static const double roundness = .64;
-  static const double edgeCurve = .68;
+static const double roundness = .58;
+static const double edgeCurve = .56;
 
-  // Position
-  static const double bottomSpacing = 96;
-  static const double topSpacing = 16;
-  static const double minBottomSpacing = 16;
+// Position
+static const double bottomSpacing = 96;
+static const double topSpacing = 16;
+static const double minBottomSpacing = 16;
 
-  // Appearance
-  static const double darkOpacity = .73;
-  static const double lightOpacity = .77;
-  static const double borderWidth = .7;
+// Appearance
+static const double darkOpacity = .73;
+static const double lightOpacity = .77;
+static const double borderWidth = .7;
 
-  static const double iconSize = 18;
-  static const double iconCenterFromEdge = 18;
+static const double iconSize = 18;
+static const double iconCenterFromEdge = 15;
 
-  static const double indicatorWidth = 10;
-  static const double indicatorHeight = 2;
-  static const double indicatorSpacing = 5;
+static const double indicatorWidth = 10;
+static const double indicatorHeight = 2;
+static const double indicatorSpacing = 5;
 
   // Motion
   static const double pressedScale = .92;
