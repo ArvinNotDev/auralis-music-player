@@ -8,8 +8,9 @@ import 'components.dart';
 import 'library.dart';
 import 'tracks.dart';
 
-const _pageInset = 20.0;
+const _inset = 20.0;
 const _recentLimit = 12;
+const _cardGap = 12.0;
 
 const _quickTabs = [
   CollectionTab.favorites,
@@ -20,15 +21,10 @@ const _quickTabs = [
   CollectionTab.artists,
 ];
 
-int _artworkSize(
-  BuildContext context,
-  double logicalSize, {
-  required int limit,
-}) {
-  final pixels = logicalSize * MediaQuery.devicePixelRatioOf(context);
-  // Group nearby sizes so small layout changes can reuse decoded artwork.
+int _decodeSize(BuildContext context, double width, {required int max}) {
+  final pixels = width * MediaQuery.devicePixelRatioOf(context);
   final bucket = (pixels / 32).ceil() * 32;
-  return bucket.clamp(64, limit).toInt();
+  return bucket.clamp(64, max).toInt();
 }
 
 class HomePage extends StatefulWidget {
@@ -55,11 +51,11 @@ class _HomePageState extends State<HomePage> {
   AppController get app => widget.app;
 
   List<Track> _added = const [];
-  List<Track> _mostPlayed = const [];
+  List<Track> _most = const [];
   List<Track> _recent = const [];
   List<String> _recentIds = const [];
-  Map<String, Track> _tracksById = const {};
-  List<(Track, Object?, int)> _snapshot = const [];
+  Map<String, Track> _byId = const {};
+  List<(Track, Object?, Object?)> _snapshot = const [];
 
   @override
   void initState() {
@@ -85,9 +81,7 @@ class _HomePageState extends State<HomePage> {
   }
 
   void _onAppChanged() {
-    if (_refreshCollections()) {
-      setState(() {});
-    }
+    if (_refreshCollections()) setState(() {});
   }
 
   bool _refreshCollections() {
@@ -98,20 +92,19 @@ class _HomePageState extends State<HomePage> {
     for (var i = 0; !catalogChanged && i < tracks.length; i++) {
       final track = tracks[i];
       final previous = _snapshot[i];
+
       catalogChanged =
           !identical(previous.$1, track) ||
           previous.$2 != track.importOrder;
-      if (previous.$3 != track.playCount) {
-        countsChanged = true;
-      }
+      if (previous.$3 != track.playCount) countsChanged = true;
     }
 
     if (catalogChanged) {
-      _tracksById = {for (final track in tracks) track.id: track};
+      _byId = {for (final track in tracks) track.id: track};
       _added = List<Track>.of(tracks)
         ..sort((a, b) {
           final order = b.importOrder.compareTo(a.importOrder);
-          return order != 0 ? order : a.id.compareTo(b.id);
+          return order == 0 ? a.id.compareTo(b.id) : order;
         });
     }
 
@@ -119,22 +112,21 @@ class _HomePageState extends State<HomePage> {
       _snapshot = [
         for (final track in tracks) (track, track.importOrder, track.playCount),
       ];
-      _mostPlayed = tracks.where((track) => track.playCount > 0).toList()
+      _most = tracks.where((track) => track.playCount > 0).toList()
         ..sort((a, b) {
-          final count = b.playCount.compareTo(a.playCount);
-          if (count != 0) return count;
+          final plays = b.playCount.compareTo(a.playCount);
+          if (plays != 0) return plays;
           final order = b.importOrder.compareTo(a.importOrder);
-          return order != 0 ? order : a.id.compareTo(b.id);
+          return order == 0 ? a.id.compareTo(b.id) : order;
         });
     }
 
     final ids = app.recentIds;
     final recentChanged = catalogChanged || !listEquals(_recentIds, ids);
-
     if (recentChanged) {
       _recentIds = List<String>.of(ids);
       _recent = _recentIds
-          .map((id) => _tracksById[id])
+          .map((id) => _byId[id])
           .whereType<Track>()
           .toList(growable: false);
     }
@@ -157,7 +149,7 @@ class _HomePageState extends State<HomePage> {
 
   Widget _heading(BuildContext context, CollectionTab tab) {
     return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: _pageInset),
+      padding: const EdgeInsets.symmetric(horizontal: _inset),
       child: SectionTitle(
         context.t(tab.label),
         action: TextButton(
@@ -168,7 +160,7 @@ class _HomePageState extends State<HomePage> {
     );
   }
 
-  void _openShortcut(CollectionTab tab) {
+  void _openQuickTab(CollectionTab tab) {
     if (tab == CollectionTab.playlists) {
       widget.onPlaylists();
     } else {
@@ -178,21 +170,22 @@ class _HomePageState extends State<HomePage> {
 
   @override
   Widget build(BuildContext context) {
-    final added = _added;
-    final mostPlayed = _mostPlayed;
+    final controller = app;
     final recent = _recent;
-    final featuredQueue = recent.isNotEmpty ? recent : added;
-    final featured = featuredQueue.isEmpty ? null : featuredQueue.first;
+    final added = _added;
+    final most = _most;
+    final queue = recent.isNotEmpty ? recent : added;
+    final featured = queue.isEmpty ? null : queue.first;
 
     return ListView(
-      key: const PageStorageKey<String>('home-scroll'),
+      key: const PageStorageKey('home-scroll'),
       padding: const EdgeInsets.only(bottom: 174),
       children: [
         PageHeader(
           _greeting(context),
           eyebrow: context.t('Auralis'),
           actions: [
-            IconButton.filledTonal(
+            LiquidIcon.filledTonal(
               tooltip: context.t('Settings'),
               onPressed: widget.onSettings,
               icon: const Icon(Icons.settings_outlined),
@@ -201,61 +194,59 @@ class _HomePageState extends State<HomePage> {
           ],
         ),
         Padding(
-          padding: const EdgeInsets.fromLTRB(_pageInset, 2, _pageInset, 20),
+          padding: const EdgeInsets.fromLTRB(_inset, 2, _inset, 14),
           child: _FeaturedCard(
             track: featured,
             onPressed: featured == null
                 ? widget.onImport
                 : () => attempt(
                     context,
-                    () => app.play(featured, source: featuredQueue),
+                    () => controller.play(featured, source: queue),
                     error: playbackError,
                   ),
           ),
         ),
         if (recent.isNotEmpty) ...[
           _heading(context, CollectionTab.recent),
-          _RecentShelf(
-            key: ObjectKey(app),
-            app: app,
+          _AnimatedRecentShelf(
+            key: ObjectKey(controller),
+            app: controller,
             tracks: recent,
           ),
-          const SizedBox(height: 16),
+          const SizedBox(height: 12),
         ],
         Padding(
-          padding: const EdgeInsets.symmetric(horizontal: _pageInset),
-          child: _QuickAccess(onOpen: _openShortcut),
+          padding: const EdgeInsets.symmetric(horizontal: _inset),
+          child: _QuickAccess(onOpen: _openQuickTab),
         ),
         if (added.isNotEmpty) ...[
-          const SizedBox(height: 16),
+          const SizedBox(height: 12),
           _heading(context, CollectionTab.added),
           for (final track in added.take(4))
             Padding(
-              key: ValueKey<String>('added:${track.id}'),
-              padding: const EdgeInsets.fromLTRB(_pageInset, 0, _pageInset, 4),
-              // Keep row-specific state such as favorites up to date without
-              // rebuilding the header, shortcuts or featured card.
+              key: ValueKey('added:${track.id}'),
+              padding: const EdgeInsets.fromLTRB(_inset, 0, _inset, 4),
               child: ListenableBuilder(
-                listenable: app,
+                listenable: controller,
                 builder: (context, _) => TrackRow(
-                  app: app,
+                  app: controller,
                   track: track,
                   source: added,
                 ),
               ),
             ),
         ],
-        if (mostPlayed.isNotEmpty) ...[
+        if (most.isNotEmpty) ...[
           const SizedBox(height: 12),
           _heading(context, CollectionTab.played),
-          for (final (index, track) in mostPlayed.take(3).indexed)
+          for (final (index, track) in most.take(3).indexed)
             _RankedTrack(
-              key: ValueKey<String>('played:${track.id}'),
+              key: ValueKey('played:${track.id}'),
               rank: index + 1,
               track: track,
               onTap: () => attempt(
                 context,
-                () => app.play(track, source: mostPlayed),
+                () => controller.play(track, source: most),
                 error: playbackError,
               ),
             ),
@@ -266,10 +257,7 @@ class _HomePageState extends State<HomePage> {
 }
 
 class _FeaturedCard extends StatelessWidget {
-  const _FeaturedCard({
-    required this.track,
-    required this.onPressed,
-  });
+  const _FeaturedCard({required this.track, required this.onPressed});
 
   final Track? track;
   final VoidCallback onPressed;
@@ -280,98 +268,103 @@ class _FeaturedCard extends StatelessWidget {
     final colors = context.colors;
     const coverSize = 64.0;
 
-    return DecoratedBox(
-      decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(24),
-        border: Border.all(color: colors.outlineVariant),
-        gradient: LinearGradient(
-          begin: AlignmentDirectional.topStart,
-          end: AlignmentDirectional.bottomEnd,
-          colors: [
-            Color.alphaBlend(
-              colors.primary.withValues(alpha: .13),
-              colors.surfaceContainerLow,
-            ),
-            colors.surfaceContainerLow,
-          ],
-        ),
-      ),
-      child: Padding(
-        padding: const EdgeInsets.all(16),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              context.t(
-                song == null ? 'Your music, on your terms.' : 'Local library',
-              ),
-              style: context.type.labelLarge?.copyWith(
-                color: colors.primary,
-                fontWeight: FontWeight.w700,
+    return Glass(
+      radius: 28,
+      blur: false,
+      elevation: false,
+      accented: true,
+      child: Stack(
+        children: [
+          PositionedDirectional(
+            top: -32,
+            end: -26,
+            child: ExcludeSemantics(
+              child: IgnorePointer(
+                child: Icon(
+                  Icons.album_outlined,
+                  size: 190,
+                  color: colors.primary.withValues(alpha: .14),
+                ),
               ),
             ),
-            const SizedBox(height: 12),
-            Row(
+          ),
+          Padding(
+            padding: const EdgeInsets.all(17),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                if (song != null) ...[
-                  SizedBox.square(
-                    dimension: coverSize,
-                    child: Artwork(
-                      path: song.artworkPath,
-                      radius: 14,
-                      decodeSize: _artworkSize(context, coverSize, limit: 192),
-                    ),
+                Text(
+                  context.t(
+                    song == null ? 'Your music, on your terms.' : 'Local library',
                   ),
-                  const SizedBox(width: 12),
-                ],
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        song?.title ?? context.t('Your library is waiting'),
-                        maxLines: song == null ? null : 2,
-                        overflow: song == null ? null : TextOverflow.ellipsis,
-                        style: context.type.titleLarge?.copyWith(
-                          color: colors.onSurface,
-                          fontWeight: FontWeight.w700,
+                  style: context.type.labelLarge?.copyWith(
+                    color: colors.primary,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+                const SizedBox(height: 12),
+                Row(
+                  children: [
+                    if (song != null) ...[
+                      SizedBox.square(
+                        dimension: coverSize,
+                        child: Artwork(
+                          path: song.artworkPath,
+                          radius: 16,
+                          decodeSize: _decodeSize(context, coverSize, max: 192),
                         ),
                       ),
-                      const SizedBox(height: 4),
-                      Text(
-                        song == null
-                            ? context.t(
-                                'Discover device music or choose files and '
-                                'folders to build your library.',
-                              )
-                            : context.artist(song.artist),
-                        maxLines: song == null ? null : 1,
-                        overflow: song == null ? null : TextOverflow.ellipsis,
-                        style: context.muted,
-                      ),
+                      const SizedBox(width: 12),
                     ],
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            song?.title ?? context.t('Your library is waiting'),
+                            style: context.type.headlineSmall?.copyWith(
+                              fontWeight: FontWeight.w700,
+                            ),
+                            maxLines: song == null ? null : 2,
+                            overflow:
+                                song == null ? null : TextOverflow.ellipsis,
+                          ),
+                          const SizedBox(height: 4),
+                          Text(
+                            song == null
+                                ? context.t(
+                                    'Discover device music or choose files and '
+                                    'folders to build your library.',
+                                  )
+                                : context.artist(song.artist),
+                            style: context.muted,
+                            maxLines: song == null ? null : 1,
+                            overflow:
+                                song == null ? null : TextOverflow.ellipsis,
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 14),
+                SizedBox(
+                  width: double.infinity,
+                  child: LiquidAction.icon(
+                    onPressed: onPressed,
+                    icon: Icon(
+                      song == null ? Icons.radar_rounded : Icons.play_arrow_rounded,
+                    ),
+                    label: Text(
+                      context.t(song == null ? 'Find music' : 'Start listening'),
+                      textAlign: TextAlign.center,
+                    ),
                   ),
                 ),
               ],
             ),
-            const SizedBox(height: 16),
-            SizedBox(
-              width: double.infinity,
-              child: FilledButton.icon(
-                onPressed: onPressed,
-                icon: Icon(
-                  song == null
-                      ? Icons.radar_rounded
-                      : Icons.play_arrow_rounded,
-                ),
-                label: Text(
-                  context.t(song == null ? 'Find music' : 'Start listening'),
-                  textAlign: TextAlign.center,
-                ),
-              ),
-            ),
-          ],
-        ),
+          ),
+        ],
       ),
     );
   }
@@ -389,17 +382,16 @@ class _QuickAccess extends StatelessWidget {
       children: [
         SectionTitle(context.t('Quick access')),
         LayoutBuilder(
-          builder: (context, constraints) {
+          builder: (context, bounds) {
             const gap = 10.0;
             final scale = (MediaQuery.textScalerOf(context).scale(14) / 14)
                 .clamp(1.0, 2.0)
                 .toDouble();
-            final minWidth = 140 * scale;
-            final columns = ((constraints.maxWidth + gap) / (minWidth + gap))
+            final columns = ((bounds.maxWidth + gap) / (140 * scale + gap))
                 .floor()
                 .clamp(1, 3)
                 .toInt();
-            final width = (constraints.maxWidth - (columns - 1) * gap) / columns;
+            final width = (bounds.maxWidth - gap * (columns - 1)) / columns;
 
             return Wrap(
               spacing: gap,
@@ -423,10 +415,7 @@ class _QuickAccess extends StatelessWidget {
 }
 
 class _ShortcutTile extends StatelessWidget {
-  const _ShortcutTile({
-    required this.tab,
-    required this.onTap,
-  });
+  const _ShortcutTile({required this.tab, required this.onTap});
 
   final CollectionTab tab;
   final VoidCallback onTap;
@@ -434,33 +423,28 @@ class _ShortcutTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = context.colors;
-    const radius = BorderRadius.all(Radius.circular(16));
 
-    return Material(
-      color: colors.surfaceContainerLow,
-      shape: RoundedRectangleBorder(
-        borderRadius: radius,
-        side: BorderSide(color: colors.outlineVariant),
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        color: colors.surfaceContainerLow,
+        borderRadius: BorderRadius.circular(18),
+        border: Border.all(color: colors.onSurface.withValues(alpha: .07)),
       ),
-      child: InkWell(
-        borderRadius: radius,
+      child: LiquidPress(
+        radius: 18,
         onTap: onTap,
         child: Padding(
           padding: const EdgeInsets.all(10),
           child: Row(
             children: [
               Container(
-                width: 32,
-                height: 32,
+                width: 34,
+                height: 34,
                 decoration: BoxDecoration(
-                  color: colors.secondaryContainer,
+                  color: colors.primary.withValues(alpha: .12),
                   borderRadius: BorderRadius.circular(10),
                 ),
-                child: Icon(
-                  tab.icon,
-                  size: 18,
-                  color: colors.onSecondaryContainer,
-                ),
+                child: Icon(tab.icon, size: 18, color: colors.primary),
               ),
               const SizedBox(width: 8),
               Expanded(
@@ -477,8 +461,8 @@ class _ShortcutTile extends StatelessWidget {
   }
 }
 
-class _RecentShelf extends StatefulWidget {
-  const _RecentShelf({
+class _AnimatedRecentShelf extends StatefulWidget {
+  const _AnimatedRecentShelf({
     required this.app,
     required this.tracks,
     super.key,
@@ -488,28 +472,39 @@ class _RecentShelf extends StatefulWidget {
   final List<Track> tracks;
 
   @override
-  State<_RecentShelf> createState() => _RecentShelfState();
+  State<_AnimatedRecentShelf> createState() => _AnimatedRecentShelfState();
 }
 
-class _RecentShelfState extends State<_RecentShelf> {
+class _AnimatedRecentShelfState extends State<_AnimatedRecentShelf> {
   late final Stream<String?> _mediaIds =
       widget.app.playback.mediaItem.map((item) => item?.id).distinct();
 
   late final Stream<bool> _playing =
       widget.app.playback.player.playingStream.distinct();
 
+  final Set<String> _seenIds = {};
+
+  @override
+  void didUpdateWidget(covariant _AnimatedRecentShelf oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (!identical(oldWidget.tracks, widget.tracks)) {
+      final ids = widget.tracks.take(_recentLimit).map((track) => track.id).toSet();
+      _seenIds.retainAll(ids);
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final app = widget.app;
+    final reduceMotion = MediaQuery.disableAnimationsOf(context);
+    final direction = Directionality.of(context);
+    final scaler = MediaQuery.textScalerOf(context);
 
     return LayoutBuilder(
-      builder: (context, constraints) {
-        final width = (constraints.maxWidth * .39)
-            .clamp(112.0, 168.0)
-            .toDouble();
-        final scaler = MediaQuery.textScalerOf(context);
-        final textHeight = 1.35 * (scaler.scale(14) + scaler.scale(12));
-        final decodeSize = _artworkSize(context, width, limit: 384);
+      builder: (context, bounds) {
+        final width = (bounds.maxWidth * .39).clamp(112.0, 175.0).toDouble();
+        final textHeight = 1.4 * (scaler.scale(14) + scaler.scale(12));
+        final decodeSize = _decodeSize(context, width, max: 384);
         final tracks = widget.tracks;
         final count = tracks.length > _recentLimit ? _recentLimit : tracks.length;
 
@@ -527,10 +522,11 @@ class _RecentShelfState extends State<_RecentShelf> {
                 return ListView.builder(
                   key: const PageStorageKey<String>('home-recent-scroll'),
                   scrollDirection: Axis.horizontal,
-                  padding: const EdgeInsets.symmetric(horizontal: _pageInset),
+                  padding: const EdgeInsets.symmetric(horizontal: _inset),
                   itemCount: count,
                   findChildIndexCallback: (key) {
                     if (key is! ValueKey<String>) return null;
+
                     for (var i = 0; i < count; i++) {
                       if (tracks[i].id == key.value) return i;
                     }
@@ -539,18 +535,22 @@ class _RecentShelfState extends State<_RecentShelf> {
                   itemBuilder: (context, index) {
                     final track = tracks[index];
 
-                    return Padding(
+                    return _RecentMotion(
                       key: ValueKey<String>(track.id),
-                      padding: EdgeInsetsDirectional.only(
-                        end: index + 1 == count ? 0 : 12,
-                      ),
+                      index: index,
+                      stride: width + _cardGap,
+                      direction: direction,
+                      reduceMotion: reduceMotion,
+                      animateEntry: _seenIds.add(track.id),
+                      gapAfter: index + 1 == count ? 0 : _cardGap,
                       child: SizedBox(
                         width: width,
-                        child: _RecentCard(
+                        child: _RecentTrackCard(
                           app: app,
-                          track: track,
+                          song: track,
                           source: tracks,
                           isPlaying: activeId == track.id,
+                          reduceMotion: reduceMotion,
                           decodeSize: decodeSize,
                         ),
                       ),
@@ -566,19 +566,141 @@ class _RecentShelfState extends State<_RecentShelf> {
   }
 }
 
-class _RecentCard extends StatelessWidget {
-  const _RecentCard({
+class _RecentMotion extends StatefulWidget {
+  const _RecentMotion({
+    required this.index,
+    required this.stride,
+    required this.direction,
+    required this.reduceMotion,
+    required this.animateEntry,
+    required this.gapAfter,
+    required this.child,
+    super.key,
+  });
+
+  final int index;
+  final double stride;
+  final TextDirection direction;
+  final bool reduceMotion;
+  final bool animateEntry;
+  final double gapAfter;
+  final Widget child;
+
+  @override
+  State<_RecentMotion> createState() => _RecentMotionState();
+}
+
+class _RecentMotionState extends State<_RecentMotion>
+    with SingleTickerProviderStateMixin {
+  AnimationController? _motion;
+  double _fromOffset = 0;
+  double _fromScale = 1;
+
+  double get _remaining {
+    final progress = _motion?.value ?? 1.0;
+    return 1.0 - Curves.easeOutCubic.transform(progress);
+  }
+
+  void _start(Duration duration) {
+    final motion = _motion ??= AnimationController(vsync: this);
+    motion.duration = duration;
+    motion.forward(from: 0);
+  }
+
+  @override
+  void initState() {
+    super.initState();
+
+    if (widget.animateEntry && !widget.reduceMotion) {
+      _fromScale = .96;
+      _start(const Duration(milliseconds: 240));
+    }
+  }
+
+  @override
+  void didUpdateWidget(covariant _RecentMotion oldWidget) {
+    super.didUpdateWidget(oldWidget);
+
+    if (widget.reduceMotion ||
+        oldWidget.direction != widget.direction ||
+        oldWidget.stride != widget.stride) {
+      _motion?.stop();
+      _fromOffset = 0;
+      _fromScale = 1;
+      return;
+    }
+
+    if (oldWidget.index == widget.index) return;
+
+    // Start from the current visual position, even during another move.
+    final remaining = _remaining;
+    final direction = widget.direction == TextDirection.rtl ? -1.0 : 1.0;
+    final delta = (oldWidget.index - widget.index) * widget.stride * direction;
+
+    _fromOffset = delta + _fromOffset * remaining;
+    _fromScale = 1 + (_fromScale - 1) * remaining;
+    _start(const Duration(milliseconds: 320));
+  }
+
+  @override
+  void dispose() {
+    _motion?.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final motion = _motion;
+    final child = widget.child;
+
+    return Padding(
+      padding: EdgeInsetsDirectional.only(end: widget.gapAfter),
+      child: motion == null || widget.reduceMotion
+          ? child
+          : AnimatedBuilder(
+              animation: motion,
+              child: child,
+              builder: (context, child) {
+                final remaining = _remaining;
+                final dx = _fromOffset * remaining;
+                final scale = 1 + (_fromScale - 1) * remaining;
+
+                Widget result = child!;
+                if (scale != 1) {
+                  result = Transform.scale(
+                    scale: scale,
+                    alignment: AlignmentDirectional.topStart,
+                    child: result,
+                  );
+                }
+                if (dx != 0) {
+                  result = Transform.translate(
+                    offset: Offset(dx, 0),
+                    child: result,
+                  );
+                }
+                return result;
+              },
+            ),
+    );
+  }
+}
+
+class _RecentTrackCard extends StatelessWidget {
+  const _RecentTrackCard({
     required this.app,
-    required this.track,
+    required this.song,
     required this.source,
     required this.isPlaying,
+    required this.reduceMotion,
     required this.decodeSize,
   });
 
   final AppController app;
-  final Track track;
+  final Track song;
   final List<Track> source;
   final bool isPlaying;
+  final bool reduceMotion;
   final int decodeSize;
 
   @override
@@ -586,17 +708,21 @@ class _RecentCard extends StatelessWidget {
     final colors = context.colors;
 
     void play() {
-      attempt(context, () => app.play(track, source: source), error: playbackError);
+      attempt(
+        context,
+        () => app.play(song, source: source),
+        error: playbackError,
+      );
     }
 
     void stop() {
       attempt(context, app.playback.stop, error: playbackError);
     }
 
-    return Material(
-      color: Colors.transparent,
-      child: InkWell(
-        borderRadius: BorderRadius.circular(16),
+    return withoutTapFeedback(
+      context,
+      LiquidPress(
+        radius: 17,
         onTap: play,
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -606,27 +732,30 @@ class _RecentCard extends StatelessWidget {
               child: Stack(
                 fit: StackFit.expand,
                 children: [
-                  Artwork(
-                    path: track.artworkPath,
-                    radius: 16,
-                    decodeSize: decodeSize,
-                  ),
+                  Artwork(path: song.artworkPath, radius: 17, decodeSize: decodeSize),
                   if (isPlaying)
                     PositionedDirectional(
                       start: 8,
                       bottom: 8,
                       child: DecoratedBox(
                         decoration: BoxDecoration(
-                          color: colors.primaryContainer,
-                          borderRadius: BorderRadius.circular(10),
+                          color: Colors.black.withValues(alpha: .72),
+                          borderRadius: BorderRadius.circular(9),
                         ),
                         child: Padding(
                           padding: const EdgeInsets.all(7),
-                          child: Icon(
-                            Icons.equalizer_rounded,
-                            color: colors.onPrimaryContainer,
-                            size: 16,
-                          ),
+                          child: reduceMotion
+                              ? const Icon(
+                                  Icons.equalizer_rounded,
+                                  size: 15,
+                                  color: Colors.white,
+                                )
+                              : const RepaintBoundary(
+                                  child: NowPlayingEqualizer(
+                                    height: 15,
+                                    color: Colors.white,
+                                  ),
+                                ),
                         ),
                       ),
                     ),
@@ -637,15 +766,13 @@ class _RecentCard extends StatelessWidget {
                       tooltip: context.t(isPlaying ? 'Stop' : 'Play'),
                       onPressed: isPlaying ? stop : play,
                       style: IconButton.styleFrom(
-                        backgroundColor: isPlaying
-                            ? colors.primary
-                            : colors.surface,
-                        foregroundColor: isPlaying
-                            ? colors.onPrimary
-                            : colors.onSurface,
+                        backgroundColor: isPlaying ? colors.primary : colors.surface,
+                        foregroundColor:
+                            isPlaying ? colors.onPrimary : colors.primary,
                       ),
                       icon: Icon(
                         isPlaying ? Icons.stop_rounded : Icons.play_arrow_rounded,
+                        size: 21,
                       ),
                     ),
                   ),
@@ -653,25 +780,25 @@ class _RecentCard extends StatelessWidget {
               ),
             ),
             const SizedBox(height: 8),
-            Text(
-              track.title,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: context.type.titleSmall?.copyWith(
-                fontSize: 14,
-                height: 1.25,
-                fontWeight: FontWeight.w700,
+            Flexible(
+              child: Text(
+                song.title,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: context.type.titleSmall?.copyWith(
+                  fontSize: 14,
+                  height: 1.25,
+                  fontWeight: FontWeight.w700,
+                ),
               ),
             ),
             const SizedBox(height: 2),
-            Text(
-              context.artist(track.artist),
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: context.type.bodySmall?.copyWith(
-                fontSize: 12,
-                height: 1.25,
-                color: colors.onSurfaceVariant,
+            Flexible(
+              child: Text(
+                context.artist(song.artist),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: context.muted?.copyWith(fontSize: 12, height: 1.25),
               ),
             ),
           ],
@@ -696,32 +823,37 @@ class _RankedTrack extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = context.colors;
+    final plays = context.count(
+      track.playCount,
+      track.playCount == 1 ? 'play' : 'plays',
+    );
 
-    return Card(
-      elevation: 0,
-      color: colors.surfaceContainerLow,
-      margin: const EdgeInsets.fromLTRB(_pageInset, 0, _pageInset, 6),
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-      child: ListTile(
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-        onTap: onTap,
-        leading: CircleAvatar(
-          radius: 17,
-          backgroundColor: colors.secondaryContainer,
-          foregroundColor: colors.onSecondaryContainer,
-          child: Text(context.digits(rank), maxLines: 1),
-        ),
-        title: Text(
-          track.title,
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
-        ),
-        subtitle: Text(
-          '${context.artist(track.artist)}  ·  '
-          '${context.count(track.playCount, track.playCount == 1 ? 'play' : 'plays')}',
-          maxLines: 2,
-          overflow: TextOverflow.ellipsis,
-          style: context.muted,
+    return withoutTapFeedback(
+      context,
+      Card(
+        elevation: 0,
+        margin: const EdgeInsets.fromLTRB(_inset, 0, _inset, 5),
+        child: ListTile(
+          onTap: onTap,
+          leading: CircleAvatar(
+            radius: 17,
+            backgroundColor: colors.primary.withValues(alpha: .11),
+            foregroundColor: colors.primary,
+            child: Text(
+              context.digits(rank),
+              style: context.type.titleSmall?.copyWith(
+                color: colors.primary,
+                fontWeight: FontWeight.w800,
+              ),
+            ),
+          ),
+          title: Text(track.title, maxLines: 1, overflow: TextOverflow.ellipsis),
+          subtitle: Text(
+            '${context.artist(track.artist)}  ·  $plays',
+            maxLines: 2,
+            overflow: TextOverflow.ellipsis,
+            style: context.muted,
+          ),
         ),
       ),
     );
