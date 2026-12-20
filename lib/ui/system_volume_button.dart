@@ -1,5 +1,4 @@
 import 'dart:math' as math;
-import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -10,282 +9,438 @@ const MethodChannel _systemVolumeChannel = MethodChannel(
   'dev.auralis.auralis/system_volume',
 );
 
-final ValueNotifier<double> _systemVolumeOffset = ValueNotifier<double>(0);
+/// Stores the vertical displacement while the app is running.
+final ValueNotifier<double> _systemVolumeOffset =
+    ValueNotifier<double>(0);
 
 class SystemVolumeButton extends StatefulWidget {
   const SystemVolumeButton({super.key});
 
   @override
-  State<SystemVolumeButton> createState() => _SystemVolumeButtonState();
+  State<SystemVolumeButton> createState() =>
+      _SystemVolumeButtonState();
 }
 
 class _SystemVolumeButtonState extends State<SystemVolumeButton> {
+  // ─────────────────────────────────────────────
+  // Appearance
+  // ─────────────────────────────────────────────
+
   static const double _width = 52;
-  static const double _height = 84;
+  static const double _height = 72;
+
+  static const double _buttonWidth = 36;
+  static const double _buttonHeight = 56;
+
+  static const double _cornerRadius = 18;
+  static const double _iconSize = 18;
+
+  static const double _edgeSpacing = 6;
+  static const double _bottomSpacing = 88;
+  static const double _topSpacing = 12;
+
+  // ─────────────────────────────────────────────
+  // State
+  // ─────────────────────────────────────────────
+
   bool _opening = false;
   bool _pressed = false;
+  bool _dragging = false;
+
+  // ─────────────────────────────────────────────
+  // Native Android volume controls
+  // ─────────────────────────────────────────────
 
   Future<void> _showSystemVolume() async {
-    if (_opening) return;
+    if (_opening || _dragging) return;
+
     _opening = true;
+
     try {
-      await _systemVolumeChannel.invokeMethod<bool>('showSystemVolumeUi');
+      await _systemVolumeChannel.invokeMethod<bool>(
+        'showSystemVolumeUi',
+      );
     } on PlatformException catch (error) {
-      debugPrint('Could not show Android volume controls: ${error.message}');
+      debugPrint(
+        'Could not show Android volume controls: '
+        '${error.message}',
+      );
     } on MissingPluginException {
-      debugPrint('Android system-volume bridge is unavailable.');
+      debugPrint(
+        'Android system-volume bridge is unavailable.',
+      );
     } finally {
       _opening = false;
     }
   }
 
+  // ─────────────────────────────────────────────
+  // Interaction
+  // ─────────────────────────────────────────────
+
   void _setPressed(bool value) {
-    if (mounted && _pressed != value) setState(() => _pressed = value);
+    if (!mounted || _pressed == value) return;
+
+    setState(() {
+      _pressed = value;
+    });
   }
+
+  void _setDragging(bool value) {
+    if (!mounted || _dragging == value) return;
+
+    setState(() {
+      _dragging = value;
+      _pressed = false;
+    });
+  }
+
+  // ─────────────────────────────────────────────
+  // Layout
+  // ─────────────────────────────────────────────
 
   @override
   Widget build(BuildContext context) {
-    final colors = Theme.of(context).colorScheme;
     final reducedMotion = MediaQuery.disableAnimationsOf(context);
-    final rtl = Directionality.of(context) == TextDirection.rtl;
 
     return SizedBox(
       width: _width,
       child: LayoutBuilder(
         builder: (context, constraints) {
-          final limit = constraints.hasBoundedHeight
-              ? math.max(0.0, (constraints.maxHeight - _height) / 2)
-              : 0.0;
-          double clampOffset(double value) =>
-              value.clamp(-limit, limit).toDouble();
+          final availableHeight = constraints.hasBoundedHeight
+              ? constraints.maxHeight
+              : _height;
+
+          final travel = math.max(
+            0.0,
+            availableHeight - _height,
+          );
+
+          final minPosition = math.min(
+            _topSpacing,
+            travel,
+          );
+
+          final maxPosition = math.max(
+            minPosition,
+            travel - 8.0,
+          );
+
+          final initialPosition = (travel - _bottomSpacing)
+              .clamp(minPosition, maxPosition)
+              .toDouble();
+
+          double clampPosition(double value) {
+            return value
+                .clamp(minPosition, maxPosition)
+                .toDouble();
+          }
 
           return ValueListenableBuilder<double>(
             valueListenable: _systemVolumeOffset,
-            builder: (context, offset, _) => Align(
-              alignment: AlignmentDirectional.centerEnd,
-              child: Transform.translate(
-                offset: Offset(0, clampOffset(offset)),
-                child: GestureDetector(
-                  behavior: HitTestBehavior.opaque,
-                  onVerticalDragUpdate: (details) {
-                    if (limit == 0) return;
-                    _systemVolumeOffset.value = clampOffset(
-                      clampOffset(_systemVolumeOffset.value) + details.delta.dy,
-                    );
-                  },
+            builder: (context, offset, child) {
+              final position = clampPosition(
+                initialPosition + offset,
+              );
+
+              return Align(
+                alignment: AlignmentDirectional.topEnd,
+                child: Transform.translate(
+                  offset: Offset(0, position),
                   child: Semantics(
                     button: true,
-                    label: context.t('Open system volume controls'),
+                    label: context.t(
+                      'Open system volume controls',
+                    ),
                     onTap: _showSystemVolume,
-                    child: ClipPath(
-                      clipper: _StickyNotchClipper(rtl: rtl),
-                      child: Stack(
-                        fit: StackFit.passthrough,
-                        children: [
-                          DecoratedBox(
-                            decoration: BoxDecoration(
-                              gradient: LinearGradient(
-                                begin: Alignment.topLeft,
-                                end: Alignment.bottomRight,
-                                colors: [
-                                  colors.surface.withValues(alpha: .055),
-                                  colors.primary.withValues(alpha: .035),
-                                  colors.surface.withValues(alpha: .075),
-                                ],
-                                stops: const [0, .48, 1],
-                              ),
+                    child: GestureDetector(
+                      behavior: HitTestBehavior.opaque,
+                      excludeFromSemantics: true,
+
+                      // Tap
+                      onTap: _showSystemVolume,
+
+                      onTapDown: (_) {
+                        _setPressed(true);
+                      },
+
+                      onTapUp: (_) {
+                        _setPressed(false);
+                      },
+
+                      onTapCancel: () {
+                        _setPressed(false);
+                      },
+
+                      // Vertical dragging
+                      onVerticalDragStart: (_) {
+                        _setDragging(true);
+                      },
+
+                      onVerticalDragUpdate: (details) {
+                        if (travel <= 0) return;
+
+                        final currentPosition = clampPosition(
+                          initialPosition +
+                              _systemVolumeOffset.value,
+                        );
+
+                        final nextPosition = clampPosition(
+                          currentPosition + details.delta.dy,
+                        );
+
+                        _systemVolumeOffset.value =
+                            nextPosition - initialPosition;
+                      },
+
+                      onVerticalDragEnd: (_) {
+                        _setDragging(false);
+                      },
+
+                      onVerticalDragCancel: () {
+                        _setDragging(false);
+                      },
+
+                      child: SizedBox(
+                        width: _width,
+                        height: _height,
+                        child: Align(
+                          alignment:
+                              AlignmentDirectional.centerEnd,
+                          child: Padding(
+                            padding:
+                                const EdgeInsetsDirectional.only(
+                              end: _edgeSpacing,
                             ),
-                            child: SizedBox(
-                              width: _width,
-                              height: _height,
-                            ),
-                          ),
-                          CustomPaint(
-                            painter: _StickyNotchPainter(
-                              primary: colors.primary,
-                              light: colors.brightness == Brightness.light,
-                              rtl: rtl,
-                            ),
-                            child: Material(
-                              type: MaterialType.transparency,
-                              child: InkWell(
-                                onTap: _showSystemVolume,
-                                onHighlightChanged: _setPressed,
-                                splashFactory: NoSplash.splashFactory,
-                                highlightColor: Colors.transparent,
-                                child: SizedBox(
-                                  width: _width,
-                                  height: _height,
-                                  child: Center(
-                                    child: Padding(
-                                      padding: const EdgeInsetsDirectional.only(
-                                        end: 5,
-                                      ),
-                                      child: Column(
-                                        mainAxisSize: MainAxisSize.min,
-                                        children: [
-                                          AnimatedScale(
-                                            scale: _pressed && !reducedMotion
-                                                ? .90
-                                                : 1,
-                                            duration: Duration(
-                                              milliseconds:
-                                                  _pressed ? 100 : 210,
-                                            ),
-                                            curve: Curves.easeOutCubic,
-                                            child: Icon(
-                                              Icons.volume_up_rounded,
-                                              size: 20,
-                                              color: colors.onSurface,
-                                            ),
-                                          ),
-                                          const SizedBox(height: 5),
-                                          Container(
-                                            width: 12,
-                                            height: 2,
-                                            decoration: BoxDecoration(
-                                              color: colors.onSurfaceVariant
-                                                  .withValues(alpha: .48),
-                                              borderRadius:
-                                                  BorderRadius.circular(4),
-                                            ),
-                                          ),
-                                        ],
-                                      ),
-                                    ),
-                                  ),
-                                ),
-                              ),
+                            child: _buildVolumeButton(
+                              context,
+                              reducedMotion,
                             ),
                           ),
-                        ],
+                        ),
                       ),
                     ),
                   ),
                 ),
-              ),
-            ),
+              );
+            },
           );
         },
       ),
     );
   }
-}
 
-class _StickyNotchClipper extends CustomClipper<Path> {
-  const _StickyNotchClipper({required this.rtl});
+  // ─────────────────────────────────────────────
+  // Apple-inspired volume button
+  // ─────────────────────────────────────────────
 
-  final bool rtl;
+  Widget _buildVolumeButton(
+    BuildContext context,
+    bool reducedMotion,
+  ) {
+    final isDark =
+        Theme.of(context).brightness == Brightness.dark;
 
-  @override
-  Path getClip(Size size) {
-    final width = size.width;
-    final height = size.height;
-    final edge = rtl ? 0.0 : width;
-    final sign = rtl ? 1.0 : -1.0;
-    final point = (double x, double y) => Offset(edge + sign * x, y);
-    final path = Path()
-      ..moveTo(edge, 0)
-      ..lineTo(edge, height)
-      ..cubicTo(
-        point(5, height).dx,
-        height,
-        point(6, height - 10).dx,
-        height - 10,
-        point(18, height - 15).dx,
-        height - 15,
-      )
-      ..cubicTo(
-        point(38, height - 19).dx,
-        height - 19,
-        point(44, height * .68).dx,
-        height * .68,
-        point(44, height * .5).dx,
-        height * .5,
-      )
-      ..cubicTo(
-        point(44, height * .32).dx,
-        height * .32,
-        point(38, 19).dx,
-        19,
-        point(18, 15).dx,
-        15,
-      )
-      ..cubicTo(
-        point(6, 10).dx,
-        10,
-        point(5, 0).dx,
-        0,
-        edge,
-        0,
-      )
-      ..close();
-    return path;
-  }
+    final active = _pressed || _dragging;
 
-  @override
-  bool shouldReclip(covariant _StickyNotchClipper oldClipper) =>
-      oldClipper.rtl != rtl;
-}
+    final duration = reducedMotion
+        ? Duration.zero
+        : Duration(
+            milliseconds: active ? 110 : 260,
+          );
 
-class _StickyNotchPainter extends CustomPainter {
-  const _StickyNotchPainter({
-    required this.primary,
-    required this.light,
-    required this.rtl,
-  });
+    // ───────────────────────────────────────────
+    // Background colors
+    // Almost opaque, without any backdrop blur.
+    // ───────────────────────────────────────────
 
-  final Color primary;
-  final bool light;
-  final bool rtl;
+    final backgroundTop = isDark
+        ? const Color(0xF529292C)
+        : const Color(0xF8FFFFFF);
 
-  @override
-  void paint(Canvas canvas, Size size) {
-    final path = _StickyNotchClipper(rtl: rtl).getClip(size);
-    final rect = Offset.zero & size;
+    final backgroundBottom = isDark
+        ? const Color(0xF51D1D20)
+        : const Color(0xF5F2F2F5);
 
-    canvas.drawPath(
-      path,
-      Paint()
-        ..style = PaintingStyle.stroke
-        ..strokeWidth = .85
-        ..shader = ui.Gradient.linear(
-          rect.topRight,
-          rect.bottomLeft,
-          [
-            Colors.white.withValues(alpha: light ? .40 : .22),
-            primary.withValues(alpha: light ? .18 : .24),
-            Colors.white.withValues(alpha: light ? .22 : .12),
+    final pressedBackgroundTop = isDark
+        ? const Color(0xFA353538)
+        : const Color(0xFAF0F0F3);
+
+    final pressedBackgroundBottom = isDark
+        ? const Color(0xFA29292C)
+        : const Color(0xFAE8E8ED);
+
+    // ───────────────────────────────────────────
+    // Border
+    // ───────────────────────────────────────────
+
+    final borderColor = isDark
+        ? Colors.white.withValues(
+            alpha: active ? .19 : .115,
+          )
+        : Colors.black.withValues(
+            alpha: active ? .105 : .065,
+          );
+
+    // ───────────────────────────────────────────
+    // Icon
+    // ───────────────────────────────────────────
+
+    final iconColor = isDark
+        ? const Color(0xFFE5E5EA)
+        : const Color(0xFF3A3A3C);
+
+    // ───────────────────────────────────────────
+    // Drag indicator
+    // ───────────────────────────────────────────
+
+    final indicatorColor = isDark
+        ? Colors.white.withValues(
+            alpha: _dragging ? .65 : .26,
+          )
+        : Colors.black.withValues(
+            alpha: _dragging ? .42 : .20,
+          );
+
+    return AnimatedScale(
+      scale: reducedMotion
+          ? 1
+          : _pressed
+              ? .93
+              : _dragging
+                  ? 1.045
+                  : 1,
+      duration: duration,
+      curve: Curves.easeOutCubic,
+      child: AnimatedContainer(
+        duration: duration,
+        curve: Curves.easeOutCubic,
+        width: _buttonWidth,
+        height: _buttonHeight,
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(
+            _cornerRadius,
+          ),
+
+          // Subtle solid-looking gradient.
+          gradient: LinearGradient(
+            begin: Alignment.topCenter,
+            end: Alignment.bottomCenter,
+            colors: [
+              active
+                  ? pressedBackgroundTop
+                  : backgroundTop,
+              active
+                  ? pressedBackgroundBottom
+                  : backgroundBottom,
+            ],
+          ),
+
+          // Thin and delicate outline.
+          border: Border.all(
+            color: borderColor,
+            width: .7,
+          ),
+
+          // Soft exterior shadow only.
+          // Does not blur the content behind the button.
+          boxShadow: [
+            BoxShadow(
+              color: Colors.black.withValues(
+                alpha: isDark
+                    ? (_dragging ? .28 : .18)
+                    : (_dragging ? .12 : .065),
+              ),
+              blurRadius: _dragging ? 12 : 8,
+              offset: Offset(
+                0,
+                _dragging ? 4 : 2,
+              ),
+              spreadRadius: -2,
+            ),
+            BoxShadow(
+              color: Colors.black.withValues(
+                alpha: isDark ? .10 : .035,
+              ),
+              blurRadius: 2,
+              offset: const Offset(0, 1),
+            ),
           ],
-          const [0, .53, 1],
         ),
-    );
+        child: Stack(
+          alignment: Alignment.center,
+          children: [
+            // ───────────────────────────────────
+            // Delicate top-edge highlight
+            // ───────────────────────────────────
 
-    final direction = rtl ? 1.0 : -1.0;
-    final edge = rtl ? 0.0 : size.width;
-    final highlight = Path()
-      ..moveTo(edge + direction * 4, 7)
-      ..cubicTo(
-        edge + direction * 12,
-        8,
-        edge + direction * 14,
-        17,
-        edge + direction * 30,
-        20,
-      );
-    canvas.drawPath(
-      highlight,
-      Paint()
-        ..style = PaintingStyle.stroke
-        ..strokeCap = StrokeCap.round
-        ..strokeWidth = .9
-        ..color = Colors.white.withValues(alpha: light ? .26 : .14),
+            Positioned(
+              top: .8,
+              left: 8,
+              right: 8,
+              child: IgnorePointer(
+                child: Container(
+                  height: .7,
+                  decoration: BoxDecoration(
+                    borderRadius:
+                        BorderRadius.circular(10),
+                    gradient: LinearGradient(
+                      colors: [
+                        Colors.transparent,
+                        Colors.white.withValues(
+                          alpha: isDark ? .15 : .85,
+                        ),
+                        Colors.transparent,
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+            ),
+
+            // ───────────────────────────────────
+            // Main content
+            // ───────────────────────────────────
+
+            Column(
+              mainAxisSize: MainAxisSize.min,
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                const SizedBox(height: 2),
+
+                // Volume icon
+                AnimatedScale(
+                  scale: _pressed && !reducedMotion
+                      ? .93
+                      : 1,
+                  duration: duration,
+                  curve: Curves.easeOutCubic,
+                  child: Icon(
+                    Icons.volume_up_rounded,
+                    size: _iconSize,
+                    color: iconColor,
+                  ),
+                ),
+
+                const SizedBox(height: 6),
+
+                // Small drag handle
+                AnimatedContainer(
+                  duration: duration,
+                  curve: Curves.easeOutCubic,
+                  width: _dragging ? 13 : 10,
+                  height: 2,
+                  decoration: BoxDecoration(
+                    color: indicatorColor,
+                    borderRadius:
+                        BorderRadius.circular(10),
+                  ),
+                ),
+              ],
+            ),
+          ],
+        ),
+      ),
     );
   }
-
-  @override
-  bool shouldRepaint(covariant _StickyNotchPainter oldDelegate) =>
-      oldDelegate.primary != primary ||
-      oldDelegate.light != light ||
-      oldDelegate.rtl != rtl;
 }
