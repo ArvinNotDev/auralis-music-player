@@ -19,7 +19,7 @@ class _NotchStyle {
   // Geometry
   static const double touchWidth = 52;
   static const double height = 94;
-  static const double depth = 40;
+  static const double depth = 25;
 
   static const double shoulderHeight = 20;
   static const double shoulderWidth = 16;
