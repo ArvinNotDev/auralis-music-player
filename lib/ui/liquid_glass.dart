@@ -102,7 +102,7 @@ class Glass extends StatelessWidget {
     this.radius = 24,
     this.elevation = false,
     this.blur = false,
-    this.blurSigma = 2.0,
+    this.blurSigma = 1.5,
     this.accented = false,
     this.clipContent = true,
     this.backdropKey,
