@@ -10,206 +10,100 @@ const MethodChannel _systemVolumeChannel = MethodChannel(
   'dev.auralis.auralis/system_volume',
 );
 
-final ValueNotifier<double> _systemVolumeOffset =
-    ValueNotifier<double>(0);
-
-// ═══════════════════════════════════════════════════════════
-//                     NOTCH SETTINGS
-// ═══════════════════════════════════════════════════════════
-//
-// تمام تنظیمات ظاهری ناچ از این قسمت قابل تغییر هستند.
-//
-// ═══════════════════════════════════════════════════════════
+// Preserve the dragged position when the button is rebuilt or reinserted.
+final ValueNotifier<double> _systemVolumeOffset = ValueNotifier<double>(0);
 
 class _NotchStyle {
   const _NotchStyle._();
 
-  // ─────────────────────────────────────────────
-  // Size
-  // ─────────────────────────────────────────────
-
-  /// Width of the invisible touch area.
+  // Geometry
   static const double touchWidth = 52;
+  static const double height = 94;
+  static const double depth = 40;
 
-  /// Total height of the notch.
-  static const double height = 86;
+  static const double shoulderHeight = 20;
+  static const double shoulderWidth = 16;
 
-  /// How far the notch extends into the screen.
-  static const double depth = 39;
+  static const double roundness = .64;
+  static const double edgeCurve = .68;
 
-  // ─────────────────────────────────────────────
-  // U Shape
-  // ─────────────────────────────────────────────
-
-  /// Height of the upper and lower transitions.
-  static const double shoulderHeight = 14;
-
-  /// Width of the curved connection to the screen edge.
-  static const double shoulderWidth = 12;
-
-  /// Roundness of the outer U-shaped body.
-  /// Recommended range: 0.35 - 0.85
-  static const double roundness = .60;
-
-  /// Smoothness of the connection to the screen edge.
-  /// Recommended range: 0.20 - 0.85
-  static const double edgeCurve = .55;
-
-  // ─────────────────────────────────────────────
   // Position
-  // ─────────────────────────────────────────────
-
-  /// Initial distance from the bottom.
   static const double bottomSpacing = 96;
-
-  /// Minimum distance from the top while dragging.
   static const double topSpacing = 16;
-
-  /// Minimum distance from the bottom while dragging.
   static const double minBottomSpacing = 16;
 
-  // ─────────────────────────────────────────────
-  // Background
-  // ─────────────────────────────────────────────
-
-  /// 0.0 = Completely transparent
-  /// 1.0 = Completely opaque
-  static const double darkOpacity = .78;
-  static const double lightOpacity = .80;
-
-  /// Background colors.
-  static const Color darkTop = Color(0xFF303033);
-  static const Color darkCenter = Color(0xFF252528);
-  static const Color darkBottom = Color(0xFF202023);
-
-  static const Color lightTop = Color(0xFFFCFCFD);
-  static const Color lightCenter = Color(0xFFF5F5F7);
-  static const Color lightBottom = Color(0xFFEDEDF0);
-
-  // ─────────────────────────────────────────────
-  // Border
-  // ─────────────────────────────────────────────
-
-  static const double borderWidth = .8;
-
-  static const double darkBorderOpacity = .17;
-  static const double lightBorderOpacity = .11;
-
-  /// Subtle reflection on the upper curve.
-  static const double highlightOpacity = .12;
-
-  // ─────────────────────────────────────────────
-  // Icon
-  // ─────────────────────────────────────────────
+  // Appearance
+  static const double darkOpacity = .73;
+  static const double lightOpacity = .77;
+  static const double borderWidth = .7;
 
   static const double iconSize = 18;
-
-  /// Distance of the icon center from the right edge.
   static const double iconCenterFromEdge = 18;
-
-  static const double iconVerticalOffset = 0;
-
-  static const double darkIconOpacity = .91;
-  static const double lightIconOpacity = .84;
-
-  // ─────────────────────────────────────────────
-  // Drag indicator
-  // ─────────────────────────────────────────────
-
-  static const bool showIndicator = true;
 
   static const double indicatorWidth = 10;
   static const double indicatorHeight = 2;
   static const double indicatorSpacing = 5;
 
-  static const double indicatorOpacity = .32;
-
-  // ─────────────────────────────────────────────
-  // Animation
-  // ─────────────────────────────────────────────
-
+  // Motion
   static const double pressedScale = .92;
   static const double draggingScale = 1.035;
-
-  static const int pressDuration = 110;
-  static const int releaseDuration = 260;
+  static const pressDuration = Duration(milliseconds: 110);
+  static const releaseDuration = Duration(milliseconds: 260);
 }
-
-// ═══════════════════════════════════════════════════════════
-//                  SYSTEM VOLUME BUTTON
-// ═══════════════════════════════════════════════════════════
 
 class SystemVolumeButton extends StatefulWidget {
   const SystemVolumeButton({super.key});
 
   @override
-  State<SystemVolumeButton> createState() =>
-      _SystemVolumeButtonState();
+  State<SystemVolumeButton> createState() => _SystemVolumeButtonState();
 }
 
 class _SystemVolumeButtonState extends State<SystemVolumeButton> {
   bool _opening = false;
   bool _pressed = false;
   bool _dragging = false;
-
-  // ─────────────────────────────────────────────
-  // Native volume controls
-  // ─────────────────────────────────────────────
+  bool _showFocus = false;
 
   Future<void> _showSystemVolume() async {
     if (_opening || _dragging) return;
 
     _opening = true;
-
     try {
-      await _systemVolumeChannel.invokeMethod<bool>(
-        'showSystemVolumeUi',
-      );
+      await _systemVolumeChannel.invokeMethod<bool>('showSystemVolumeUi');
     } on PlatformException catch (error) {
       debugPrint(
-        'Could not show Android volume controls: '
-        '${error.message}',
+        'Could not show Android volume controls: ${error.message}',
       );
     } on MissingPluginException {
-      debugPrint(
-        'Android system-volume bridge is unavailable.',
-      );
+      debugPrint('Android system-volume bridge is unavailable.');
     } finally {
       _opening = false;
     }
   }
 
-  // ─────────────────────────────────────────────
-  // Interaction state
-  // ─────────────────────────────────────────────
-
   void _setPressed(bool value) {
-    if (!mounted || _pressed == value) return;
-
-    setState(() {
-      _pressed = value;
-    });
+    if (_pressed == value) return;
+    setState(() => _pressed = value);
   }
 
   void _setDragging(bool value) {
-    if (!mounted || _dragging == value) return;
-
+    if (_dragging == value && !_pressed) return;
     setState(() {
       _dragging = value;
       _pressed = false;
     });
   }
 
-  // ─────────────────────────────────────────────
-  // Layout
-  // ─────────────────────────────────────────────
+  void _setFocusHighlight(bool value) {
+    if (_showFocus == value) return;
+    setState(() => _showFocus = value);
+  }
 
   @override
   Widget build(BuildContext context) {
-    final reducedMotion = MediaQuery.disableAnimationsOf(context);
-
-    final isDark =
-        Theme.of(context).brightness == Brightness.dark;
+    final theme = Theme.of(context);
+    final reduceMotion = MediaQuery.disableAnimationsOf(context);
+    final label = context.t('Open system volume controls');
 
     return SizedBox(
       width: _NotchStyle.touchWidth,
@@ -217,620 +111,389 @@ class _SystemVolumeButtonState extends State<SystemVolumeButton> {
         builder: (context, constraints) {
           final availableHeight = constraints.hasBoundedHeight
               ? constraints.maxHeight
-              : _NotchStyle.height;
+              : constraints.constrainHeight(_NotchStyle.height);
+          final notchHeight = math.min(_NotchStyle.height, availableHeight);
+          final travel = availableHeight - notchHeight;
 
-          final travel = math.max(
-            0.0,
-            availableHeight - _NotchStyle.height,
-          );
-
-          final minPosition = math.min(
-            _NotchStyle.topSpacing,
-            travel,
-          );
-
-          final maxPosition = math.max(
-            minPosition,
-            travel - _NotchStyle.minBottomSpacing,
-          );
-
-          final initialPosition =
-              (travel - _NotchStyle.bottomSpacing)
-                  .clamp(minPosition, maxPosition)
-                  .toDouble();
+          final minPosition = math.min(_NotchStyle.topSpacing, travel / 2);
+          final maxPosition = travel -
+              math.min(_NotchStyle.minBottomSpacing, travel / 2);
 
           double clampPosition(double value) {
-            return value
-                .clamp(minPosition, maxPosition)
-                .toDouble();
+            return value.clamp(minPosition, maxPosition).toDouble();
           }
 
-          return ValueListenableBuilder<double>(
-            valueListenable: _systemVolumeOffset,
-            builder: (context, offset, child) {
-              final position = clampPosition(
-                initialPosition + offset,
-              );
+          final initialPosition = clampPosition(
+            travel - _NotchStyle.bottomSpacing,
+          );
+          final canDrag = maxPosition > minPosition;
 
-              return Align(
-                alignment: Alignment.topRight,
-                child: Transform.translate(
-                  offset: Offset(0, position),
-                  child: Semantics(
-                    button: true,
-                    label: context.t(
-                      'Open system volume controls',
-                    ),
+          return SizedBox(
+            height: availableHeight,
+            child: ValueListenableBuilder<double>(
+              valueListenable: _systemVolumeOffset,
+
+              // A drag only translates this child; it doesn't rebuild it.
+              child: FocusableActionDetector(
+                mouseCursor: SystemMouseCursors.click,
+                onShowFocusHighlight: _setFocusHighlight,
+                shortcuts: const <ShortcutActivator, Intent>{
+                  SingleActivator(LogicalKeyboardKey.enter): ActivateIntent(),
+                  SingleActivator(LogicalKeyboardKey.space): ActivateIntent(),
+                },
+                actions: <Type, Action<Intent>>{
+                  ActivateIntent: CallbackAction<ActivateIntent>(
+                    onInvoke: (_) {
+                      _showSystemVolume();
+                      return null;
+                    },
+                  ),
+                },
+                child: Semantics(
+                  button: true,
+                  label: label,
+                  onTap: _showSystemVolume,
+                  child: GestureDetector(
+                    behavior: HitTestBehavior.opaque,
+                    excludeFromSemantics: true,
                     onTap: _showSystemVolume,
-                    child: GestureDetector(
-                      behavior: HitTestBehavior.opaque,
-                      excludeFromSemantics: true,
-
-                      // ───────────────────────────
-                      // Tap
-                      // ───────────────────────────
-
-                      onTap: _showSystemVolume,
-
-                      onTapDown: (_) {
-                        _setPressed(true);
-                      },
-
-                      onTapUp: (_) {
-                        _setPressed(false);
-                      },
-
-                      onTapCancel: () {
-                        _setPressed(false);
-                      },
-
-                      // ───────────────────────────
-                      // Vertical dragging
-                      // ───────────────────────────
-
-                      onVerticalDragStart: (_) {
-                        _setDragging(true);
-                      },
-
-                      onVerticalDragUpdate: (details) {
-                        if (travel <= 0) return;
-
-                        final currentPosition = clampPosition(
-                          initialPosition +
-                              _systemVolumeOffset.value,
-                        );
-
-                        final nextPosition = clampPosition(
-                          currentPosition + details.delta.dy,
-                        );
-
-                        _systemVolumeOffset.value =
-                            nextPosition - initialPosition;
-                      },
-
-                      onVerticalDragEnd: (_) {
-                        _setDragging(false);
-                      },
-
-                      onVerticalDragCancel: () {
-                        _setDragging(false);
-                      },
-
-                      child: _buildNotch(
-                        isDark: isDark,
-                        reducedMotion: reducedMotion,
+                    onTapDown: (_) => _setPressed(true),
+                    onTapUp: (_) => _setPressed(false),
+                    onTapCancel: () => _setPressed(false),
+                    onVerticalDragStart:
+                        canDrag ? (_) => _setDragging(true) : null,
+                    onVerticalDragUpdate: canDrag
+                        ? (details) {
+                            final currentPosition = clampPosition(
+                              initialPosition + _systemVolumeOffset.value,
+                            );
+                            final nextPosition = clampPosition(
+                              currentPosition + details.delta.dy,
+                            );
+                            if (nextPosition != currentPosition) {
+                              _systemVolumeOffset.value =
+                                  nextPosition - initialPosition;
+                            }
+                          }
+                        : null,
+                    onVerticalDragEnd:
+                        canDrag ? (_) => _setDragging(false) : null,
+                    onVerticalDragCancel:
+                        canDrag ? () => _setDragging(false) : null,
+                    child: RepaintBoundary(
+                      child: SizedBox(
+                        width: _NotchStyle.touchWidth,
+                        height: notchHeight,
+                        child: _NotchFace(
+                          colors: theme.colorScheme,
+                          isDark: theme.brightness == Brightness.dark,
+                          reduceMotion: reduceMotion,
+                          pressed: _pressed,
+                          dragging: _dragging,
+                          focused: _showFocus,
+                        ),
                       ),
                     ),
                   ),
                 ),
-              );
-            },
-          );
-        },
-      ),
-    );
-  }
-
-  // ─────────────────────────────────────────────
-  // Notch appearance
-  // ─────────────────────────────────────────────
-
-  Widget _buildNotch({
-    required bool isDark,
-    required bool reducedMotion,
-  }) {
-    final active = _pressed || _dragging;
-
-    final duration = reducedMotion
-        ? Duration.zero
-        : Duration(
-            milliseconds: active
-                ? _NotchStyle.pressDuration
-                : _NotchStyle.releaseDuration,
-          );
-
-    final scale = reducedMotion
-        ? 1.0
-        : _pressed
-            ? _NotchStyle.pressedScale
-            : _dragging
-                ? _NotchStyle.draggingScale
-                : 1.0;
-
-    return SizedBox(
-      width: _NotchStyle.touchWidth,
-      height: _NotchStyle.height,
-      child: TweenAnimationBuilder<double>(
-        tween: Tween<double>(
-          begin: 1,
-          end: scale,
-        ),
-        duration: duration,
-        curve: Curves.easeOutCubic,
-        builder: (context, currentScale, child) {
-          return Transform.scale(
-            scaleX: currentScale,
-            scaleY: 1,
-            alignment: Alignment.centerRight,
-            child: child,
-          );
-        },
-        child: TweenAnimationBuilder<double>(
-          tween: Tween<double>(
-            begin: 0,
-            end: active ? 1 : 0,
-          ),
-          duration: duration,
-          curve: Curves.easeOutCubic,
-          builder: (context, interaction, child) {
-            return CustomPaint(
-              painter: _VolumeNotchPainter(
-                isDark: isDark,
-                interaction: interaction,
               ),
-              child: child,
-            );
-          },
-          child: _buildContent(
-            isDark: isDark,
-            reducedMotion: reducedMotion,
-            duration: duration,
-          ),
-        ),
-      ),
-    );
-  }
+              builder: (context, offset, child) {
+                final position = clampPosition(initialPosition + offset);
 
-  // ─────────────────────────────────────────────
-  // Icon and drag indicator
-  // ─────────────────────────────────────────────
-
-  Widget _buildContent({
-    required bool isDark,
-    required bool reducedMotion,
-    required Duration duration,
-  }) {
-    final iconColor = isDark
-        ? Colors.white.withValues(
-            alpha: _NotchStyle.darkIconOpacity,
-          )
-        : const Color(0xFF1C1C1E).withValues(
-            alpha: _NotchStyle.lightIconOpacity,
-          );
-
-    final indicatorColor = isDark
-        ? Colors.white.withValues(
-            alpha: _dragging
-                ? .60
-                : _NotchStyle.indicatorOpacity,
-          )
-        : Colors.black.withValues(
-            alpha: _dragging
-                ? .45
-                : _NotchStyle.indicatorOpacity * .75,
-          );
-
-    return Stack(
-      fit: StackFit.expand,
-      children: [
-        Positioned(
-          right: 0,
-          top: 0,
-          bottom: 0,
-          width: _NotchStyle.iconCenterFromEdge * 2,
-          child: Center(
-            child: Transform.translate(
-              offset: const Offset(
-                0,
-                _NotchStyle.iconVerticalOffset,
-              ),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  // Volume icon
-                  AnimatedScale(
-                    scale: _pressed && !reducedMotion
-                        ? .92
-                        : 1,
-                    duration: duration,
-                    curve: Curves.easeOutCubic,
-                    child: Icon(
-                      Icons.volume_up_rounded,
-                      size: _NotchStyle.iconSize,
-                      color: iconColor,
-                      textDirection: TextDirection.ltr,
-                    ),
+                // Keep this on the physical right edge, including in RTL.
+                return Align(
+                  alignment: Alignment.topRight,
+                  child: Transform.translate(
+                    offset: Offset(0, position),
+                    child: child,
                   ),
-
-                  // Small drag handle
-                  if (_NotchStyle.showIndicator) ...[
-                    const SizedBox(
-                      height: _NotchStyle.indicatorSpacing,
-                    ),
-                    AnimatedContainer(
-                      duration: duration,
-                      curve: Curves.easeOutCubic,
-                      width: _dragging
-                          ? _NotchStyle.indicatorWidth + 3
-                          : _NotchStyle.indicatorWidth,
-                      height: _NotchStyle.indicatorHeight,
-                      decoration: BoxDecoration(
-                        color: indicatorColor,
-                        borderRadius:
-                            BorderRadius.circular(10),
-                      ),
-                    ),
-                  ],
-                ],
-              ),
+                );
+              },
             ),
-          ),
-        ),
-      ],
+          );
+        },
+      ),
     );
   }
 }
 
-// ═══════════════════════════════════════════════════════════
-//                        U SHAPE PATH
-// ═══════════════════════════════════════════════════════════
-//
-// Creates a smooth, symmetrical U-shaped notch attached
-// directly to the right edge of the screen.
-//
-// The open path is used for the outer border.
-// The closed path is used for the background.
-//
-// ═══════════════════════════════════════════════════════════
+class _NotchFace extends StatelessWidget {
+  const _NotchFace({
+    required this.colors,
+    required this.isDark,
+    required this.reduceMotion,
+    required this.pressed,
+    required this.dragging,
+    required this.focused,
+  });
+
+  final ColorScheme colors;
+  final bool isDark;
+  final bool reduceMotion;
+  final bool pressed;
+  final bool dragging;
+  final bool focused;
+
+  @override
+  Widget build(BuildContext context) {
+    final duration = reduceMotion
+        ? Duration.zero
+        : (pressed || dragging)
+            ? _NotchStyle.pressDuration
+            : _NotchStyle.releaseDuration;
+
+    // One tween drives the shell, icon, and grip together.
+    // dx = press progress; dy = drag progress.
+    return TweenAnimationBuilder<Offset>(
+      tween: Tween<Offset>(
+        begin: Offset.zero,
+        end: Offset(pressed ? 1.0 : 0.0, dragging ? 1.0 : 0.0),
+      ),
+      duration: duration,
+      curve: Curves.easeOutCubic,
+
+      // Reuse the painted geometry while the animation runs.
+      child: RepaintBoundary(
+        child: CustomPaint(
+          painter: _VolumeNotchPainter(
+            colors: colors,
+            isDark: isDark,
+            focused: focused,
+          ),
+          child: const SizedBox.expand(),
+        ),
+      ),
+      builder: (context, motion, body) {
+        final press = motion.dx;
+        final drag = motion.dy;
+        final active = math.max(press, drag);
+
+        final scaleX = reduceMotion
+            ? 1.0
+            : 1.0 +
+                (_NotchStyle.pressedScale - 1.0) * press +
+                (_NotchStyle.draggingScale - 1.0) * drag;
+
+        final iconColor = Color.lerp(
+          colors.onSurface,
+          colors.primary,
+          focused ? .72 : active * .72,
+        )!;
+
+        final gripColor = Color.lerp(
+          colors.onSurfaceVariant.withValues(alpha: isDark ? .44 : .38),
+          colors.primary.withValues(alpha: .92),
+          focused ? 1.0 : math.max(drag, press * .5),
+        )!;
+
+        return Transform.scale(
+          scaleX: scaleX,
+          scaleY: 1.0,
+          alignment: Alignment.centerRight,
+          child: Stack(
+            fit: StackFit.expand,
+            children: [
+              body!,
+              Positioned(
+                right: 0,
+                top: 0,
+                bottom: 0,
+                width: _NotchStyle.iconCenterFromEdge * 2,
+                child: Center(
+                  child: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: SizedBox(
+                      width: 28,
+                      height: 46,
+                      child: Stack(
+                        alignment: Alignment.center,
+                        children: [
+                          Transform.scale(
+                            scale: reduceMotion ? 1.0 : 1.0 - press * .08,
+                            child: Icon(
+                              Icons.volume_up_rounded,
+                              size: _NotchStyle.iconSize,
+                              color: iconColor,
+                              textDirection: TextDirection.ltr,
+                            ),
+                          ),
+                          Transform.translate(
+                            offset: const Offset(
+                              0,
+                              _NotchStyle.iconSize / 2 +
+                                  _NotchStyle.indicatorSpacing +
+                                  _NotchStyle.indicatorHeight / 2,
+                            ),
+                            child: DecoratedBox(
+                              decoration: BoxDecoration(
+                                color: gripColor,
+                                borderRadius: const BorderRadius.all(
+                                  Radius.circular(10),
+                                ),
+                              ),
+                              child: SizedBox(
+                                width: _NotchStyle.indicatorWidth + drag * 3,
+                                height: _NotchStyle.indicatorHeight,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ],
+          ),
+        );
+      },
+    );
+  }
+}
 
 class _VolumeNotchPath {
   const _VolumeNotchPath._();
 
-  static Path create(
-    Size size, {
-    bool close = true,
-  }) {
+  static Path create(Size size) {
     final right = size.width;
     final height = size.height;
     final centerY = height / 2;
 
-    final depth = _NotchStyle.depth
-        .clamp(0.0, size.width)
-        .toDouble();
-
-    final shoulderHeight = _NotchStyle.shoulderHeight
-        .clamp(0.0, centerY * .85)
-        .toDouble();
-
-    final shoulderWidth = _NotchStyle.shoulderWidth
-        .clamp(0.0, depth * .85)
-        .toDouble();
-
-    final roundness = _NotchStyle.roundness
-        .clamp(.05, 1.0)
-        .toDouble();
-
-    final edgeCurve = _NotchStyle.edgeCurve
-        .clamp(.05, .95)
-        .toDouble();
-
-    final bodyWidth = depth - shoulderWidth;
-    final bodyHeight = centerY - shoulderHeight;
+    final depth = math.min(_NotchStyle.depth, right);
+    final shoulderHeight = math.min(
+      _NotchStyle.shoulderHeight,
+      centerY * .85,
+    );
+    final shoulderWidth = math.min(
+      _NotchStyle.shoulderWidth,
+      depth * .85,
+    );
 
     final left = right - depth;
     final shoulderX = right - shoulderWidth;
 
-    final bodyControlX = bodyWidth * roundness;
-    final bodyControlY = bodyHeight * roundness;
+    final bodyControlX = (depth - shoulderWidth) * _NotchStyle.roundness;
+    final bodyControlY =
+        (centerY - shoulderHeight) * _NotchStyle.roundness;
 
-    final shoulderControlX = shoulderWidth * edgeCurve;
-    final shoulderControlY = shoulderHeight * edgeCurve;
+    final edgeControlX = shoulderWidth * _NotchStyle.edgeCurve;
+    final edgeControlY = shoulderHeight * _NotchStyle.edgeCurve;
+    final lowerShoulder = height - shoulderHeight;
 
-    final path = Path();
-
-    // ───────────────────────────────────────────
-    // Start at the top-right screen edge.
-    // ───────────────────────────────────────────
-
-    path.moveTo(right, 0);
-
-    // ───────────────────────────────────────────
-    // Upper screen-edge transition.
-    // ───────────────────────────────────────────
-
-    path.cubicTo(
-      right,
-      shoulderControlY,
-      shoulderX + shoulderControlX,
-      shoulderHeight,
-      shoulderX,
-      shoulderHeight,
-    );
-
-    // ───────────────────────────────────────────
-    // Upper half of the U.
-    // ───────────────────────────────────────────
-
-    path.cubicTo(
-      shoulderX - bodyControlX,
-      shoulderHeight,
-      left,
-      centerY - bodyControlY,
-      left,
-      centerY,
-    );
-
-    // ───────────────────────────────────────────
-    // Lower half of the U.
-    // ───────────────────────────────────────────
-
-    path.cubicTo(
-      left,
-      centerY + bodyControlY,
-      shoulderX - bodyControlX,
-      height - shoulderHeight,
-      shoulderX,
-      height - shoulderHeight,
-    );
-
-    // ───────────────────────────────────────────
-    // Lower screen-edge transition.
-    // ───────────────────────────────────────────
-
-    path.cubicTo(
-      shoulderX + shoulderControlX,
-      height - shoulderHeight,
-      right,
-      height - shoulderControlY,
-      right,
-      height,
-    );
-
-    if (close) {
-      path.close();
-    }
-
-    return path;
+    // Fill implicitly closes the path. The stroke stays open, so there is
+    // no visible straight border against the screen edge.
+    return Path()
+      ..moveTo(right, 0)
+      ..cubicTo(
+        right,
+        edgeControlY,
+        shoulderX + edgeControlX,
+        shoulderHeight,
+        shoulderX,
+        shoulderHeight,
+      )
+      ..cubicTo(
+        shoulderX - bodyControlX,
+        shoulderHeight,
+        left,
+        centerY - bodyControlY,
+        left,
+        centerY,
+      )
+      ..cubicTo(
+        left,
+        centerY + bodyControlY,
+        shoulderX - bodyControlX,
+        lowerShoulder,
+        shoulderX,
+        lowerShoulder,
+      )
+      ..cubicTo(
+        shoulderX + edgeControlX,
+        lowerShoulder,
+        right,
+        height - edgeControlY,
+        right,
+        height,
+      );
   }
 }
 
-// ═══════════════════════════════════════════════════════════
-//                      NOTCH PAINTER
-// ═══════════════════════════════════════════════════════════
-//
-// Semi-transparent background.
-// No BackdropFilter.
-// No background blur.
-// No heavy shadows.
-//
-// ═══════════════════════════════════════════════════════════
-
 class _VolumeNotchPainter extends CustomPainter {
   const _VolumeNotchPainter({
+    required this.colors,
     required this.isDark,
-    required this.interaction,
+    required this.focused,
   });
 
+  final ColorScheme colors;
   final bool isDark;
-  final double interaction;
+  final bool focused;
 
   @override
   void paint(Canvas canvas, Size size) {
     if (size.isEmpty) return;
 
-    final backgroundPath = _VolumeNotchPath.create(size);
+    final path = _VolumeNotchPath.create(size);
+    final top = Offset(size.width / 2, 0);
+    final bottom = Offset(size.width / 2, size.height);
+    final opacity = isDark ? _NotchStyle.darkOpacity : _NotchStyle.lightOpacity;
 
-    final borderPath = _VolumeNotchPath.create(
-      size,
-      close: false,
+    final topColor = Color.alphaBlend(
+      colors.primary.withValues(alpha: isDark ? .12 : .07),
+      colors.surfaceContainerHighest,
+    );
+    final bottomColor = Color.alphaBlend(
+      colors.primary.withValues(alpha: isDark ? .05 : .035),
+      colors.surfaceContainerLow,
     );
 
-    final rect = Offset.zero & size;
-
-    final baseOpacity = isDark
-        ? _NotchStyle.darkOpacity
-        : _NotchStyle.lightOpacity;
-
-    final opacity = (baseOpacity + interaction * .09)
-        .clamp(0.0, 1.0)
-        .toDouble();
-
-    final topColor = isDark
-        ? _NotchStyle.darkTop
-        : _NotchStyle.lightTop;
-
-    final centerColor = isDark
-        ? _NotchStyle.darkCenter
-        : _NotchStyle.lightCenter;
-
-    final bottomColor = isDark
-        ? _NotchStyle.darkBottom
-        : _NotchStyle.lightBottom;
-
-    // ───────────────────────────────────────────
-    // Background
-    // ───────────────────────────────────────────
-
-    final backgroundPaint = Paint()
+    final fill = Paint()
       ..isAntiAlias = true
       ..style = PaintingStyle.fill
       ..shader = ui.Gradient.linear(
-        rect.topCenter,
-        rect.bottomCenter,
+        top,
+        bottom,
         [
-          topColor.withValues(
-            alpha: (opacity + .025)
-                .clamp(0.0, 1.0)
-                .toDouble(),
-          ),
-          centerColor.withValues(
-            alpha: opacity,
-          ),
-          bottomColor.withValues(
-            alpha: (opacity + .015)
-                .clamp(0.0, 1.0)
-                .toDouble(),
-          ),
+          topColor.withValues(alpha: opacity),
+          colors.surfaceContainer.withValues(alpha: opacity),
+          bottomColor.withValues(alpha: opacity),
         ],
-        const [
-          0,
-          .48,
-          1,
-        ],
+        const [0.0, .48, 1.0],
       );
 
-    canvas.drawPath(
-      backgroundPath,
-      backgroundPaint,
-    );
+    final rimColor = focused ? colors.primary : colors.outline;
+    final reflection = focused
+        ? colors.primary
+        : Color.lerp(colors.outline, colors.onSurface, .32)!;
 
-    // ───────────────────────────────────────────
-    // Interaction tint
-    // ───────────────────────────────────────────
-
-    if (interaction > 0) {
-      final interactionPaint = Paint()
-        ..isAntiAlias = true
-        ..style = PaintingStyle.fill
-        ..color = isDark
-            ? Colors.white.withValues(
-                alpha: interaction * .055,
-              )
-            : Colors.black.withValues(
-                alpha: interaction * .035,
-              );
-
-      canvas.drawPath(
-        backgroundPath,
-        interactionPaint,
-      );
-    }
-
-    // ───────────────────────────────────────────
-    // Delicate outer border
-    // ───────────────────────────────────────────
-
-    final borderOpacity = isDark
-        ? _NotchStyle.darkBorderOpacity
-        : _NotchStyle.lightBorderOpacity;
-
-    final borderColor = isDark
-        ? Colors.white
-        : const Color(0xFF3A3A3C);
-
-    final borderPaint = Paint()
+    final rim = Paint()
       ..isAntiAlias = true
       ..style = PaintingStyle.stroke
       ..strokeWidth = _NotchStyle.borderWidth
       ..strokeCap = StrokeCap.round
       ..strokeJoin = StrokeJoin.round
       ..shader = ui.Gradient.linear(
-        rect.topRight,
-        rect.bottomRight,
+        top,
+        bottom,
         [
-          borderColor.withValues(alpha: 0),
-          borderColor.withValues(
-            alpha: (borderOpacity * 1.25)
-                .clamp(0.0, 1.0)
-                .toDouble(),
-          ),
-          borderColor.withValues(
-            alpha: borderOpacity,
-          ),
-          borderColor.withValues(
-            alpha: borderOpacity * .68,
-          ),
-          borderColor.withValues(alpha: 0),
+          rimColor.withValues(alpha: 0),
+          reflection.withValues(alpha: focused ? .95 : (isDark ? .48 : .37)),
+          rimColor.withValues(alpha: focused ? .85 : (isDark ? .34 : .29)),
+          rimColor.withValues(alpha: focused ? .62 : .19),
+          rimColor.withValues(alpha: 0),
         ],
-        const [
-          0,
-          .20,
-          .50,
-          .80,
-          1,
-        ],
+        const [0.0, .22, .51, .82, 1.0],
       );
 
-    canvas.drawPath(
-      borderPath,
-      borderPaint,
-    );
-
-    // ───────────────────────────────────────────
-    // Subtle upper-edge reflection
-    // ───────────────────────────────────────────
-
-    if (_NotchStyle.highlightOpacity > 0) {
-      final highlightPaint = Paint()
-        ..isAntiAlias = true
-        ..style = PaintingStyle.stroke
-        ..strokeWidth = .65
-        ..strokeCap = StrokeCap.round
-        ..shader = ui.Gradient.linear(
-          rect.topCenter,
-          rect.center,
-          [
-            Colors.transparent,
-            Colors.white.withValues(
-              alpha: isDark
-                  ? _NotchStyle.highlightOpacity
-                  : .38,
-            ),
-            Colors.transparent,
-          ],
-          const [
-            0,
-            .42,
-            1,
-          ],
-        );
-
-      canvas.save();
-
-      canvas.clipRect(
-        Rect.fromLTWH(
-          0,
-          0,
-          size.width,
-          size.height / 2,
-        ),
-      );
-
-      canvas.drawPath(
-        borderPath,
-        highlightPaint,
-      );
-
-      canvas.restore();
-    }
+    canvas.drawPath(path, fill);
+    canvas.drawPath(path, rim);
   }
 
   @override
-  bool shouldRepaint(
-    covariant _VolumeNotchPainter oldDelegate,
-  ) {
-    return oldDelegate.isDark != isDark ||
-        oldDelegate.interaction != interaction;
+  bool shouldRepaint(covariant _VolumeNotchPainter oldDelegate) {
+    return oldDelegate.colors != colors ||
+        oldDelegate.isDark != isDark ||
+        oldDelegate.focused != focused;
   }
 }
