@@ -15,11 +15,11 @@ Auralis brings your on-device music together in a fast, expressive player. Build
 
 ## Get Auralis
 
-### Auralis 0.2.0
+### Auralis 0.2.1
 
-**[Download the Android ARM64 APK](https://github.com/ArvinNotDev/auralis-music-player/releases/download/v0.2.0/Auralis-0.2.0-arm64-v8a.apk)** · [Release notes](https://github.com/ArvinNotDev/auralis-music-player/releases/tag/v0.2.0)
+**[Download the Android ARM64 APK](https://github.com/ArvinNotDev/auralis-music-player/releases/download/v0.2.1/Auralis-0.2.1-arm64-v8a.apk)** · [Release notes](https://github.com/ArvinNotDev/auralis-music-player/releases/tag/v0.2.1)
 
-This release is built for modern 64-bit ARM Android phones (`arm64-v8a`). Download the APK to your phone, open it, and follow Android's install prompt. If asked, allow your browser or file manager to install apps. Your library and preferences remain on the device when you update the app.
+This release adds three graphics profiles, refined Liquid Glass surfaces, and a more balanced full-screen player layout. It is built for modern 64-bit ARM Android phones (`arm64-v8a`). Download the APK to your phone, open it, and follow Android's install prompt. If asked, allow your browser or file manager to install apps. Your library and preferences remain on the device when you update the app.
 
 ## A look inside
 

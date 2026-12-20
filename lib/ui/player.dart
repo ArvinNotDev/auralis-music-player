@@ -507,7 +507,7 @@ class _PlayerState extends State<_Player> {
                         return Padding(
                           padding: EdgeInsets.fromLTRB(
                             horizontalPadding,
-                            compact ? 12 : 18,
+                            compact ? 20 : 28,
                             horizontalPadding,
                             compact ? 4 : 8,
                           ),
