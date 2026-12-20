@@ -1,5 +1,4 @@
-import 'package:flutter/foundation.dart';
-// ignore: deprecated_member_use
+import 'package:flutter/foundation.dart' show listEquals;
 import 'package:flutter/material.dart';
 
 import '../app/strings.dart';
@@ -8,6 +7,29 @@ import '../music/track.dart';
 import 'components.dart';
 import 'library.dart';
 import 'tracks.dart';
+
+const _pageInset = 20.0;
+const _recentLimit = 12;
+
+const _quickTabs = [
+  CollectionTab.favorites,
+  CollectionTab.added,
+  CollectionTab.played,
+  CollectionTab.playlists,
+  CollectionTab.albums,
+  CollectionTab.artists,
+];
+
+int _artworkSize(
+  BuildContext context,
+  double logicalSize, {
+  required int limit,
+}) {
+  final pixels = logicalSize * MediaQuery.devicePixelRatioOf(context);
+  // Group nearby sizes so small layout changes can reuse decoded artwork.
+  final bucket = (pixels / 32).ceil() * 32;
+  return bucket.clamp(64, limit).toInt();
+}
 
 class HomePage extends StatefulWidget {
   const HomePage({
@@ -18,6 +40,7 @@ class HomePage extends StatefulWidget {
     required this.onSettings,
     super.key,
   });
+
   final AppController app;
   final ValueChanged<CollectionTab> onOpen;
   final VoidCallback onImport;
@@ -30,50 +53,99 @@ class HomePage extends StatefulWidget {
 
 class _HomePageState extends State<HomePage> {
   AppController get app => widget.app;
-  List<Track> _added = const [];
-  List<Track> _most = const [];
-  List<Track> _recent = const [];
-  List<String> _ids = const [];
-  Map<String, Track> _byId = const {};
-  List<(Track, Object?, Object?)> _snapshot = const [];
 
-  void _refresh() {
-    final tracks = app.tracks;
-    var changed = tracks.length != _snapshot.length;
-    var countsChanged = changed;
-    for (var i = 0; !changed && i < tracks.length; i++) {
-      final previous = _snapshot[i];
-      final track = tracks[i];
-      changed = !identical(previous.$1, track) || previous.$2 != track.importOrder;
-      if (previous.$3 != track.playCount) countsChanged = true;
-    }
-    if (changed) {
-      _byId = {for (final t in tracks) t.id: t};
-      _added = [...tracks]
-        ..sort((a, b) => b.importOrder.compareTo(a.importOrder));
-    }
-    if (changed || countsChanged) {
-      _snapshot = [for (final t in tracks) (t, t.importOrder, t.playCount)];
-      _most = tracks.where((t) => t.playCount > 0).toList()
-        ..sort((a, b) => b.playCount.compareTo(a.playCount));
-    }
-    final ids = app.recentIds;
-    if (changed || !listEquals(_ids, ids)) {
-      _ids = List<String>.of(ids);
-      _recent = ids.map((id) => _byId[id]).whereType<Track>().toList();
+  List<Track> _added = const [];
+  List<Track> _mostPlayed = const [];
+  List<Track> _recent = const [];
+  List<String> _recentIds = const [];
+  Map<String, Track> _tracksById = const {};
+  List<(Track, Object?, int)> _snapshot = const [];
+
+  @override
+  void initState() {
+    super.initState();
+    _refreshCollections();
+    app.addListener(_onAppChanged);
+  }
+
+  @override
+  void didUpdateWidget(covariant HomePage oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (!identical(oldWidget.app, app)) {
+      oldWidget.app.removeListener(_onAppChanged);
+      _refreshCollections();
+      app.addListener(_onAppChanged);
     }
   }
 
   @override
-  Widget build(BuildContext context) => ListenableBuilder(
-    listenable: app,
-    builder: (context, _) => _build(context),
-  );
+  void dispose() {
+    app.removeListener(_onAppChanged);
+    super.dispose();
+  }
 
-  Widget _build(BuildContext context) {
+  void _onAppChanged() {
+    if (_refreshCollections()) {
+      setState(() {});
+    }
+  }
+
+  bool _refreshCollections() {
+    final tracks = app.tracks;
+    var catalogChanged = tracks.length != _snapshot.length;
+    var countsChanged = false;
+
+    for (var i = 0; !catalogChanged && i < tracks.length; i++) {
+      final track = tracks[i];
+      final previous = _snapshot[i];
+      catalogChanged =
+          !identical(previous.$1, track) ||
+          previous.$2 != track.importOrder;
+      if (previous.$3 != track.playCount) {
+        countsChanged = true;
+      }
+    }
+
+    if (catalogChanged) {
+      _tracksById = {for (final track in tracks) track.id: track};
+      _added = List<Track>.of(tracks)
+        ..sort((a, b) {
+          final order = b.importOrder.compareTo(a.importOrder);
+          return order != 0 ? order : a.id.compareTo(b.id);
+        });
+    }
+
+    if (catalogChanged || countsChanged) {
+      _snapshot = [
+        for (final track in tracks) (track, track.importOrder, track.playCount),
+      ];
+      _mostPlayed = tracks.where((track) => track.playCount > 0).toList()
+        ..sort((a, b) {
+          final count = b.playCount.compareTo(a.playCount);
+          if (count != 0) return count;
+          final order = b.importOrder.compareTo(a.importOrder);
+          return order != 0 ? order : a.id.compareTo(b.id);
+        });
+    }
+
+    final ids = app.recentIds;
+    final recentChanged = catalogChanged || !listEquals(_recentIds, ids);
+
+    if (recentChanged) {
+      _recentIds = List<String>.of(ids);
+      _recent = _recentIds
+          .map((id) => _tracksById[id])
+          .whereType<Track>()
+          .toList(growable: false);
+    }
+
+    return catalogChanged || countsChanged || recentChanged;
+  }
+
+  String _greeting(BuildContext context) {
     final now = DateTime.now();
-    final hour = now.hour;
-    final greeting = context.t(switch (hour) {
+
+    return context.t(switch (now.hour) {
       < 4 => 'Late-night listening?',
       4 when now.minute < 30 => 'Late-night listening?',
       < 12 => 'Good morning',
@@ -81,600 +153,577 @@ class _HomePageState extends State<HomePage> {
       < 22 => 'Good evening',
       _ => 'Night owl mode?',
     });
-    _refresh();
-    final recent = _recent;
+  }
+
+  Widget _heading(BuildContext context, CollectionTab tab) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: _pageInset),
+      child: SectionTitle(
+        context.t(tab.label),
+        action: TextButton(
+          onPressed: () => widget.onOpen(tab),
+          child: Text(context.t('See all')),
+        ),
+      ),
+    );
+  }
+
+  void _openShortcut(CollectionTab tab) {
+    if (tab == CollectionTab.playlists) {
+      widget.onPlaylists();
+    } else {
+      widget.onOpen(tab);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
     final added = _added;
-    final most = _most;
+    final mostPlayed = _mostPlayed;
+    final recent = _recent;
+    final featuredQueue = recent.isNotEmpty ? recent : added;
+    final featured = featuredQueue.isEmpty ? null : featuredQueue.first;
+
     return ListView(
-      key: const PageStorageKey('home-scroll'),
+      key: const PageStorageKey<String>('home-scroll'),
       padding: const EdgeInsets.only(bottom: 174),
       children: [
         PageHeader(
-          greeting,
+          _greeting(context),
           eyebrow: context.t('Auralis'),
           actions: [
-            _SettingsAction(onPressed: widget.onSettings),
+            IconButton.filledTonal(
+              tooltip: context.t('Settings'),
+              onPressed: widget.onSettings,
+              icon: const Icon(Icons.settings_outlined),
+            ),
             const SizedBox(width: 8),
           ],
         ),
         Padding(
-          padding: const EdgeInsets.fromLTRB(20, 2, 20, 14),
-          child: _lead(
-            context,
-            recent.isNotEmpty ? recent.first : added.firstOrNull,
-            recent.isNotEmpty ? recent : added,
+          padding: const EdgeInsets.fromLTRB(_pageInset, 2, _pageInset, 20),
+          child: _FeaturedCard(
+            track: featured,
+            onPressed: featured == null
+                ? widget.onImport
+                : () => attempt(
+                    context,
+                    () => app.play(featured, source: featuredQueue),
+                    error: playbackError,
+                  ),
           ),
         ),
         if (recent.isNotEmpty) ...[
           _heading(context, CollectionTab.recent),
-          _recentShelf(context, recent),
+          _RecentShelf(
+            key: ObjectKey(app),
+            app: app,
+            tracks: recent,
+          ),
+          const SizedBox(height: 16),
         ],
         Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 20),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              SectionTitle(context.t('Quick access')),
-              LayoutBuilder(
-                builder: (context, bounds) {
-                  final minTileWidth = 144.0 * (MediaQuery.textScalerOf(context).scale(14) / 14).clamp(1.0, 2.0);
-                  const gap = 10.0;
-                  final columns = ((bounds.maxWidth + gap) / (minTileWidth + gap)).floor().clamp(1, 3).toInt();
-                  final width =
-                      (bounds.maxWidth - gap * (columns - 1)) / columns;
-                  return Wrap(
-                    spacing: gap,
-                    runSpacing: gap,
-                    children: [
-                      for (final item in [
-                        CollectionTab.favorites,
-                        CollectionTab.added,
-                        CollectionTab.played,
-                        CollectionTab.playlists,
-                        CollectionTab.albums,
-                        CollectionTab.artists,
-                      ])
-                        SizedBox(width: width, child: _shortcut(context, item)),
-                    ],
-                  );
-                },
-              ),
-            ],
-          ),
+          padding: const EdgeInsets.symmetric(horizontal: _pageInset),
+          child: _QuickAccess(onOpen: _openShortcut),
         ),
         if (added.isNotEmpty) ...[
-          const SizedBox(height: 8),
+          const SizedBox(height: 16),
           _heading(context, CollectionTab.added),
-          for (final song in added.take(4))
+          for (final track in added.take(4))
             Padding(
-              padding: const EdgeInsets.fromLTRB(20, 0, 20, 3),
-              child: TrackRow(app: app, track: song, source: added),
-            ),
-        ],
-        if (most.isNotEmpty) ...[
-          const SizedBox(height: 8),
-          _heading(context, CollectionTab.played),
-          for (final (index, track) in most.take(3).indexed)
-            withoutTapFeedback(context, Card(
-              elevation: 0,
-              margin: const EdgeInsets.fromLTRB(20, 0, 20, 4),
-              child: ListTile(
-                leading: CircleAvatar(radius: 17, backgroundColor: context.colors.primary.withValues(alpha: .10), child: Text(context.digits(index + 1), style: context.type.titleSmall?.copyWith(color: context.colors.primary, fontWeight: FontWeight.w800))),
-                title: Text(
-                  track.title,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                ),
-                subtitle: Text(
-                  context.artist(track.artist),
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: context.muted,
-                ),
-                trailing: Text(
-                  context.count(
-                    track.playCount,
-                    track.playCount == 1 ? 'play' : 'plays',
-                  ),
-                ),
-                onTap: () => attempt(
-                  context,
-                  () => app.play(track, source: most),
-                  error: playbackError,
+              key: ValueKey<String>('added:${track.id}'),
+              padding: const EdgeInsets.fromLTRB(_pageInset, 0, _pageInset, 4),
+              // Keep row-specific state such as favorites up to date without
+              // rebuilding the header, shortcuts or featured card.
+              child: ListenableBuilder(
+                listenable: app,
+                builder: (context, _) => TrackRow(
+                  app: app,
+                  track: track,
+                  source: added,
                 ),
               ),
-            )),
+            ),
+        ],
+        if (mostPlayed.isNotEmpty) ...[
+          const SizedBox(height: 12),
+          _heading(context, CollectionTab.played),
+          for (final (index, track) in mostPlayed.take(3).indexed)
+            _RankedTrack(
+              key: ValueKey<String>('played:${track.id}'),
+              rank: index + 1,
+              track: track,
+              onTap: () => attempt(
+                context,
+                () => app.play(track, source: mostPlayed),
+                error: playbackError,
+              ),
+            ),
         ],
       ],
     );
   }
+}
 
-  Widget _lead(BuildContext context, Track? song, List<Track> source) => Glass(
-    radius: 31,
-    blur: false,
-    elevation: false,
-    accented: true,
-    child: Stack(
-      children: [
-        PositionedDirectional(
-          top: -42,
-          end: -32,
-          child: IgnorePointer(
-            child: Icon(
-              Icons.album_outlined,
-              size: 225,
-              color: context.colors.primary.withValues(alpha: .17),
+class _FeaturedCard extends StatelessWidget {
+  const _FeaturedCard({
+    required this.track,
+    required this.onPressed,
+  });
+
+  final Track? track;
+  final VoidCallback onPressed;
+
+  @override
+  Widget build(BuildContext context) {
+    final song = track;
+    final colors = context.colors;
+    const coverSize = 64.0;
+
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(24),
+        border: Border.all(color: colors.outlineVariant),
+        gradient: LinearGradient(
+          begin: AlignmentDirectional.topStart,
+          end: AlignmentDirectional.bottomEnd,
+          colors: [
+            Color.alphaBlend(
+              colors.primary.withValues(alpha: .13),
+              colors.surfaceContainerLow,
             ),
-          ),
+            colors.surfaceContainerLow,
+          ],
         ),
-        Padding(
-          padding: const EdgeInsets.all(19),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                context.t(
-                  song == null ? 'Your music, on your terms.' : 'Local library',
-                ),
-                style: context.type.labelLarge?.copyWith(
-                  color: context.colors.onSurfaceVariant,
-                ),
-              ),
-              const SizedBox(height: 12),
-              Row(
-                children: [
-                  if (song != null) ...[
-                    SizedBox.square(
-                      dimension: 65,
-                      child: Artwork(
-                        path: song.artworkPath,
-                        radius: 17,
-                        decodeSize: 210,
-                      ),
-                    ),
-                    const SizedBox(width: 13),
-                  ],
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          song?.title ?? context.t('Your library is waiting'),
-                          style: context.type.headlineSmall,
-                          maxLines: 2,
-                          overflow: TextOverflow.ellipsis,
-                        ),
-                        const SizedBox(height: 4),
-                        Text(
-                          song == null
-                              ? context.t(
-                                  'Discover device music or choose files and folders to build your library.',
-                                )
-                              : context.artist(song.artist),
-                          style: context.muted,
-                          maxLines: song == null ? null : 1,
-                          overflow: song == null ? null : TextOverflow.ellipsis,
-                        ),
-                      ],
-                    ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 14),
-              SizedBox(
-                width: double.infinity,
-                child: LiquidAction.icon(
-                  onPressed: song == null
-                      ? widget.onImport
-                      : () => attempt(
-                          context,
-                          () => app.play(song, source: source),
-                          error: playbackError,
-                        ),
-                  icon: Icon(
-                    song == null
-                        ? Icons.radar_rounded
-                        : Icons.play_arrow_rounded,
-                  ),
-                  label: Text(
-                    context.t(song == null ? 'Find music' : 'Start listening'),
-                    textAlign: TextAlign.center,
-                  ),
-                ),
-              ),
-            ],
-          ),
-        ),
-      ],
-    ),
-  );
-
-  Widget _heading(BuildContext context, CollectionTab tab) => Padding(
-    padding: const EdgeInsets.symmetric(horizontal: 20),
-    child: SectionTitle(
-      context.t(tab.label),
-      action: TextButton(
-        onPressed: () => widget.onOpen(tab),
-        child: Text(context.t('See all')),
       ),
-    ),
-  );
-
-  Widget _shortcut(BuildContext context, CollectionTab item) => DecoratedBox(
-    decoration: BoxDecoration(
-      color: context.colors.surfaceContainerLow,
-      borderRadius: BorderRadius.circular(19),
-      border: Border.all(color: context.colors.onSurface.withValues(alpha: .06)),
-    ),
-    child: LiquidPress(
-      radius: 19,
-      onTap: item == CollectionTab.playlists ? widget.onPlaylists : () => widget.onOpen(item),
       child: Padding(
-        padding: const EdgeInsets.all(10),
-        child: Row(
+        padding: const EdgeInsets.all(16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Container(
-              width: 33,
-              height: 33,
-              decoration: BoxDecoration(
-                color: context.colors.primary.withValues(alpha: .11),
-                borderRadius: BorderRadius.circular(10),
+            Text(
+              context.t(
+                song == null ? 'Your music, on your terms.' : 'Local library',
               ),
-              child: Icon(item.icon, size: 18, color: context.colors.primary),
+              style: context.type.labelLarge?.copyWith(
+                color: colors.primary,
+                fontWeight: FontWeight.w700,
+              ),
             ),
-            const SizedBox(width: 7),
-            Expanded(
-              child: Text(
-                context.t(item.label),
-                style: context.type.labelLarge,
-                maxLines: 2,
-                overflow: TextOverflow.ellipsis,
+            const SizedBox(height: 12),
+            Row(
+              children: [
+                if (song != null) ...[
+                  SizedBox.square(
+                    dimension: coverSize,
+                    child: Artwork(
+                      path: song.artworkPath,
+                      radius: 14,
+                      decodeSize: _artworkSize(context, coverSize, limit: 192),
+                    ),
+                  ),
+                  const SizedBox(width: 12),
+                ],
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        song?.title ?? context.t('Your library is waiting'),
+                        maxLines: song == null ? null : 2,
+                        overflow: song == null ? null : TextOverflow.ellipsis,
+                        style: context.type.titleLarge?.copyWith(
+                          color: colors.onSurface,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                      const SizedBox(height: 4),
+                      Text(
+                        song == null
+                            ? context.t(
+                                'Discover device music or choose files and '
+                                'folders to build your library.',
+                              )
+                            : context.artist(song.artist),
+                        maxLines: song == null ? null : 1,
+                        overflow: song == null ? null : TextOverflow.ellipsis,
+                        style: context.muted,
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 16),
+            SizedBox(
+              width: double.infinity,
+              child: FilledButton.icon(
+                onPressed: onPressed,
+                icon: Icon(
+                  song == null
+                      ? Icons.radar_rounded
+                      : Icons.play_arrow_rounded,
+                ),
+                label: Text(
+                  context.t(song == null ? 'Find music' : 'Start listening'),
+                  textAlign: TextAlign.center,
+                ),
               ),
             ),
           ],
         ),
       ),
-    ),
-  );
-
-  Widget _recentShelf(BuildContext context, List<Track> recent) =>
-      _AnimatedRecentShelf(app: app, tracks: recent);
+    );
+  }
 }
 
-class _AnimatedRecentShelf extends StatefulWidget {
-  const _AnimatedRecentShelf({
+class _QuickAccess extends StatelessWidget {
+  const _QuickAccess({required this.onOpen});
+
+  final ValueChanged<CollectionTab> onOpen;
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        SectionTitle(context.t('Quick access')),
+        LayoutBuilder(
+          builder: (context, constraints) {
+            const gap = 10.0;
+            final scale = (MediaQuery.textScalerOf(context).scale(14) / 14)
+                .clamp(1.0, 2.0)
+                .toDouble();
+            final minWidth = 140 * scale;
+            final columns = ((constraints.maxWidth + gap) / (minWidth + gap))
+                .floor()
+                .clamp(1, 3)
+                .toInt();
+            final width = (constraints.maxWidth - (columns - 1) * gap) / columns;
+
+            return Wrap(
+              spacing: gap,
+              runSpacing: gap,
+              children: [
+                for (final tab in _quickTabs)
+                  SizedBox(
+                    width: width,
+                    child: _ShortcutTile(
+                      tab: tab,
+                      onTap: () => onOpen(tab),
+                    ),
+                  ),
+              ],
+            );
+          },
+        ),
+      ],
+    );
+  }
+}
+
+class _ShortcutTile extends StatelessWidget {
+  const _ShortcutTile({
+    required this.tab,
+    required this.onTap,
+  });
+
+  final CollectionTab tab;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.colors;
+    const radius = BorderRadius.all(Radius.circular(16));
+
+    return Material(
+      color: colors.surfaceContainerLow,
+      shape: RoundedRectangleBorder(
+        borderRadius: radius,
+        side: BorderSide(color: colors.outlineVariant),
+      ),
+      child: InkWell(
+        borderRadius: radius,
+        onTap: onTap,
+        child: Padding(
+          padding: const EdgeInsets.all(10),
+          child: Row(
+            children: [
+              Container(
+                width: 32,
+                height: 32,
+                decoration: BoxDecoration(
+                  color: colors.secondaryContainer,
+                  borderRadius: BorderRadius.circular(10),
+                ),
+                child: Icon(
+                  tab.icon,
+                  size: 18,
+                  color: colors.onSecondaryContainer,
+                ),
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text(
+                  context.t(tab.label),
+                  style: context.type.labelLarge,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _RecentShelf extends StatefulWidget {
+  const _RecentShelf({
     required this.app,
     required this.tracks,
+    super.key,
   });
 
   final AppController app;
   final List<Track> tracks;
 
   @override
-  State<_AnimatedRecentShelf> createState() => _AnimatedRecentShelfState();
+  State<_RecentShelf> createState() => _RecentShelfState();
 }
 
-class _AnimatedRecentShelfState extends State<_AnimatedRecentShelf> {
-  late List<Track> _items = widget.tracks.take(12).toList(growable: false);
+class _RecentShelfState extends State<_RecentShelf> {
+  late final Stream<String?> _mediaIds =
+      widget.app.playback.mediaItem.map((item) => item?.id).distinct();
 
-  static const _motionDuration = Duration(milliseconds: 360);
-  static const _itemGap = 12.0;
-
-  late Stream<String?> _mediaIds = _idsFor(widget.app);
-
-  Stream<String?> _idsFor(AppController app) =>
-      app.playback.mediaItem.map((item) => item?.id).distinct();
+  late final Stream<bool> _playing =
+      widget.app.playback.player.playingStream.distinct();
 
   @override
-  void didUpdateWidget(_AnimatedRecentShelf oldWidget) {
-    super.didUpdateWidget(oldWidget);
-    if (!identical(oldWidget.app, widget.app)) _mediaIds = _idsFor(widget.app);
-    if (identical(oldWidget.tracks, widget.tracks)) return;
-    // Keep keyed cards alive; each card animates only its paint offset.
-    _items = widget.tracks.take(12).toList(growable: false);
-  }
+  Widget build(BuildContext context) {
+    final app = widget.app;
 
-  @override
-  Widget build(BuildContext context) => StreamBuilder<String?>(
-    stream: _mediaIds,
-    initialData: widget.app.playback.mediaItem.value?.id,
-    builder: (context, mediaSnapshot) => StreamBuilder<bool>(
-      stream: widget.app.playback.player.playingStream,
-      initialData: widget.app.playback.player.playing,
-      builder: (context, playingSnapshot) {
-        final currentTrackId = playingSnapshot.data == true
-            ? mediaSnapshot.data
-            : null;
-        final width = (MediaQuery.sizeOf(context).width * .39)
-            .clamp(112.0, 175.0)
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final width = (constraints.maxWidth * .39)
+            .clamp(112.0, 168.0)
             .toDouble();
-        final height = width +
-            64 *
-                MediaQuery.textScalerOf(context)
-                    .scale(1)
-                    .clamp(1.0, 2.0)
-                    .toDouble();
-        final duration = MediaQuery.disableAnimationsOf(context)
-            ? Duration.zero
-            : _motionDuration;
-        final contentWidth = _items.isEmpty
-            ? 0.0
-            : width * _items.length + _itemGap * (_items.length - 1);
+        final scaler = MediaQuery.textScalerOf(context);
+        final textHeight = 1.35 * (scaler.scale(14) + scaler.scale(12));
+        final decodeSize = _artworkSize(context, width, limit: 384);
+        final tracks = widget.tracks;
+        final count = tracks.length > _recentLimit ? _recentLimit : tracks.length;
 
         return SizedBox(
-          height: height,
-          child: SingleChildScrollView(
-            scrollDirection: Axis.horizontal,
-            padding: const EdgeInsets.symmetric(horizontal: 20),
-            child: SizedBox(
-              width: contentWidth,
-              height: height,
-              child: Stack(
-                alignment: AlignmentDirectional.topStart,
-                clipBehavior: Clip.none,
-                children: [
-                  for (final (index, song) in _items.indexed)
-                    _RecentShelfEntry(
-                      key: ValueKey(song.id),
-                      app: widget.app,
-                      song: song,
-                      source: widget.tracks,
-                      isPlaying: currentTrackId == song.id,
-                      targetOffset: index * (width + _itemGap),
-                      width: width,
-                      height: height,
-                      rightToLeft:
-                          Directionality.of(context) == TextDirection.rtl,
-                      motionDuration: duration,
-                    ),
-                ],
-              ),
+          height: width + textHeight.ceilToDouble() + 20,
+          child: StreamBuilder<String?>(
+            stream: _mediaIds,
+            initialData: app.playback.mediaItem.value?.id,
+            builder: (context, media) => StreamBuilder<bool>(
+              stream: _playing,
+              initialData: app.playback.player.playing,
+              builder: (context, playing) {
+                final activeId = playing.data == true ? media.data : null;
+
+                return ListView.builder(
+                  key: const PageStorageKey<String>('home-recent-scroll'),
+                  scrollDirection: Axis.horizontal,
+                  padding: const EdgeInsets.symmetric(horizontal: _pageInset),
+                  itemCount: count,
+                  findChildIndexCallback: (key) {
+                    if (key is! ValueKey<String>) return null;
+                    for (var i = 0; i < count; i++) {
+                      if (tracks[i].id == key.value) return i;
+                    }
+                    return null;
+                  },
+                  itemBuilder: (context, index) {
+                    final track = tracks[index];
+
+                    return Padding(
+                      key: ValueKey<String>(track.id),
+                      padding: EdgeInsetsDirectional.only(
+                        end: index + 1 == count ? 0 : 12,
+                      ),
+                      child: SizedBox(
+                        width: width,
+                        child: _RecentCard(
+                          app: app,
+                          track: track,
+                          source: tracks,
+                          isPlaying: activeId == track.id,
+                          decodeSize: decodeSize,
+                        ),
+                      ),
+                    );
+                  },
+                );
+              },
             ),
           ),
         );
       },
-    ),
-  );
+    );
+  }
 }
 
-class _RecentShelfEntry extends StatefulWidget {
-  const _RecentShelfEntry({
+class _RecentCard extends StatelessWidget {
+  const _RecentCard({
     required this.app,
-    required this.song,
+    required this.track,
     required this.source,
     required this.isPlaying,
-    required this.targetOffset,
-    required this.width,
-    required this.height,
-    required this.rightToLeft,
-    required this.motionDuration,
-    super.key,
+    required this.decodeSize,
   });
 
   final AppController app;
-  final Track song;
+  final Track track;
   final List<Track> source;
   final bool isPlaying;
-  final double targetOffset;
-  final double width;
-  final double height;
-  final bool rightToLeft;
-  final Duration motionDuration;
-
-  @override
-  State<_RecentShelfEntry> createState() => _RecentShelfEntryState();
-}
-
-class _RecentShelfEntryState extends State<_RecentShelfEntry>
-    with SingleTickerProviderStateMixin {
-  late final AnimationController _motion = AnimationController(
-    vsync: this,
-    duration: widget.motionDuration,
-  );
-  late Animation<double> _offset = AlwaysStoppedAnimation(
-    widget.targetOffset,
-  );
-
-  @override
-  void didUpdateWidget(_RecentShelfEntry oldWidget) {
-    super.didUpdateWidget(oldWidget);
-    if (oldWidget.targetOffset == widget.targetOffset) return;
-
-    _motion.stop();
-    if (widget.motionDuration == Duration.zero) {
-      _offset = AlwaysStoppedAnimation(widget.targetOffset);
-      return;
-    }
-
-    _motion.duration = widget.motionDuration;
-    _offset = Tween<double>(
-      begin: _offset.value,
-      end: widget.targetOffset,
-    ).chain(CurveTween(curve: Curves.easeOutCubic)).animate(_motion);
-    _motion.forward(from: 0);
-  }
-
-  @override
-  void dispose() {
-    _motion.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) => AnimatedBuilder(
-    animation: _motion,
-    child: RepaintBoundary(
-      child: SizedBox(
-        width: widget.width,
-        height: widget.height,
-        child: TweenAnimationBuilder<double>(
-          tween: Tween(begin: .96, end: 1),
-          duration: widget.motionDuration == Duration.zero
-              ? Duration.zero
-              : const Duration(milliseconds: 260),
-          curve: Curves.easeOutCubic,
-          builder: (context, scale, child) => Transform.scale(
-            scale: scale,
-            alignment: AlignmentDirectional.centerStart,
-            child: child,
-          ),
-          child: _RecentTrackCard(
-            app: widget.app,
-            song: widget.song,
-            source: widget.source,
-            isPlaying: widget.isPlaying,
-          ),
-        ),
-      ),
-    ),
-    builder: (context, child) => Transform.translate(
-      offset: Offset(
-        widget.rightToLeft ? -_offset.value : _offset.value,
-        0,
-      ),
-      child: child,
-    ),
-  );
-}
-
-class _RecentTrackCard extends StatelessWidget {
-  const _RecentTrackCard({
-    required this.app,
-    required this.song,
-    required this.source,
-    required this.isPlaying,
-  });
-
-  final AppController app;
-  final Track song;
-  final List<Track> source;
-  final bool isPlaying;
+  final int decodeSize;
 
   @override
   Widget build(BuildContext context) {
-    final actionStyle = IconButton.styleFrom(
-      backgroundColor: context.colors.surface,
-      foregroundColor: context.colors.primary,
-      overlayColor: Colors.transparent,
-      splashFactory: NoSplash.splashFactory,
-      shape: const CircleBorder(),
-    );
-    return withoutTapFeedback(context, LiquidPress(
-      radius: 16,
-      onTap: () => attempt(
-        context,
-        () => app.play(song, source: source),
-        error: playbackError,
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          AspectRatio(
-            aspectRatio: 1,
-            child: Stack(
-              fit: StackFit.expand,
-              children: [
-                Artwork(
-                  path: song.artworkPath,
-                  radius: 18,
-                  decodeSize: ((MediaQuery.sizeOf(context).width * .39)
-                              .clamp(112.0, 175.0) *
-                          MediaQuery.devicePixelRatioOf(context))
-                      .ceil().clamp(128, 420).toInt(),
-                ),
-                if (isPlaying)
-                  PositionedDirectional(
-                    bottom: 8,
-                    start: 8,
-                    child: DecoratedBox(
-                      decoration: BoxDecoration(
-                        color: Colors.black.withValues(alpha: .62),
-                        borderRadius: BorderRadius.circular(8),
-                      ),
-                      child: const Padding(
-                        padding: EdgeInsets.all(6),
-                        child: NowPlayingEqualizer(
-                          height: 15,
-                          color: Colors.white,
+    final colors = context.colors;
+
+    void play() {
+      attempt(context, () => app.play(track, source: source), error: playbackError);
+    }
+
+    void stop() {
+      attempt(context, app.playback.stop, error: playbackError);
+    }
+
+    return Material(
+      color: Colors.transparent,
+      child: InkWell(
+        borderRadius: BorderRadius.circular(16),
+        onTap: play,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            AspectRatio(
+              aspectRatio: 1,
+              child: Stack(
+                fit: StackFit.expand,
+                children: [
+                  Artwork(
+                    path: track.artworkPath,
+                    radius: 16,
+                    decodeSize: decodeSize,
+                  ),
+                  if (isPlaying)
+                    PositionedDirectional(
+                      start: 8,
+                      bottom: 8,
+                      child: DecoratedBox(
+                        decoration: BoxDecoration(
+                          color: colors.primaryContainer,
+                          borderRadius: BorderRadius.circular(10),
+                        ),
+                        child: Padding(
+                          padding: const EdgeInsets.all(7),
+                          child: Icon(
+                            Icons.equalizer_rounded,
+                            color: colors.onPrimaryContainer,
+                            size: 16,
+                          ),
                         ),
                       ),
                     ),
+                  PositionedDirectional(
+                    end: 4,
+                    bottom: 4,
+                    child: IconButton.filled(
+                      tooltip: context.t(isPlaying ? 'Stop' : 'Play'),
+                      onPressed: isPlaying ? stop : play,
+                      style: IconButton.styleFrom(
+                        backgroundColor: isPlaying
+                            ? colors.primary
+                            : colors.surface,
+                        foregroundColor: isPlaying
+                            ? colors.onPrimary
+                            : colors.onSurface,
+                      ),
+                      icon: Icon(
+                        isPlaying ? Icons.stop_rounded : Icons.play_arrow_rounded,
+                      ),
+                    ),
                   ),
-                PositionedDirectional(
-                  bottom: 8,
-                  end: 8,
-                  child: isPlaying
-                      ? IconButton(
-                          tooltip: context.t('Stop'),
-                          onPressed: () => attempt(
-                            context,
-                            app.playback.stop,
-                            error: playbackError,
-                          ),
-                          constraints: const BoxConstraints.tightFor(
-                            width: 40,
-                            height: 40,
-                          ),
-                          padding: EdgeInsets.zero,
-                          visualDensity: VisualDensity.compact,
-                          style: actionStyle,
-                          icon: const Icon(Icons.stop_rounded, size: 20),
-                        )
-                      : IconButton(
-                          tooltip: context.t('Play'),
-                          onPressed: () => attempt(
-                            context,
-                            () => app.play(song, source: source),
-                            error: playbackError,
-                          ),
-                          constraints: const BoxConstraints.tightFor(
-                            width: 40,
-                            height: 40,
-                          ),
-                          padding: EdgeInsets.zero,
-                          visualDensity: VisualDensity.compact,
-                          style: actionStyle,
-                          icon: const Icon(
-                            Icons.play_arrow_rounded,
-                            size: 20,
-                          ),
-                        ),
-                ),
-              ],
+                ],
+              ),
             ),
-          ),
-          const SizedBox(height: 7),
-          Flexible(
-            child: Text(
-              song.title,
+            const SizedBox(height: 8),
+            Text(
+              track.title,
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
-              style: context.type.titleMedium,
+              style: context.type.titleSmall?.copyWith(
+                fontSize: 14,
+                height: 1.25,
+                fontWeight: FontWeight.w700,
+              ),
             ),
-          ),
-          Flexible(
-            child: Text(
-              context.artist(song.artist),
+            const SizedBox(height: 2),
+            Text(
+              context.artist(track.artist),
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
-              style: context.muted,
+              style: context.type.bodySmall?.copyWith(
+                fontSize: 12,
+                height: 1.25,
+                color: colors.onSurfaceVariant,
+              ),
             ),
-          ),
-        ],
+          ],
+        ),
       ),
-    ));
+    );
   }
 }
 
-class _SettingsAction extends StatelessWidget {
-  const _SettingsAction({required this.onPressed});
+class _RankedTrack extends StatelessWidget {
+  const _RankedTrack({
+    required this.rank,
+    required this.track,
+    required this.onTap,
+    super.key,
+  });
 
-  final VoidCallback onPressed;
+  final int rank;
+  final Track track;
+  final VoidCallback onTap;
 
   @override
-  Widget build(BuildContext context) => LiquidIcon.filledTonal(
-    tooltip: context.t('Settings'),
-    onPressed: onPressed,
-    icon: const Icon(Icons.settings_outlined),
-  );
+  Widget build(BuildContext context) {
+    final colors = context.colors;
+
+    return Card(
+      elevation: 0,
+      color: colors.surfaceContainerLow,
+      margin: const EdgeInsets.fromLTRB(_pageInset, 0, _pageInset, 6),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+      child: ListTile(
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+        onTap: onTap,
+        leading: CircleAvatar(
+          radius: 17,
+          backgroundColor: colors.secondaryContainer,
+          foregroundColor: colors.onSecondaryContainer,
+          child: Text(context.digits(rank), maxLines: 1),
+        ),
+        title: Text(
+          track.title,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+        ),
+        subtitle: Text(
+          '${context.artist(track.artist)}  ·  '
+          '${context.count(track.playCount, track.playCount == 1 ? 'play' : 'plays')}',
+          maxLines: 2,
+          overflow: TextOverflow.ellipsis,
+          style: context.muted,
+        ),
+      ),
+    );
+  }
 }
