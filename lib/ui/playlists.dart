@@ -109,6 +109,7 @@ class PlaylistOverview extends StatelessWidget {
                           final songs = app.playlistTracks[id] ?? const [];
                           return withoutTapFeedback(context, Glass(
                             radius: 23,
+                            role: GlassRole.repeatedContent,
                             elevation: false,
                             child: LiquidPress(
                               radius: 23,

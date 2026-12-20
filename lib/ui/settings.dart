@@ -126,25 +126,25 @@ class SettingsPage extends StatelessWidget {
 
   Widget _graphicModeOption(BuildContext context, GraphicMode mode) {
     final selected = app.graphicMode == mode;
-    final (title, description, icon) = switch (mode) {
+    final (title, description) = switch (mode) {
       GraphicMode.lite => (
         'Lite',
-        'No real-time blur. All animations stay enabled.',
-        Icons.speed_rounded,
+        'A crisp, lightweight look with smooth interactions.',
       ),
       GraphicMode.medium => (
         'Medium',
-        'Blur on the dock and mini-player only.',
-        Icons.blur_on_rounded,
+        'Gentle blur on the Dock and MiniPlayer only.',
       ),
       GraphicMode.liquidGlass => (
         'Liquid Glass',
-        'Frosted glass across the interface, tuned for powerful phones.',
-        Icons.auto_awesome_rounded,
+        'Translucent glass, soft reflections, and depth throughout.',
       ),
     };
     final colors = context.colors;
     final radius = BorderRadius.circular(17);
+    final duration = MediaQuery.disableAnimationsOf(context)
+        ? Duration.zero
+        : gentle;
 
     return Padding(
       padding: const EdgeInsets.only(top: 8),
@@ -156,7 +156,7 @@ class SettingsPage extends StatelessWidget {
               ? null
               : () => attempt(context, () => app.setGraphicMode(mode)),
           child: AnimatedContainer(
-            duration: gentle,
+            duration: duration,
             curve: Curves.easeInOutCubic,
             padding: const EdgeInsetsDirectional.fromSTEB(12, 11, 12, 11),
             decoration: BoxDecoration(
@@ -173,23 +173,20 @@ class SettingsPage extends StatelessWidget {
             ),
             child: Row(
               children: [
-                AnimatedContainer(
-                  duration: gentle,
-                  width: 38,
-                  height: 38,
-                  decoration: BoxDecoration(
-                    color: selected
-                        ? colors.primary.withValues(alpha: .16)
-                        : colors.surfaceContainerHigh,
-                    borderRadius: BorderRadius.circular(13),
-                  ),
-                  child: Icon(
-                    icon,
-                    size: 20,
-                    color: selected ? colors.primary : colors.onSurfaceVariant,
+                AnimatedScale(
+                  duration: duration,
+                  curve: Curves.easeOutCubic,
+                  scale: selected ? 1 : .96,
+                  child: CustomPaint(
+                    size: const Size(54, 40),
+                    painter: _GraphicModePreviewPainter(
+                      mode: mode,
+                      colors: colors,
+                      selected: selected,
+                    ),
                   ),
                 ),
-                const SizedBox(width: 11),
+                const SizedBox(width: 9),
                 Expanded(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
@@ -208,7 +205,7 @@ class SettingsPage extends StatelessWidget {
                 ),
                 const SizedBox(width: 8),
                 AnimatedSwitcher(
-                  duration: gentle,
+                  duration: duration,
                   child: selected
                       ? Icon(
                           Icons.check_circle_rounded,
@@ -394,6 +391,102 @@ class SettingsPage extends StatelessWidget {
           ),
     onTap: action,
   );
+}
+
+class _GraphicModePreviewPainter extends CustomPainter {
+  const _GraphicModePreviewPainter({
+    required this.mode,
+    required this.colors,
+    required this.selected,
+  });
+
+  final GraphicMode mode;
+  final ColorScheme colors;
+  final bool selected;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final full = Offset.zero & size;
+    final rail = RRect.fromRectAndRadius(full, const Radius.circular(13));
+    canvas.drawRRect(
+      rail,
+      Paint()..color = colors.surfaceContainerHigh.withValues(alpha: .65),
+    );
+
+    void surface(Rect rect, {required bool frosted, double radius = 5}) {
+      final shape = RRect.fromRectAndRadius(rect, Radius.circular(radius));
+      final accent = selected ? colors.primary : colors.onSurfaceVariant;
+      canvas.drawRRect(
+        shape,
+        Paint()
+          ..color = frosted
+              ? Color.alphaBlend(
+                  accent.withValues(
+                    alpha: mode == GraphicMode.liquidGlass ? .16 : .09,
+                  ),
+                  colors.surface,
+                ).withValues(alpha: .82)
+              : colors.surface.withValues(alpha: .86),
+      );
+      if (frosted) {
+        canvas.drawRRect(
+          shape.deflate(.5),
+          Paint()
+            ..style = PaintingStyle.stroke
+            ..strokeWidth = .7
+            ..color = colors.onSurface.withValues(
+              alpha: mode == GraphicMode.liquidGlass ? .20 : .12,
+            ),
+        );
+        canvas.drawLine(
+          Offset(rect.left + radius, rect.top + .8),
+          Offset(rect.right - radius, rect.top + .8),
+          Paint()
+            ..strokeWidth = .7
+            ..color = Colors.white.withValues(
+              alpha: colors.brightness == Brightness.light ? .34 : .20,
+            ),
+        );
+      }
+    }
+
+    surface(
+      Rect.fromLTWH(
+        size.width * .11,
+        size.height * .12,
+        size.width * .66,
+        size.height * .36,
+      ),
+      frosted: mode == GraphicMode.liquidGlass,
+      radius: 6,
+    );
+    surface(
+      Rect.fromLTWH(
+        size.width * .11,
+        size.height * .59,
+        size.width * .48,
+        size.height * .20,
+      ),
+      frosted: mode != GraphicMode.lite,
+      radius: 4,
+    );
+    surface(
+      Rect.fromLTWH(
+        size.width * .65,
+        size.height * .54,
+        size.width * .23,
+        size.height * .27,
+      ),
+      frosted: mode != GraphicMode.lite,
+      radius: 4,
+    );
+  }
+
+  @override
+  bool shouldRepaint(_GraphicModePreviewPainter oldDelegate) =>
+      oldDelegate.mode != mode ||
+      oldDelegate.colors != colors ||
+      oldDelegate.selected != selected;
 }
 
 class _BackupRestorePage extends StatefulWidget {

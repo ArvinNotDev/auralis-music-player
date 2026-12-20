@@ -1,6 +1,5 @@
 import 'dart:io';
 import 'dart:math' as math;
-import 'dart:ui' as ui;
 
 // ignore: deprecated_member_use
 import 'package:flutter/material.dart';
@@ -60,13 +59,11 @@ class AmbientBackground extends StatelessWidget {
   const AmbientBackground({
     required this.child,
     this.backgroundImagePath,
-    this.blurSigma = 0,
     this.overlayOpacity = .72,
     super.key,
   });
   final Widget child;
   final String? backgroundImagePath;
-  final double blurSigma;
   final double overlayOpacity;
 
   Widget _backgroundImage() {
@@ -78,14 +75,7 @@ class AmbientBackground extends StatelessWidget {
       gaplessPlayback: true,
       errorBuilder: (context, error, stackTrace) => const SizedBox.expand(),
     );
-    if (blurSigma <= 0) return image;
-    return ImageFiltered(
-      imageFilter: ui.ImageFilter.blur(
-        sigmaX: blurSigma,
-        sigmaY: blurSigma,
-      ),
-      child: image,
-    );
+    return image;
   }
 
   @override
@@ -546,6 +536,7 @@ Future<T?> sheet<T>(
       top: false,
       child: Glass(
         radius: 29,
+        role: GlassRole.floating,
         elevation: true,
         child: ConstrainedBox(
           constraints: BoxConstraints(

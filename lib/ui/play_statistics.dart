@@ -41,6 +41,7 @@ class _PlayStatisticsSheet extends StatelessWidget {
         maxChildSize: .94,
         builder: (context, scrollController) => Glass(
           radius: 28,
+          role: GlassRole.floating,
           elevation: true,
           child: Column(
             children: [

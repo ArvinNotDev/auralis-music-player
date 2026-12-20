@@ -10,21 +10,21 @@ import 'package:auralis/music/app_controller.dart';
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
-  test('the four presets apply distinct surface and accent palettes', () {
+  test('all presets apply distinct surface and accent palettes', () {
     final themes = ThemePreset.values
         .map((preset) => preset.themeData)
         .toList();
     expect(
       ThemePreset.values.map((preset) => preset.label).toSet(),
-      hasLength(4),
+      hasLength(ThemePreset.values.length),
     );
     expect(
       themes.map((theme) => theme.colorScheme.primary).toSet(),
-      hasLength(4),
+      hasLength(ThemePreset.values.length),
     );
     expect(
       themes.map((theme) => theme.colorScheme.surfaceContainerLowest).toSet(),
-      hasLength(4),
+      hasLength(ThemePreset.values.length),
     );
     expect(themes.map((theme) => theme.brightness).toSet(), hasLength(2));
     for (var index = 0; index < themes.length; index++) {
@@ -70,7 +70,10 @@ void main() {
     });
     final preferences = await SharedPreferences.getInstance();
     await migrateThemePreference(preferences);
-    expect(AppController.readThemePreset(preferences), ThemePreset.sunset);
+    expect(
+      AppController.readThemePreset(preferences),
+      ThemePreset.values.last,
+    );
     expect(preferences.containsKey('theme_mode'), isFalse);
   });
 

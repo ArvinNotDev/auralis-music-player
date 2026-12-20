@@ -23,6 +23,7 @@ Future<void> editTrackMetadata(
       top: false,
       child: Glass(
         radius: 28,
+        role: GlassRole.floating,
         child: _EditMetadataPanel(app: app, track: track),
       ),
     ),

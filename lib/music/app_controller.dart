@@ -267,13 +267,24 @@ class AppController extends ChangeNotifier {
   );
   static const _graphicModeKey = 'graphic_mode';
 
-  GraphicMode get graphicMode {
+  static GraphicMode readGraphicMode(SharedPreferences preferences) {
     final saved = preferences.getString(_graphicModeKey);
     if (saved != null) return GraphicMode.fromStorage(saved);
     return preferences.getBool('glass_effects') == false
         ? GraphicMode.lite
         : GraphicMode.medium;
   }
+
+  static Future<void> persistGraphicMode(
+    SharedPreferences preferences,
+    GraphicMode mode,
+  ) async {
+    await preferences.setString(_graphicModeKey, mode.name);
+    // Keep the previous toggle in sync for older builds and user settings.
+    await preferences.setBool('glass_effects', mode != GraphicMode.lite);
+  }
+
+  GraphicMode get graphicMode => readGraphicMode(preferences);
 
   static const _customBackgroundKey = 'custom_background_image';
   String? get backgroundImagePath => preferences.getString(_customBackgroundKey);
@@ -373,8 +384,7 @@ class AppController extends ChangeNotifier {
       );
 
   Future<void> setGraphicMode(GraphicMode mode) async {
-    await preferences.setString(_graphicModeKey, mode.name);
-    await preferences.setBool('glass_effects', mode != GraphicMode.lite);
+    await persistGraphicMode(preferences, mode);
     notifyListeners();
   }
 

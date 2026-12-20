@@ -267,7 +267,6 @@ class _MiniPlayerState extends State<MiniPlayer> {
                   child: Glass(
                     radius: 22,
                     role: GlassRole.miniPlayer,
-                    blurSigma: 16,
                     elevation: true,
                     child: Padding(
                       padding: const EdgeInsets.fromLTRB(7, 6, 6, 4),
@@ -1394,6 +1393,7 @@ void _showTrackDetails(BuildContext context, Track track) {
       padding: const EdgeInsets.fromLTRB(12, 8, 12, 12),
       child: Glass(
         radius: 26,
+        role: GlassRole.floating,
         child: SingleChildScrollView(
           padding: const EdgeInsets.fromLTRB(18, 12, 18, 20),
           child: Column(

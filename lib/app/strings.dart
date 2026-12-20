@@ -82,6 +82,12 @@ const _fa = <String, String>{
   'Liquid Glass': 'لیکوئید گلس',
   'Frosted glass across the interface, tuned for powerful phones.':
       'شیشهٔ مات در سراسر برنامه، بهینه برای گوشی‌های قدرتمند.',
+  'A crisp, lightweight look with smooth interactions.':
+      'ظاهر سبک و شفاف، با تعامل‌های روان.',
+  'Gentle blur on the Dock and MiniPlayer only.':
+      'محو‌شدگی ملایم فقط روی داک و مینی‌پلیر.',
+  'Translucent glass, soft reflections, and depth throughout.':
+      'شیشهٔ نیمه‌شفاف با بازتاب‌های ملایم و عمق در سراسر برنامه.',
   'No matching tags were found in your music.':
       'برچسب مرتبطی در موسیقی شما پیدا نشد.',
   'Unknown folder': 'پوشهٔ ناشناس',

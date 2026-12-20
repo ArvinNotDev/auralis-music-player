@@ -46,6 +46,7 @@ Future<void> openLyrics(
             minimum: const EdgeInsets.fromLTRB(10, 8, 10, 8),
             child: Glass(
               radius: 34,
+              role: GlassRole.floating,
               elevation: false,
               child: RepaintBoundary(
                 child: _LyricsPanel(

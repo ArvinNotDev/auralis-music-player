@@ -47,7 +47,25 @@ class LensCoating extends CustomPainter {
       );
     }
 
-    final width = light ? .9 : 1.0;
+    final width = light ? .8 : .9;
+    // A soft lower return gives the surface depth without another layer or
+    // another blur pass.
+    canvas.save();
+    canvas.clipRRect(shape);
+    canvas.drawRect(
+      Rect.fromLTWH(0, size.height * .72, size.width, size.height * .28),
+      Paint()
+        ..shader = ui.Gradient.linear(
+          Offset(0, size.height * .72),
+          Offset(0, size.height),
+          [
+            Colors.transparent,
+            edge(Colors.black, light ? .035 : .10),
+          ],
+        ),
+    );
+    canvas.restore();
+
     canvas.drawRRect(
       shape.deflate(width / 2),
       Paint()
@@ -57,10 +75,10 @@ class LensCoating extends CustomPainter {
           rect.topLeft,
           rect.bottomRight,
           [
-            edge(Colors.white, light ? .84 : .35),
-            edge(Colors.white, light ? .36 : .14),
-            edge(light ? Colors.black : Colors.white, light ? .105 : .08),
-            edge(Colors.white, light ? .58 : .24),
+            edge(Colors.white, light ? .48 : .24),
+            edge(Colors.white, light ? .23 : .10),
+            edge(light ? Colors.black : Colors.white, light ? .075 : .055),
+            edge(Colors.white, light ? .31 : .17),
           ],
           const [0, .30, .68, 1],
         ),
@@ -77,7 +95,23 @@ class LensCoating extends CustomPainter {
       oldDelegate.sheen != sheen;
 }
 
-enum GlassRole { content, dock, miniPlayer }
+enum GlassRole { content, floating, compact, repeatedContent, dock, miniPlayer }
+
+/// Restrained role-based blur values, in logical pixels.
+abstract final class GlassBlurTokens {
+  static const content = 6.0;
+  static const floating = 6.0;
+  static const dock = 3.0;
+  static const miniPlayer = 2.0;
+
+  static double forRole(GlassRole role) => switch (role) {
+    GlassRole.content => content,
+    GlassRole.floating => floating,
+    GlassRole.dock => dock,
+    GlassRole.miniPlayer => miniPlayer,
+    GlassRole.compact || GlassRole.repeatedContent => 0,
+  };
+}
 
 /// Applies the selected rendering profile to every glass surface.
 class GlassQuality extends InheritedWidget {
@@ -100,9 +134,13 @@ class GlassQuality extends InheritedWidget {
       GraphicMode.lite || null => false,
       GraphicMode.medium =>
         role == GlassRole.dock || role == GlassRole.miniPlayer,
-      GraphicMode.liquidGlass => true,
+      GraphicMode.liquidGlass =>
+          role != GlassRole.compact && role != GlassRole.repeatedContent,
     };
   }
+
+  static double blurSigma(BuildContext context, {required GlassRole role}) =>
+      allowsRealBlur(context, role: role) ? GlassBlurTokens.forRole(role) : 0;
 
   @override
   bool updateShouldNotify(GlassQuality oldWidget) =>
@@ -115,7 +153,6 @@ class Glass extends StatelessWidget {
     this.radius = 24,
     this.elevation = false,
     this.role = GlassRole.content,
-    this.blurSigma = 14,
     this.accented = false,
     this.clipContent = true,
     this.backdropKey,
@@ -123,7 +160,7 @@ class Glass extends StatelessWidget {
   });
 
   final Widget child;
-  final double radius, blurSigma;
+  final double radius;
   final bool elevation, accented, clipContent;
   final GlassRole role;
 
@@ -135,8 +172,8 @@ class Glass extends StatelessWidget {
     final colors = Theme.of(context).colorScheme;
     final light = colors.brightness == Brightness.light;
     final corners = BorderRadius.circular(radius);
-    final useBlur =
-        blurSigma > 0 && GlassQuality.allowsRealBlur(context, role: role);
+    final blurSigma = GlassQuality.blurSigma(context, role: role);
+    final useBlur = blurSigma > 0;
     final base = accented
         ? Color.alphaBlend(
             colors.primary.withValues(alpha: light ? .10 : .15),
@@ -144,11 +181,11 @@ class Glass extends StatelessWidget {
           )
         : colors.surface;
     final highlight = Color.alphaBlend(
-      Colors.white.withValues(alpha: light ? .36 : .115),
+      Colors.white.withValues(alpha: light ? .22 : .105),
       base,
     );
     final foot = Color.alphaBlend(
-      colors.onSurface.withValues(alpha: light ? .055 : .029),
+      colors.onSurface.withValues(alpha: light ? .045 : .035),
       base,
     );
 
@@ -168,10 +205,10 @@ class Glass extends StatelessWidget {
             end: const Alignment(.60, 1),
             stops: const [0, .42, .83, 1],
             colors: [
-              highlight.withValues(alpha: useBlur ? (light ? .83 : .78) : 1),
-              base.withValues(alpha: useBlur ? (light ? .64 : .68) : 1),
-              foot.withValues(alpha: useBlur ? (light ? .77 : .82) : 1),
-              base.withValues(alpha: useBlur ? (light ? .79 : .85) : 1),
+              highlight.withValues(alpha: useBlur ? (light ? .58 : .50) : 1),
+              base.withValues(alpha: useBlur ? (light ? .42 : .37) : 1),
+              foot.withValues(alpha: useBlur ? (light ? .52 : .44) : 1),
+              base.withValues(alpha: useBlur ? (light ? .47 : .40) : 1),
             ],
           ),
         ),
@@ -188,7 +225,19 @@ class Glass extends StatelessWidget {
     final clipped = useBlur || clipContent
         ? ClipRRect(borderRadius: corners, child: filtered)
         : filtered;
-    if (!elevation) return clipped;
+    final transitioned = MediaQuery.disableAnimationsOf(context)
+        ? clipped
+        : AnimatedSwitcher(
+            duration: const Duration(milliseconds: 220),
+            reverseDuration: const Duration(milliseconds: 180),
+            switchInCurve: Curves.easeOutCubic,
+            switchOutCurve: Curves.easeInCubic,
+            child: KeyedSubtree(
+              key: ValueKey(useBlur),
+              child: clipped,
+            ),
+          );
+    if (!elevation) return transitioned;
 
     return DecoratedBox(
       decoration: BoxDecoration(
@@ -201,7 +250,7 @@ class Glass extends StatelessWidget {
           ),
         ],
       ),
-      child: clipped,
+      child: transitioned,
     );
   }
 }
@@ -364,6 +413,7 @@ class LiquidIcon extends StatelessWidget {
     } else if (lens) {
       surface = Glass(
         radius: size / 2,
+        role: GlassRole.compact,
         clipContent: false,
         accented: enabled,
         child: glyph,
@@ -455,7 +505,7 @@ class LiquidAction extends StatelessWidget {
         strength: .025,
         glint: true,
         child: enabled && secondary
-            ? Glass(radius: 17, child: content)
+            ? Glass(radius: 17, role: GlassRole.compact, child: content)
             : DecoratedBox(
                 decoration: BoxDecoration(
                   borderRadius: BorderRadius.circular(17),

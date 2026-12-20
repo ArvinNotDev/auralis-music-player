@@ -396,7 +396,6 @@ class _MaterialShellState extends State<_MaterialShell>
         value: overlay,
         child: AmbientBackground(
           backgroundImagePath: widget.backgroundImagePath,
-          blurSigma: 0,
           overlayOpacity: .70,
           child: AuralisLanguage(
             persian: persian,

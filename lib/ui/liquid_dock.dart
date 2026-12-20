@@ -217,7 +217,6 @@ class _LiquidDockState extends State<LiquidDock>
       radius: radius,
       role: GlassRole.dock,
       elevation: true,
-      blurSigma: 16,
       child: DecoratedBox(
         decoration: BoxDecoration(
           borderRadius: BorderRadius.circular(radius),
