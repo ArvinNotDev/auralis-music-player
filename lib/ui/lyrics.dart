@@ -15,54 +15,100 @@ Future<void> openLyrics(
   BuildContext context,
   AppController app,
   MediaItem item,
-) => showModalBottomSheet<void>(
-  context: context,
-  isScrollControlled: true,
-  useSafeArea: true,
-  backgroundColor: Colors.transparent,
-  barrierColor: Colors.black.withValues(alpha: .42),
-  isDismissible: true,
-  enableDrag: true,
-  builder: (context) => Stack(
-    fit: StackFit.expand,
-    children: [
-      Positioned.fill(
-        child: GestureDetector(
-          behavior: HitTestBehavior.opaque,
-          onTap: () => Navigator.of(context).pop(),
-          child: const SizedBox.expand(),
+) {
+  if (isLandscapePhoneLayout(context)) {
+    return showDialog<void>(
+      context: context,
+      barrierDismissible: true,
+      barrierColor: Colors.black.withValues(alpha: .46),
+      builder: (dialogContext) {
+        final size = MediaQuery.sizeOf(dialogContext);
+        return Dialog(
+          backgroundColor: Colors.transparent,
+          insetPadding: EdgeInsets.symmetric(
+            horizontal: (size.width * .10).clamp(24.0, 96.0).toDouble(),
+            vertical: (size.height * .06).clamp(14.0, 40.0).toDouble(),
+          ),
+          child: SizedBox(
+            width: size.width * .80,
+            height: size.height * .88,
+            child: DraggableScrollableSheet(
+              expand: true,
+              initialChildSize: 1,
+              minChildSize: 1,
+              maxChildSize: 1,
+              builder: (context, controller) => SafeArea(
+                top: false,
+                minimum: const EdgeInsets.all(10),
+                child: Glass(
+                  radius: 30,
+                  role: GlassRole.floating,
+                  elevation: true,
+                  child: RepaintBoundary(
+                    child: _LyricsPanel(
+                      app: app,
+                      item: item,
+                      scrollController: controller,
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        );
+      },
+    );
+  }
+
+  return showModalBottomSheet<void>(
+    context: context,
+    isScrollControlled: true,
+    useSafeArea: true,
+    backgroundColor: Colors.transparent,
+    barrierColor: Colors.black.withValues(alpha: .42),
+    isDismissible: true,
+    enableDrag: true,
+    builder: (context) => Stack(
+      fit: StackFit.expand,
+      children: [
+        Positioned.fill(
+          child: GestureDetector(
+            behavior: HitTestBehavior.opaque,
+            onTap: () => Navigator.of(context).pop(),
+            child: const SizedBox.expand(),
+          ),
         ),
-      ),
-      Align(
-        alignment: Alignment.bottomCenter,
-        child: DraggableScrollableSheet(
-          initialChildSize: .90,
-          minChildSize: .10,
-          maxChildSize: .96,
-          shouldCloseOnMinExtent: true,
-          snap: true,
-          snapSizes: const [.62, .90],
-          builder: (context, controller) => SafeArea(
-            top: false,
-            minimum: const EdgeInsets.fromLTRB(10, 8, 10, 8),
-            child: Glass(
-              radius: 34,
-              role: GlassRole.floating,
-              elevation: false,
-              child: RepaintBoundary(
-                child: _LyricsPanel(
-                  app: app,
-                  item: item,
-                  scrollController: controller,
+        Align(
+          alignment: Alignment.bottomCenter,
+          child: DraggableScrollableSheet(
+            initialChildSize: .90,
+            minChildSize: .10,
+            maxChildSize: .96,
+            shouldCloseOnMinExtent: true,
+            snap: true,
+            snapSizes: const [.62, .90],
+            builder: (context, controller) => SafeArea(
+              top: false,
+              minimum: const EdgeInsets.fromLTRB(10, 8, 10, 8),
+              child: Glass(
+                radius: 34,
+                role: GlassRole.floating,
+                elevation: false,
+                child: RepaintBoundary(
+                  child: _LyricsPanel(
+                    app: app,
+                    item: item,
+                    scrollController: controller,
+                  ),
                 ),
               ),
             ),
           ),
         ),
-      ),
-    ],
-  ),
-);
+      ],
+    ),
+  );
+}
 
 class _LyricsPanel extends StatefulWidget {
   const _LyricsPanel({
