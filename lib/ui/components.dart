@@ -28,7 +28,7 @@ double pageBottomInset(BuildContext context, {double portrait = 170}) =>
     isLandscapePhoneLayout(context) ? 24 : portrait;
 
 double landscapePlayerPaneWidth(BuildContext context) =>
-    (MediaQuery.sizeOf(context).width * .37).clamp(248.0, 318.0).toDouble();
+    (MediaQuery.sizeOf(context).width * .38).clamp(252.0, 340.0).toDouble();
 
 extension AuralisStyle on BuildContext {
   ColorScheme get colors => Theme.of(this).colorScheme;
@@ -530,87 +530,131 @@ typedef SheetContentBuilder = Widget Function(
   ScrollController scrollController,
 );
 
+Widget _sheetSurface(
+  BuildContext context,
+  String title,
+  SheetContentBuilder content,
+  ScrollController scrollController,
+) => Padding(
+  padding: EdgeInsets.fromLTRB(
+    isLandscapePhoneLayout(context) ? 14 : 10,
+    isLandscapePhoneLayout(context) ? 12 : 8,
+    isLandscapePhoneLayout(context) ? 14 : 10,
+    8 + MediaQuery.viewInsetsOf(context).bottom,
+  ),
+  child: SafeArea(
+    top: false,
+    child: Glass(
+      radius: isLandscapePhoneLayout(context) ? 26 : 29,
+      role: GlassRole.floating,
+      elevation: true,
+      child: Column(
+        children: [
+          const SizedBox(height: 9),
+          Container(
+            width: 32,
+            height: 4,
+            decoration: BoxDecoration(
+              color: context.colors.outline,
+              borderRadius: BorderRadius.circular(4),
+            ),
+          ),
+          Padding(
+            padding: const EdgeInsetsDirectional.fromSTEB(18, 4, 8, 0),
+            child: Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    title,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: context.type.titleLarge,
+                  ),
+                ),
+                LiquidIcon(
+                  tooltip: context.t('Done'),
+                  onPressed: () => Navigator.pop(context),
+                  icon: const Icon(Icons.close_rounded),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 2),
+          Expanded(child: content(context, scrollController)),
+        ],
+      ),
+    ),
+  ),
+);
+
 Future<T?> sheet<T>(
   BuildContext context,
   String title,
   SheetContentBuilder content, {
   double fraction = .76,
-}) => showModalBottomSheet<T>(
-  context: context,
-  isScrollControlled: true,
-  useSafeArea: true,
-  enableDrag: true,
-  barrierColor: Colors.black.withValues(alpha: .45),
-  sheetAnimationStyle: MediaQuery.disableAnimationsOf(context)
-      ? AnimationStyle.noAnimation
-      : const AnimationStyle(
-          duration: gentle,
-          reverseDuration: Duration(milliseconds: 190),
-        ),
-  backgroundColor: Colors.transparent,
-  builder: (context) => DraggableScrollableSheet(
-    expand: false,
-    initialChildSize: fraction.clamp(.28, .95).toDouble(),
-    minChildSize: .10,
-    maxChildSize: .96,
-    shouldCloseOnMinExtent: true,
-    builder: (context, scrollController) => Padding(
-      padding: EdgeInsets.fromLTRB(
-        10,
-        8,
-        10,
-        8 + MediaQuery.viewInsetsOf(context).bottom,
-      ),
-      child: SafeArea(
-        top: false,
-        child: Glass(
-          radius: 29,
-          role: GlassRole.floating,
-          elevation: true,
-          child: Column(
-            children: [
-              const SizedBox(height: 9),
-              Container(
-                width: 32,
-                height: 4,
-                decoration: BoxDecoration(
-                  color: context.colors.outline,
-                  borderRadius: BorderRadius.circular(4),
-                ),
-              ),
-              Padding(
-                padding: const EdgeInsetsDirectional.fromSTEB(18, 4, 8, 0),
-                child: Row(
-                  children: [
-                    Expanded(
-                      child: Text(
-                        title,
-                        maxLines: 2,
-                        overflow: TextOverflow.ellipsis,
-                        style: context.type.titleLarge,
-                      ),
-                    ),
-                    LiquidIcon(
-                      tooltip: context.t('Done'),
-                      onPressed: () => Navigator.pop(context),
-                      icon: const Icon(Icons.close_rounded),
-                    ),
-                  ],
-                ),
-              ),
-              const SizedBox(height: 2),
-              Expanded(
-                child: Builder(
-                  builder: (context) => content(context, scrollController),
-                ),
-              ),
-            ],
+}) {
+  if (isLandscapePhoneLayout(context)) {
+    return showDialog<T>(
+      context: context,
+      barrierDismissible: true,
+      barrierColor: Colors.black.withValues(alpha: .48),
+      builder: (dialogContext) {
+        final size = MediaQuery.sizeOf(dialogContext);
+        return Dialog(
+          backgroundColor: Colors.transparent,
+          insetPadding: EdgeInsets.symmetric(
+            horizontal: (size.width * .12).clamp(28.0, 120.0).toDouble(),
+            vertical: (size.height * .06).clamp(14.0, 40.0).toDouble(),
           ),
-        ),
+          child: SizedBox(
+            width: math.min(size.width * .76, 620.0),
+            height: size.height * .88,
+            child: DraggableScrollableSheet(
+              expand: true,
+              initialChildSize: 1,
+              minChildSize: 1,
+              maxChildSize: 1,
+              builder: (context, scrollController) => _sheetSurface(
+                context,
+                title,
+                content,
+                scrollController,
+              ),
+            ),
+          ),
+        );
+      },
+    );
+  }
+
+  return showModalBottomSheet<T>(
+    context: context,
+    isScrollControlled: true,
+    useSafeArea: true,
+    enableDrag: true,
+    barrierColor: Colors.black.withValues(alpha: .45),
+    sheetAnimationStyle: MediaQuery.disableAnimationsOf(context)
+        ? AnimationStyle.noAnimation
+        : const AnimationStyle(
+            duration: gentle,
+            reverseDuration: Duration(milliseconds: 190),
+          ),
+    backgroundColor: Colors.transparent,
+    builder: (context) => DraggableScrollableSheet(
+      expand: false,
+      initialChildSize: fraction.clamp(.28, .95).toDouble(),
+      minChildSize: .10,
+      maxChildSize: .96,
+      shouldCloseOnMinExtent: true,
+      builder: (context, scrollController) => _sheetSurface(
+        context,
+        title,
+        content,
+        scrollController,
       ),
     ),
-  ),
-);
+  );
+}
 
 Future<T?> options<T>(
   BuildContext context,
