@@ -665,12 +665,12 @@ class _AuralisShellState extends State<AuralisShell>
             final landscape = isLandscapePhoneLayout(context);
             final safe = MediaQuery.paddingOf(context);
             final playerWidth = landscapePlayerPaneWidth(context);
-            final collapsedInset = 72.0 + 76.0;
-            final rightInset = !landscape
+            final leftInset = !landscape
                 ? 0.0
                 : _landscapePlayerCollapsed
-                ? collapsedInset
+                ? 148.0
                 : playerWidth + 76.0;
+            const rightInset = 144.0;
 
             return Stack(
               fit: StackFit.expand,
@@ -682,8 +682,8 @@ class _AuralisShellState extends State<AuralisShell>
                       : const Duration(milliseconds: 240),
                   curve: Curves.easeInOutCubic,
                   padding: EdgeInsets.only(
-                    left: landscape ? 94 : 0,
-                    right: rightInset,
+                    left: leftInset,
+                    right: landscape ? rightInset : 0,
                   ),
                   child: NotificationListener<ScrollStartNotification>(
                     onNotification: (notification) {
@@ -782,7 +782,7 @@ class _AuralisShellState extends State<AuralisShell>
                         ? Duration.zero
                         : const Duration(milliseconds: 240),
                     curve: Curves.easeInOutCubic,
-                    right: 62,
+                    left: 62,
                     top: safe.top + 10,
                     bottom: safe.bottom + 10,
                     width: _landscapePlayerCollapsed ? 72 : playerWidth,
@@ -850,7 +850,7 @@ class _KeyboardAwareBottomControls extends StatelessWidget {
         fit: StackFit.expand,
         children: [
           Positioned(
-            left: 10,
+            right: 62,
             top: safe.top + 12,
             bottom: safe.bottom + 12,
             width: 82,
