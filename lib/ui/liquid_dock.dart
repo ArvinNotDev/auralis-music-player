@@ -540,8 +540,11 @@ class _DockItemState extends State<_DockItem> {
       selected: selected,
       label: widget.label,
       onTap: widget.onTap,
-      child: FocusableActionDetector(
-        mouseCursor: SystemMouseCursors.click,
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: widget.onTap,
+        child: FocusableActionDetector(
+          mouseCursor: SystemMouseCursors.click,
         onShowFocusHighlight: (v) => setState(() => _focused = v),
         onShowHoverHighlight: (v) => setState(() => _hovered = v),
         actions: {
@@ -585,6 +588,7 @@ class _DockItemState extends State<_DockItem> {
                 ),
               ],
             ),
+          ),
           ),
         ),
       ),
