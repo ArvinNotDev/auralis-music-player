@@ -411,7 +411,7 @@ class _MiniPlayerState extends State<MiniPlayer> {
   );
 }
 
-class LandscapeNowPlayingPane extends StatelessWidget {
+class LandscapeNowPlayingPane extends StatefulWidget {
   const LandscapeNowPlayingPane({
     required this.app,
     required this.collapsed,
@@ -423,26 +423,32 @@ class LandscapeNowPlayingPane extends StatelessWidget {
   final bool collapsed;
   final VoidCallback onToggleCollapsed;
 
+  @override
+  State<LandscapeNowPlayingPane> createState() =>
+      _LandscapeNowPlayingPaneState();
+}
+
+class _LandscapeNowPlayingPaneState extends State<LandscapeNowPlayingPane> {
+  double _horizontalDragDistance = 0;
+
+  AppController get app => widget.app;
+  bool get collapsed => widget.collapsed;
+  VoidCallback get onToggleCollapsed => widget.onToggleCollapsed;
+
   Widget _action(
     BuildContext context, {
     required String tooltip,
     required IconData icon,
     required VoidCallback onPressed,
     Color? color,
-    double size = 18,
-  }) => IconButton(
+    double size = 23,
+    double hitbox = 52,
+  }) => LiquidIcon(
     tooltip: context.t(tooltip),
     onPressed: onPressed,
-    icon: Icon(icon, size: size),
-    padding: EdgeInsets.zero,
-    constraints: const BoxConstraints.tightFor(width: 30, height: 32),
-    style: IconButton.styleFrom(
-      foregroundColor: color ?? context.colors.onSurfaceVariant,
-      backgroundColor: Colors.transparent,
-      overlayColor: Colors.transparent,
-      tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-      visualDensity: VisualDensity.compact,
-    ),
+    icon: Icon(icon, color: color),
+    iconSize: size,
+    size: hitbox,
   );
 
   Widget _toolbarAction(
@@ -451,21 +457,13 @@ class LandscapeNowPlayingPane extends StatelessWidget {
     required IconData icon,
     required VoidCallback onPressed,
     Color? color,
-    double size = 24,
-  }) => IconButton(
+    double size = 26,
+  }) => LiquidIcon(
     tooltip: context.t(tooltip),
     onPressed: onPressed,
-    icon: Icon(icon, size: size),
-    padding: EdgeInsets.zero,
-    constraints: const BoxConstraints.tightFor(width: 48, height: 48),
-    style: IconButton.styleFrom(
-      foregroundColor: color ?? context.colors.onSurface,
-      backgroundColor: context.colors.surfaceContainerHighest.withValues(alpha: .32),
-      overlayColor: context.colors.primary.withValues(alpha: .10),
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-      tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-      visualDensity: VisualDensity.standard,
-    ),
+    icon: Icon(icon, color: color),
+    iconSize: size,
+    size: 56,
   );
 
   Widget _favoriteAction(BuildContext context, MediaItem item) =>
@@ -498,7 +496,7 @@ class LandscapeNowPlayingPane extends StatelessWidget {
     role: GlassRole.floating,
     elevation: true,
     child: Padding(
-      padding: const EdgeInsets.symmetric(vertical: 9, horizontal: 7),
+      padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 6),
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
@@ -507,18 +505,26 @@ class LandscapeNowPlayingPane extends StatelessWidget {
             tooltip: 'Open player',
             icon: Icons.chevron_right_rounded,
             onPressed: onToggleCollapsed,
-            size: 24,
+            size: 30,
+            hitbox: 60,
           ),
           if (item != null) ...[
-            const SizedBox(height: 9),
+            const SizedBox(height: 8),
             SizedBox.square(
-              dimension: 46,
-              child: ClipRRect(
-                borderRadius: BorderRadius.circular(13),
-                child: Artwork(
-                  path: artworkPath(item.artUri),
-                  decodeSize: 144,
-                  radius: 13,
+              dimension: 52,
+              child: LiquidPress(
+                radius: 14,
+                onTap: () => _openPlayer(context, app),
+                child: ClipRRect(
+                  borderRadius: BorderRadius.circular(14),
+                  child: Hero(
+                    tag: _artHero,
+                    child: Artwork(
+                      path: artworkPath(item.artUri),
+                      decodeSize: 160,
+                      radius: 14,
+                    ),
+                  ),
                 ),
               ),
             ),
@@ -568,9 +574,9 @@ class LandscapeNowPlayingPane extends StatelessWidget {
               child: LayoutBuilder(
                 builder: (context, bounds) {
                   final coverSide = math.min(
-                    108.0,
-                    bounds.maxHeight * .30,
-                  ).clamp(56.0, 108.0).toDouble();
+                    136.0,
+                    bounds.maxHeight * .40,
+                  ).clamp(64.0, 136.0).toDouble();
                   return Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
@@ -745,31 +751,47 @@ class LandscapeNowPlayingPane extends StatelessWidget {
         ),
       ),
       if (item != null) ...[
-        _action(
-          context,
-          tooltip: 'Queue',
-          icon: Icons.queue_music_rounded,
-          onPressed: () => openQueue(context, app),
-        ),
+        const SizedBox(width: 10),
         _action(
           context,
           tooltip: 'Lyrics',
           icon: Icons.lyrics_outlined,
           onPressed: () => openLyrics(context, app, item),
+          size: 25,
+          hitbox: 54,
         ),
       ],
+      const SizedBox(width: 10),
       _action(
         context,
         tooltip: 'Collapse player',
         icon: Icons.chevron_left_rounded,
         onPressed: onToggleCollapsed,
-        size: 23,
+        size: 28,
+        hitbox: 54,
       ),
     ],
   );
 
   @override
-  Widget build(BuildContext context) => StreamBuilder<MediaItem?>(
+  Widget build(BuildContext context) => GestureDetector(
+    behavior: HitTestBehavior.translucent,
+    onHorizontalDragStart: (_) => _horizontalDragDistance = 0,
+    onHorizontalDragUpdate: (details) {
+      _horizontalDragDistance += details.delta.dx;
+    },
+    onHorizontalDragEnd: (details) {
+      final distance = _horizontalDragDistance;
+      final velocity = details.primaryVelocity ?? 0;
+      final shouldCollapse = !collapsed &&
+          (distance <= -48 || (distance <= -18 && velocity <= -420));
+      final shouldExpand = collapsed &&
+          (distance >= 48 || (distance >= 18 && velocity >= 420));
+      _horizontalDragDistance = 0;
+      if (shouldCollapse || shouldExpand) onToggleCollapsed();
+    },
+    onHorizontalDragCancel: () => _horizontalDragDistance = 0,
+    child: StreamBuilder<MediaItem?>(
     stream: app.playback.mediaItem,
     initialData: app.playback.mediaItem.value,
     builder: (context, snapshot) => AnimatedSwitcher(
@@ -785,9 +807,9 @@ class LandscapeNowPlayingPane extends StatelessWidget {
             : _expanded(context, snapshot.data),
       ),
     ),
-  );
+  ),
+);
 }
-
 class _Player extends StatefulWidget {
   const _Player({required this.app});
   final AppController app;
@@ -2275,7 +2297,7 @@ class _MorphingPlayPauseIcon extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => TweenAnimationBuilder<double>(
-    tween: Tween<double>(end: playing ? 1 : 0),
+    tween: Tween<double>(end: playing ? 0 : 1),
     duration: MediaQuery.disableAnimationsOf(context)
         ? Duration.zero
         : const Duration(milliseconds: 300),
@@ -2415,7 +2437,7 @@ class _TimelineState extends State<_Timeline> {
                         enabledThumbRadius: widget.compact ? 5 : 8,
                       ),
                       overlayShape: RoundSliderOverlayShape(
-                        overlayRadius: widget.compact ? 18 : 30,
+                        overlayRadius: widget.compact ? 27 : 34,
                       ),
                     ),
                     child: Slider(
