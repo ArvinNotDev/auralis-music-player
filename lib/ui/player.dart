@@ -440,6 +440,29 @@ class LandscapeNowPlayingPane extends StatelessWidget {
     ),
   );
 
+  Widget _toolbarAction(
+    BuildContext context, {
+    required String tooltip,
+    required IconData icon,
+    required VoidCallback onPressed,
+    Color? color,
+    double size = 24,
+  }) => IconButton(
+    tooltip: context.t(tooltip),
+    onPressed: onPressed,
+    icon: Icon(icon, size: size),
+    padding: EdgeInsets.zero,
+    constraints: const BoxConstraints.tightFor(width: 48, height: 48),
+    style: IconButton.styleFrom(
+      foregroundColor: color ?? context.colors.onSurface,
+      backgroundColor: context.colors.surfaceContainerHighest.withValues(alpha: .32),
+      overlayColor: context.colors.primary.withValues(alpha: .10),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+      tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+      visualDensity: VisualDensity.standard,
+    ),
+  );
+
   Widget _favoriteAction(BuildContext context, MediaItem item) =>
       ListenableBuilder(
         listenable: app,
@@ -448,9 +471,9 @@ class LandscapeNowPlayingPane extends StatelessWidget {
               .where((track) => track.id == item.id)
               .firstOrNull;
           if (track == null) {
-            return const SizedBox(width: 30, height: 32);
+            return const SizedBox(width: 48, height: 48);
           }
-          return _action(
+          return _toolbarAction(
             context,
             tooltip: track.favorite ? 'Remove favorite' : 'Add to favorites',
             icon: track.favorite
@@ -458,10 +481,9 @@ class LandscapeNowPlayingPane extends StatelessWidget {
                 : Icons.favorite_border_rounded,
             color: track.favorite
                 ? context.colors.primary
-                : context.colors.onSurfaceVariant,
+                : context.colors.onSurface,
             onPressed: () =>
                 attempt(context, () => app.toggleFavorite(track)),
-            size: 19,
           );
         },
       );
@@ -478,7 +500,7 @@ class LandscapeNowPlayingPane extends StatelessWidget {
           _action(
             context,
             tooltip: 'Open player',
-            icon: Icons.chevron_left_rounded,
+            icon: Icons.chevron_right_rounded,
             onPressed: onToggleCollapsed,
             size: 24,
           ),
@@ -541,11 +563,10 @@ class LandscapeNowPlayingPane extends StatelessWidget {
               child: LayoutBuilder(
                 builder: (context, bounds) {
                   final coverSide = math.min(
-                    120.0,
-                    bounds.maxHeight * .42,
-                  ).clamp(84.0, 120.0).toDouble();
+                    112.0,
+                    bounds.maxHeight * .36,
+                  ).clamp(76.0, 112.0).toDouble();
                   return Column(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
                       SizedBox(
@@ -574,7 +595,7 @@ class LandscapeNowPlayingPane extends StatelessWidget {
                                 ),
                               ),
                             ),
-                            const SizedBox(width: 10),
+                            const SizedBox(width: 12),
                             Expanded(
                               child: Column(
                                 mainAxisAlignment: MainAxisAlignment.center,
@@ -589,7 +610,7 @@ class LandscapeNowPlayingPane extends StatelessWidget {
                                           height: 1.16,
                                         ),
                                   ),
-                                  const SizedBox(height: 4),
+                                  const SizedBox(height: 5),
                                   Text(
                                     context.artist(item.artist),
                                     maxLines: 2,
@@ -598,69 +619,91 @@ class LandscapeNowPlayingPane extends StatelessWidget {
                                       color: context.colors.onSurfaceVariant,
                                     ),
                                   ),
-                                  const SizedBox(height: 7),
-                                  Directionality(
-                                    textDirection: TextDirection.ltr,
-                                    child: Row(
-                                      mainAxisSize: MainAxisSize.min,
-                                      children: [
-                                        _action(
-                                          context,
-                                          tooltip: 'Audio effects',
-                                          icon: Icons.equalizer_rounded,
-                                          onPressed: () =>
-                                              openAudioEffects(context, app),
-                                        ),
-                                        _action(
-                                          context,
-                                          tooltip: 'Playback speed',
-                                          icon: Icons.speed_rounded,
-                                          onPressed: () => openSpeed(context, app),
-                                        ),
-                                        _favoriteAction(context, item),
-                                      ],
-                                    ),
-                                  ),
                                 ],
                               ),
                             ),
                           ],
                         ),
                       ),
-                      _Timeline(
-                        key: ValueKey('landscape-${item.id}'),
-                        app: app,
-                        item: item,
-                        compact: true,
+                      const SizedBox(height: 4),
+                      Directionality(
+                        textDirection: TextDirection.ltr,
+                        child: Row(
+                          children: [
+                            Expanded(
+                              child: Center(
+                                child: _toolbarAction(
+                                  context,
+                                  tooltip: 'Audio effects',
+                                  icon: Icons.equalizer_rounded,
+                                  onPressed: () => openAudioEffects(context, app),
+                                ),
+                              ),
+                            ),
+                            Expanded(
+                              child: Center(
+                                child: _toolbarAction(
+                                  context,
+                                  tooltip: 'Playback speed',
+                                  icon: Icons.speed_rounded,
+                                  onPressed: () => openSpeed(context, app),
+                                ),
+                              ),
+                            ),
+                            Expanded(
+                              child: Center(child: _favoriteAction(context, item)),
+                            ),
+                          ],
+                        ),
+                      ),
+                      const SizedBox(height: 2),
+                      Expanded(
+                        child: Center(
+                          child: _Timeline(
+                            key: ValueKey('landscape-${item.id}'),
+                            app: app,
+                            item: item,
+                            compact: true,
+                          ),
+                        ),
                       ),
                       Directionality(
                         textDirection: TextDirection.ltr,
                         child: Row(
-                          mainAxisAlignment: MainAxisAlignment.spaceEvenly,
                           children: [
-                            _PlaybackModeButton(app: app),
-                            _action(
-                              context,
-                              tooltip: 'Previous',
-                              icon: Icons.skip_previous_rounded,
-                              onPressed: () => attempt(
-                                context,
-                                app.playback.skipToPrevious,
-                                error: playbackError,
+                            Expanded(child: Center(child: _PlaybackModeButton(app: app))),
+                            Expanded(
+                              child: LiquidIcon(
+                                tooltip: context.t('Previous'),
+                                onPressed: () => attempt(
+                                  context,
+                                  app.playback.skipToPrevious,
+                                  error: playbackError,
+                                ),
+                                iconSize: 27,
+                                icon: const Icon(Icons.skip_previous_rounded),
                               ),
-                              size: 25,
                             ),
                             _PlayButton(app: app, large: true),
-                            _action(
-                              context,
-                              tooltip: 'Next',
-                              icon: Icons.skip_next_rounded,
-                              onPressed: () => attempt(
-                                context,
-                                app.playback.skipToNext,
-                                error: playbackError,
+                            Expanded(
+                              child: LiquidIcon(
+                                tooltip: context.t('Next'),
+                                onPressed: () => attempt(
+                                  context,
+                                  app.playback.skipToNext,
+                                  error: playbackError,
+                                ),
+                                iconSize: 27,
+                                icon: const Icon(Icons.skip_next_rounded),
                               ),
-                              size: 25,
+                            ),
+                            Expanded(
+                              child: LiquidIcon(
+                                tooltip: context.t('Queue'),
+                                onPressed: () => openQueue(context, app),
+                                iconSize: 24,
+                                icon: const Icon(Icons.queue_music_rounded),
+                              ),
                             ),
                           ],
                         ),
@@ -712,7 +755,7 @@ class LandscapeNowPlayingPane extends StatelessWidget {
       _action(
         context,
         tooltip: 'Collapse player',
-        icon: Icons.chevron_right_rounded,
+        icon: Icons.chevron_left_rounded,
         onPressed: onToggleCollapsed,
         size: 23,
       ),
@@ -762,7 +805,9 @@ class _PlayerState extends State<_Player> {
 
   void _dragUpdate(DragUpdateDetails details) {
     _dragDistance += details.delta.dy;
-    _dragRoute?.dragBy(details.delta.dy / MediaQuery.sizeOf(context).height);
+    if (details.delta.dy > 0) {
+      _dragRoute?.dragBy(details.delta.dy / MediaQuery.sizeOf(context).height);
+    }
   }
 
   void _dragEnd(DragEndDetails details) {
@@ -912,7 +957,13 @@ class _PlayerState extends State<_Player> {
 
 
   @override
-  Widget build(BuildContext context) => Scaffold(
+  Widget build(BuildContext context) => GestureDetector(
+    behavior: HitTestBehavior.opaque,
+    onVerticalDragStart: _dragStart,
+    onVerticalDragUpdate: _dragUpdate,
+    onVerticalDragEnd: _dragEnd,
+    onVerticalDragCancel: () => _settle(0, cancel: true),
+    child: Scaffold(
     backgroundColor: context.colors.surfaceContainerLowest,
     body: ColoredBox(
       color: context.colors.surfaceContainerLowest,
@@ -1055,6 +1106,7 @@ class _PlayerState extends State<_Player> {
         },
       ),
     ),
+  ),
   );
 
   Widget _header(BuildContext context, MediaItem? item) => Padding(
