@@ -667,10 +667,9 @@ class _AuralisShellState extends State<AuralisShell>
             final playerWidth = landscapePlayerPaneWidth(context);
             final leftInset = !landscape
                 ? 0.0
-                : _landscapePlayerCollapsed
-                ? 148.0
-                : playerWidth + 76.0;
-            const rightInset = 144.0;
+                : safe.left +
+                    (_landscapePlayerCollapsed ? 96.0 : playerWidth + 24.0);
+            final rightInset = landscape ? safe.right + 152.0 : 0.0;
 
             return Stack(
               fit: StackFit.expand,
@@ -782,9 +781,9 @@ class _AuralisShellState extends State<AuralisShell>
                         ? Duration.zero
                         : const Duration(milliseconds: 240),
                     curve: Curves.easeInOutCubic,
-                    left: 62,
-                    top: safe.top + 10,
-                    bottom: safe.bottom + 10,
+                    left: safe.left + 12,
+                    top: safe.top + 6,
+                    bottom: safe.bottom + 6,
                     width: _landscapePlayerCollapsed ? 72 : playerWidth,
                     child: LandscapeNowPlayingPane(
                       app: app,
@@ -850,9 +849,9 @@ class _KeyboardAwareBottomControls extends StatelessWidget {
         fit: StackFit.expand,
         children: [
           Positioned(
-            right: 62,
-            top: safe.top + 12,
-            bottom: safe.bottom + 12,
+            right: safe.right + 58,
+            top: safe.top + 8,
+            bottom: safe.bottom + 8,
             width: 82,
             child: Center(
               child: LiquidDock(
