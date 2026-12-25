@@ -637,26 +637,29 @@ class _LandscapeNowPlayingPaneState extends State<LandscapeNowPlayingPane> {
                         ),
                       ),
                       const SizedBox(height: 3),
-                      Center(
-                        child: Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            _toolbarAction(
-                              context,
-                              tooltip: 'Audio effects',
-                              icon: Icons.equalizer_rounded,
-                              onPressed: () => openAudioEffects(context, app),
-                            ),
-                            const SizedBox(width: 12),
-                            _toolbarAction(
-                              context,
-                              tooltip: 'Playback speed',
-                              icon: Icons.speed_rounded,
-                              onPressed: () => openSpeed(context, app),
-                            ),
-                            const SizedBox(width: 12),
-                            _favoriteAction(context, item),
-                          ],
+                      Directionality(
+                        textDirection: TextDirection.ltr,
+                        child: Center(
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              _toolbarAction(
+                                context,
+                                tooltip: 'Audio effects',
+                                icon: Icons.equalizer_rounded,
+                                onPressed: () => openAudioEffects(context, app),
+                              ),
+                              const SizedBox(width: 12),
+                              _toolbarAction(
+                                context,
+                                tooltip: 'Playback speed',
+                                icon: Icons.speed_rounded,
+                                onPressed: () => openSpeed(context, app),
+                              ),
+                              const SizedBox(width: 12),
+                              _favoriteAction(context, item),
+                            ],
+                          ),
                         ),
                       ),
                       const SizedBox(height: 2),
