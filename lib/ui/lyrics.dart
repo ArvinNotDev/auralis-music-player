@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:math' as math;
 
 import 'package:audio_service/audio_service.dart';
 import 'package:file_picker/file_picker.dart';
@@ -23,15 +24,22 @@ Future<void> openLyrics(
       barrierColor: Colors.black.withValues(alpha: .46),
       builder: (dialogContext) {
         final size = MediaQuery.sizeOf(dialogContext);
+        final viewInsets = MediaQuery.viewInsetsOf(dialogContext);
+        final availableHeight = (size.height - viewInsets.vertical - 36)
+            .clamp(0.0, size.height)
+            .toDouble();
+        final availableWidth = (size.width - viewInsets.horizontal - 36)
+            .clamp(0.0, size.width)
+            .toDouble();
         return Dialog(
           backgroundColor: Colors.transparent,
-          insetPadding: EdgeInsets.symmetric(
-            horizontal: (size.width * .10).clamp(24.0, 96.0).toDouble(),
-            vertical: (size.height * .06).clamp(14.0, 40.0).toDouble(),
+          insetPadding: const EdgeInsets.symmetric(
+            horizontal: 12,
+            vertical: 12,
           ),
           child: SizedBox(
-            width: size.width * .80,
-            height: size.height * .88,
+            width: math.min(size.width * .82, availableWidth),
+            height: math.min(size.height * .88, availableHeight),
             child: DraggableScrollableSheet(
               expand: true,
               initialChildSize: 1,
@@ -244,67 +252,95 @@ class _LyricsPanelState extends State<_LyricsPanel> {
       final form = GlobalKey<FormState>();
       final save = await showDialog<bool>(
         context: context,
-        builder: (context) => AlertDialog(
-          title: Text(context.t('Edit lyrics')),
-          content: SizedBox(
-            width: 480,
-            child: SingleChildScrollView(
-              child: Form(
-                key: form,
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    TextFormField(
-                      initialValue: plain,
-                      onChanged: (value) => plain = value,
-                      minLines: 3,
-                      maxLines: 7,
-                      keyboardType: TextInputType.multiline,
-                      decoration: InputDecoration(
-                        labelText: context.t('Plain lyrics'),
-                        hintText: context.t('Paste or write the lyrics here'),
-                        alignLabelWithHint: true,
-                      ),
+        useSafeArea: true,
+        builder: (context) {
+          final landscape = isLandscapePhoneLayout(context);
+          final size = MediaQuery.sizeOf(context);
+          final viewInsets = MediaQuery.viewInsetsOf(context);
+          final availableHeight = (size.height - viewInsets.vertical - 48)
+              .clamp(0.0, size.height)
+              .toDouble();
+          return AlertDialog(
+            scrollable: landscape,
+            insetPadding: EdgeInsets.symmetric(
+              horizontal: landscape
+                  ? (size.width * .12).clamp(24.0, 96.0).toDouble()
+                  : 40,
+              vertical: landscape ? 12 : 24,
+            ),
+            title: Text(context.t('Edit lyrics')),
+            content: ConstrainedBox(
+              constraints: BoxConstraints(
+                maxHeight: landscape
+                    ? math.min(size.height * .55, availableHeight)
+                    : double.infinity,
+              ),
+              child: SizedBox(
+                width: landscape ? size.width * .68 : 480,
+                child: SingleChildScrollView(
+                  child: Form(
+                    key: form,
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        TextFormField(
+                          initialValue: plain,
+                          onChanged: (value) => plain = value,
+                          minLines: landscape ? 2 : 3,
+                          maxLines: landscape ? 4 : 7,
+                          keyboardType: TextInputType.multiline,
+                          decoration: InputDecoration(
+                            labelText: context.t('Plain lyrics'),
+                            hintText: context.t(
+                              'Paste or write the lyrics here',
+                            ),
+                            alignLabelWithHint: true,
+                          ),
+                        ),
+                        const SizedBox(height: 12),
+                        TextFormField(
+                          initialValue: synced,
+                          onChanged: (value) => synced = value,
+                          minLines: landscape ? 2 : 3,
+                          maxLines: landscape ? 4 : 7,
+                          keyboardType: TextInputType.multiline,
+                          validator: (value) =>
+                              value != null &&
+                                  value.trim().isNotEmpty &&
+                                  parseLrc(value).isEmpty
+                              ? context.t(
+                                  'Add at least one valid LRC timestamp.',
+                                )
+                              : null,
+                          decoration: InputDecoration(
+                            labelText: context.t('Synced LRC'),
+                            hintText: '[00:12.40] ♪',
+                            alignLabelWithHint: true,
+                            errorMaxLines: 2,
+                          ),
+                        ),
+                      ],
                     ),
-                    const SizedBox(height: 12),
-                    TextFormField(
-                      initialValue: synced,
-                      onChanged: (value) => synced = value,
-                      minLines: 3,
-                      maxLines: 7,
-                      keyboardType: TextInputType.multiline,
-                      validator: (value) =>
-                          value != null &&
-                              value.trim().isNotEmpty &&
-                              parseLrc(value).isEmpty
-                          ? context.t('Add at least one valid LRC timestamp.')
-                          : null,
-                      decoration: InputDecoration(
-                        labelText: context.t('Synced LRC'),
-                        hintText: '[00:12.40] ♪',
-                        alignLabelWithHint: true,
-                        errorMaxLines: 2,
-                      ),
-                    ),
-                  ],
+                  ),
                 ),
               ),
             ),
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(context),
-              child: Text(context.t('Cancel')),
-            ),
-            FilledButton(
-              onPressed: () {
-                if (form.currentState?.validate() == true)
-                  Navigator.pop(context, true);
-              },
-              child: Text(context.t('Save')),
-            ),
-          ],
-        ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.pop(context),
+                child: Text(context.t('Cancel')),
+              ),
+              FilledButton(
+                onPressed: () {
+                  if (form.currentState?.validate() == true) {
+                    Navigator.pop(context, true);
+                  }
+                },
+                child: Text(context.t('Save')),
+              ),
+            ],
+          );
+        },
       );
       if (!mounted || save != true) return;
       final library = widget.app.library;
