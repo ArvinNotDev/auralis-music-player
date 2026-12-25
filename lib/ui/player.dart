@@ -636,46 +636,41 @@ class _LandscapeNowPlayingPaneState extends State<LandscapeNowPlayingPane> {
                           ],
                         ),
                       ),
-                      const SizedBox(height: 4),
-                      Directionality(
-                        textDirection: TextDirection.ltr,
+                      const SizedBox(height: 3),
+                      Center(
                         child: Row(
+                          mainAxisSize: MainAxisSize.min,
                           children: [
-                            Expanded(
-                              child: Center(
-                                child: _toolbarAction(
-                                  context,
-                                  tooltip: 'Audio effects',
-                                  icon: Icons.equalizer_rounded,
-                                  onPressed: () => openAudioEffects(context, app),
-                                ),
-                              ),
+                            _toolbarAction(
+                              context,
+                              tooltip: 'Audio effects',
+                              icon: Icons.equalizer_rounded,
+                              onPressed: () => openAudioEffects(context, app),
                             ),
-                            Expanded(
-                              child: Center(
-                                child: _toolbarAction(
-                                  context,
-                                  tooltip: 'Playback speed',
-                                  icon: Icons.speed_rounded,
-                                  onPressed: () => openSpeed(context, app),
-                                ),
-                              ),
+                            const SizedBox(width: 12),
+                            _toolbarAction(
+                              context,
+                              tooltip: 'Playback speed',
+                              icon: Icons.speed_rounded,
+                              onPressed: () => openSpeed(context, app),
                             ),
-                            Expanded(
-                              child: Center(child: _favoriteAction(context, item)),
-                            ),
+                            const SizedBox(width: 12),
+                            _favoriteAction(context, item),
                           ],
                         ),
                       ),
                       const SizedBox(height: 2),
                       Expanded(
                         child: Center(
-                          child: _Timeline(
-                            key: ValueKey('landscape-${item.id}'),
-                            app: app,
-                            item: item,
-                            compact: true,
-                            showTimeLabels: true,
+                          child: Transform.translate(
+                            offset: const Offset(0, -5),
+                            child: _Timeline(
+                              key: ValueKey('landscape-${item.id}'),
+                              app: app,
+                              item: item,
+                              compact: true,
+                              showTimeLabels: true,
+                            ),
                           ),
                         ),
                       ),
@@ -761,7 +756,7 @@ class _LandscapeNowPlayingPaneState extends State<LandscapeNowPlayingPane> {
           hitbox: 54,
         ),
       ],
-      const SizedBox(width: 10),
+      const SizedBox(width: 4),
       _action(
         context,
         tooltip: 'Collapse player',

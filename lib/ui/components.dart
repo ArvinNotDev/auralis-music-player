@@ -365,20 +365,24 @@ class PageHeader extends StatelessWidget {
     this.eyebrow,
     this.actions = const [],
     this.includeTopInset = true,
+    this.compact = false,
     super.key,
   });
   final String title;
   final String? eyebrow;
   final List<Widget> actions;
   final bool includeTopInset;
+  final bool compact;
 
   @override
   Widget build(BuildContext context) => Padding(
     padding: EdgeInsetsDirectional.fromSTEB(
       20,
-      (includeTopInset ? MediaQuery.paddingOf(context).top : 0) + 14,
+      compact
+          ? 8
+          : (includeTopInset ? MediaQuery.paddingOf(context).top : 0) + 14,
       12,
-      13,
+      compact ? 6 : 13,
     ),
     child: Row(
       children: [
@@ -417,11 +421,14 @@ class PageHeader extends StatelessWidget {
                     ),
                   ),
                 ),
-                const SizedBox(height: 4),
+                SizedBox(height: compact ? 2 : 4),
               ],
               Semantics(header: true, child: Text(
                 title,
-                style: context.type.headlineLarge?.copyWith(fontWeight: FontWeight.w800, height: 1.16),
+                style: (compact
+                        ? context.type.headlineMedium
+                        : context.type.headlineLarge)
+                    ?.copyWith(fontWeight: FontWeight.w800, height: 1.16),
                 maxLines: 2,
                 overflow: TextOverflow.ellipsis,
               )),

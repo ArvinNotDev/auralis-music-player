@@ -94,8 +94,10 @@ class _LibraryPageState extends State<LibraryPage> {
       .where((track) => _selectedTrackIds.contains(track.id))
       .toList(growable: false);
   CollectionTab get tab => widget.tab;
-  double get _headerTop => MediaQuery.paddingOf(context).top + 5;
-  double get _contentTop => _headerTop + _headerHeight + 8;
+  bool get _landscape => isLandscapePhoneLayout(context);
+  double get _headerTop =>
+      MediaQuery.paddingOf(context).top + (_landscape ? 10 : 5);
+  double get _contentTop => _headerTop + _headerHeight + (_landscape ? 5 : 8);
 
   @override
   void initState() {
@@ -552,11 +554,11 @@ class _LibraryPageState extends State<LibraryPage> {
               return false;
             },
             child: Padding(
-              padding: const EdgeInsets.fromLTRB(11, 5, 11, 8),
+              padding: EdgeInsets.fromLTRB(11, _landscape ? 3 : 5, 11, _landscape ? 4 : 8),
               child: SizeChangedLayoutNotifier(
                 child: Glass(
                   key: _headerKey,
-                  radius: 25,
+                  radius: _landscape ? 21 : 25,
                   elevation: false,
                   child: Column(
                     mainAxisSize: MainAxisSize.min,
@@ -567,6 +569,7 @@ class _LibraryPageState extends State<LibraryPage> {
                             ? '${context.digits(_selectedTrackIds.length)} ${context.t('selected')}'
                             : tracksCount(context, app.tracks.length),
                         includeTopInset: false,
+                        compact: _landscape,
                         actions: [_animatedHeaderActions(context)],
                       ),
                       _animatedLibraryFilters(context),
@@ -617,6 +620,8 @@ class _LibraryPageState extends State<LibraryPage> {
                 icon: const Icon(Icons.close_rounded),
               ),
             ]
+          : isLandscapePhoneLayout(context)
+          ? []
           : [
               LiquidIcon(
                 tooltip: context.t('Search'),
@@ -660,7 +665,7 @@ class _LibraryPageState extends State<LibraryPage> {
 
   Widget _buildCollectionTabs(BuildContext context) => SingleChildScrollView(
     scrollDirection: Axis.horizontal,
-    padding: const EdgeInsetsDirectional.fromSTEB(14, 0, 14, 11),
+    padding: EdgeInsetsDirectional.fromSTEB(14, 0, 14, _landscape ? 5 : 11),
     child: Row(
       children: [
         for (final item in [
@@ -693,6 +698,15 @@ class _LibraryPageState extends State<LibraryPage> {
                 if (value) widget.onTab(item);
               },
               showCheckmark: false,
+              visualDensity: _landscape
+                  ? VisualDensity.compact
+                  : VisualDensity.standard,
+              materialTapTargetSize: _landscape
+                  ? MaterialTapTargetSize.shrinkWrap
+                  : MaterialTapTargetSize.padded,
+              labelPadding: EdgeInsets.symmetric(
+                horizontal: _landscape ? 8 : 12,
+              ),
               elevation: 0,
               pressElevation: 0,
               backgroundColor: Colors.transparent,

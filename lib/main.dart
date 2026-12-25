@@ -669,7 +669,7 @@ class _AuralisShellState extends State<AuralisShell>
                 ? 0.0
                 : safe.left +
                     (_landscapePlayerCollapsed ? 96.0 : playerWidth + 24.0);
-            final rightInset = landscape ? safe.right + 152.0 : 0.0;
+            final rightInset = landscape ? safe.right + 144.0 : 0.0;
 
             return Stack(
               fit: StackFit.expand,
@@ -716,6 +716,34 @@ class _AuralisShellState extends State<AuralisShell>
                     ),
                   ),
                 ),
+                if (landscape)
+                  Positioned(
+                    right: safe.right + 136,
+                    top: safe.top,
+                    bottom: safe.bottom,
+                    width: 24,
+                    child: IgnorePointer(
+                      child: DecoratedBox(
+                        decoration: BoxDecoration(
+                          gradient: LinearGradient(
+                            begin: Alignment.centerLeft,
+                            end: Alignment.centerRight,
+                            colors: [
+                              Colors.transparent,
+                              Theme.of(context).colorScheme.onSurface.withValues(
+                                alpha: .045,
+                              ),
+                              Theme.of(context).colorScheme.onSurface.withValues(
+                                alpha: .085,
+                              ),
+                              Colors.transparent,
+                            ],
+                            stops: const [0, .38, .68, 1],
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
                 PositionedDirectional(
                   top: 0,
                   start: 0,
@@ -774,6 +802,7 @@ class _AuralisShellState extends State<AuralisShell>
                   index: _destination.index,
                   destinations: destinations,
                   onSelect: (index) => _select(destinations[index]),
+                  onImport: () => openImport(context, app),
                 ),
                 if (landscape)
                   AnimatedPositioned(
@@ -821,12 +850,14 @@ class _KeyboardAwareBottomControls extends StatelessWidget {
     required this.index,
     required this.destinations,
     required this.onSelect,
+    required this.onImport,
   });
 
   final AppController app;
   final int index;
   final List<_Destination> destinations;
   final ValueChanged<int> onSelect;
+  final VoidCallback onImport;
 
   @override
   Widget build(BuildContext context) {
@@ -849,16 +880,32 @@ class _KeyboardAwareBottomControls extends StatelessWidget {
         fit: StackFit.expand,
         children: [
           Positioned(
-            right: safe.right + 58,
+            right: safe.right + 54,
             top: safe.top + 8,
             bottom: safe.bottom + 8,
             width: 82,
             child: Center(
-              child: LiquidDock(
-                index: index,
-                items: dockItems,
-                vertical: true,
-                onSelect: onSelect,
+              child: FittedBox(
+                fit: BoxFit.scaleDown,
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    LiquidIcon.filledTonal(
+                      tooltip: context.t('Import music'),
+                      onPressed: onImport,
+                      icon: const Icon(Icons.add_rounded),
+                      iconSize: 24,
+                      size: 46,
+                    ),
+                    const SizedBox(height: 8),
+                    LiquidDock(
+                      index: index,
+                      items: dockItems,
+                      vertical: true,
+                      onSelect: onSelect,
+                    ),
+                  ],
+                ),
               ),
             ),
           ),
