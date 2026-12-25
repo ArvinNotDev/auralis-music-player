@@ -540,7 +540,9 @@ Widget _sheetSurface(
     isLandscapePhoneLayout(context) ? 14 : 10,
     isLandscapePhoneLayout(context) ? 12 : 8,
     isLandscapePhoneLayout(context) ? 14 : 10,
-    8 + MediaQuery.viewInsetsOf(context).bottom,
+    isLandscapePhoneLayout(context)
+        ? 8
+        : 8 + MediaQuery.viewInsetsOf(context).bottom,
   ),
   child: SafeArea(
     top: false,
@@ -600,15 +602,22 @@ Future<T?> sheet<T>(
       barrierColor: Colors.black.withValues(alpha: .48),
       builder: (dialogContext) {
         final size = MediaQuery.sizeOf(dialogContext);
+        final viewInsets = MediaQuery.viewInsetsOf(dialogContext);
+        final availableHeight = (size.height - viewInsets.vertical - 36)
+            .clamp(0.0, size.height)
+            .toDouble();
+        final availableWidth = (size.width - viewInsets.horizontal - 36)
+            .clamp(0.0, size.width)
+            .toDouble();
         return Dialog(
           backgroundColor: Colors.transparent,
-          insetPadding: EdgeInsets.symmetric(
-            horizontal: (size.width * .12).clamp(28.0, 120.0).toDouble(),
-            vertical: (size.height * .06).clamp(14.0, 40.0).toDouble(),
+          insetPadding: const EdgeInsets.symmetric(
+            horizontal: 12,
+            vertical: 12,
           ),
           child: SizedBox(
-            width: math.min(size.width * .76, 620.0),
-            height: size.height * .88,
+            width: math.min(math.min(size.width * .78, availableWidth), 620.0),
+            height: math.min(size.height * .88, availableHeight),
             child: DraggableScrollableSheet(
               expand: true,
               initialChildSize: 1,
@@ -691,9 +700,19 @@ Future<bool> confirm(
 ) async =>
     (await showDialog<bool>(
       context: context,
+      useSafeArea: true,
       builder: (context) {
         final colors = context.colors;
+        final landscape = isLandscapePhoneLayout(context);
+        final size = MediaQuery.sizeOf(context);
         return AlertDialog(
+          scrollable: landscape,
+          insetPadding: EdgeInsets.symmetric(
+            horizontal: landscape
+                ? (size.width * .15).clamp(28.0, 112.0).toDouble()
+                : 40,
+            vertical: landscape ? 12 : 24,
+          ),
           icon: DecoratedBox(
             decoration: BoxDecoration(
               color: colors.errorContainer,
@@ -708,7 +727,10 @@ Future<bool> confirm(
               ),
             ),
           ),
-          iconPadding: const EdgeInsets.only(top: 24, bottom: 8),
+          iconPadding: EdgeInsets.only(
+            top: landscape ? 12 : 24,
+            bottom: 8,
+          ),
           title: Text(title, textAlign: TextAlign.center),
           titlePadding: const EdgeInsets.fromLTRB(24, 0, 24, 10),
           content: DecoratedBox(
@@ -728,9 +750,19 @@ Future<bool> confirm(
               ),
             ),
           ),
-          contentPadding: const EdgeInsets.fromLTRB(24, 0, 24, 20),
+          contentPadding: EdgeInsets.fromLTRB(
+            landscape ? 18 : 24,
+            0,
+            landscape ? 18 : 24,
+            landscape ? 12 : 20,
+          ),
           actionsAlignment: MainAxisAlignment.center,
-          actionsPadding: const EdgeInsets.fromLTRB(20, 0, 20, 20),
+          actionsPadding: EdgeInsets.fromLTRB(
+            landscape ? 16 : 20,
+            0,
+            landscape ? 16 : 20,
+            landscape ? 12 : 20,
+          ),
           actions: [
             SizedBox(
               height: 48,
