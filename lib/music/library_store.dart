@@ -36,14 +36,15 @@ class LibraryStore {
     final dir = await getApplicationSupportDirectory();
     final db = await openDatabase(
       p.join(dir.path, 'auralis_library.db'),
-      version: 5,
+      version: 6,
       onConfigure: (db) async => db.execute('PRAGMA foreign_keys = ON'),
       onCreate: (db, version) async {
         await db.execute('''CREATE TABLE tracks(
           id TEXT PRIMARY KEY, path TEXT NOT NULL UNIQUE, title TEXT NOT NULL,
           artist TEXT NOT NULL, album TEXT NOT NULL, duration_ms INTEGER NOT NULL,
           track_number INTEGER, favorite INTEGER NOT NULL DEFAULT 0,
-          play_count INTEGER NOT NULL DEFAULT 0, artwork_path TEXT,
+          play_count INTEGER NOT NULL DEFAULT 0, play_score REAL NOT NULL DEFAULT 0,
+          artwork_path TEXT,
           artwork_checked INTEGER NOT NULL DEFAULT 0)''');
         await db.execute(
           '''CREATE TABLE playlists(
@@ -67,6 +68,14 @@ class LibraryStore {
           await db.execute(
             'ALTER TABLE tracks ADD COLUMN artwork_checked INTEGER NOT NULL DEFAULT 0',
           );
+        }
+        if (oldVersion < 6) {
+          await db.execute(
+            'ALTER TABLE tracks ADD COLUMN play_score REAL NOT NULL DEFAULT 0',
+          );
+          // Historical play counts only prove that playback started. Preserve
+          // each as one first-milestone credit instead of assuming full listens.
+          await db.execute('UPDATE tracks SET play_score = play_count * 0.1');
         }
       },
     );
@@ -609,6 +618,7 @@ class LibraryStore {
       'track_number': meta.trackNumber,
       'favorite': 0,
       'play_count': 0,
+      'play_score': 0.0,
       'artwork_path': artworkPath,
     };
   }
@@ -732,10 +742,15 @@ class LibraryStore {
         }
       });
 
-  Future<void> recordPlay(Track track) => _db.rawUpdate(
-    'UPDATE tracks SET play_count = play_count + 1 WHERE id = ?',
-    [track.id],
-  );
+  Future<void> recordListeningMilestone(
+    String trackId, {
+    required bool counted,
+  }) async {
+    await _db.rawUpdate(
+      'UPDATE tracks SET play_count = play_count + ?, play_score = play_score + 0.1 WHERE id = ?',
+      [counted ? 1 : 0, trackId],
+    );
+  }
 
   Future<List<Map<String, Object?>>> playlists() =>
       _db.query('playlists', orderBy: 'name COLLATE NOCASE');
@@ -773,6 +788,7 @@ class LibraryStore {
         'track_number',
         'favorite',
         'play_count',
+        'play_score',
         'file_name',
         'album_artist',
         'genre',
@@ -836,6 +852,10 @@ class LibraryStore {
           trackIds[oldId] = localId;
           final localCount = local['play_count'] as int? ?? 0;
           final backupCount = backup['play_count'] as int? ?? 0;
+          final localScore =
+              (local['play_score'] as num?)?.toDouble() ?? localCount * .1;
+          final backupScore =
+              (backup['play_score'] as num?)?.toDouble() ?? backupCount * .1;
           await txn.update(
             'tracks',
             {
@@ -843,6 +863,7 @@ class LibraryStore {
                   ? 1
                   : 0,
               'play_count': localCount > backupCount ? localCount : backupCount,
+              'play_score': localScore > backupScore ? localScore : backupScore,
             },
             where: 'id = ?',
             whereArgs: [localId],
@@ -863,6 +884,8 @@ class LibraryStore {
           'track_number': backup['track_number'] as int?,
           'favorite': (backup['favorite'] as int? ?? 0) == 1 ? 1 : 0,
           'play_count': backup['play_count'] as int? ?? 0,
+          'play_score': (backup['play_score'] as num?)?.toDouble() ??
+              (backup['play_count'] as int? ?? 0) * .1,
           'file_name': backup['file_name'] as String?,
           'album_artist': backup['album_artist'] as String?,
           'genre': backup['genre'] as String?,
@@ -871,7 +894,7 @@ class LibraryStore {
         };
         final previous = (await txn.query(
           'tracks',
-          columns: ['favorite', 'play_count'],
+          columns: ['favorite', 'play_count', 'play_score'],
           where: 'id = ? AND path = ?',
           whereArgs: [missingId, missingId],
         )).firstOrNull;
@@ -880,6 +903,8 @@ class LibraryStore {
         } else {
           final previousCount = previous['play_count']! as int;
           final incomingCount = row['play_count']! as int;
+          final previousScore = (previous['play_score'] as num?)?.toDouble() ?? previousCount * .1;
+          final incomingScore = (row['play_score'] as num?)?.toDouble() ?? incomingCount * .1;
           await txn.update(
             'tracks',
             {
@@ -890,6 +915,9 @@ class LibraryStore {
               'play_count': previousCount > incomingCount
                   ? previousCount
                   : incomingCount,
+              'play_score': previousScore > incomingScore
+                  ? previousScore
+                  : incomingScore,
             },
             where: 'id = ?',
             whereArgs: [missingId],
@@ -970,6 +998,11 @@ class LibraryStore {
       }
       for (final key in ['duration_ms', 'track_number', 'play_count']) {
         if (!number(row[key])) invalid();
+      }
+      final playScore = row['play_score'];
+      if (playScore != null &&
+          (playScore is! num || !playScore.isFinite || playScore < 0)) {
+        invalid();
       }
       if (row['favorite'] != null &&
           row['favorite'] != 0 &&
@@ -1112,11 +1145,16 @@ class LibraryStore {
       final favorite = placeholder['favorite'] == 1 || match['favorite'] == 1;
       final backupCount = placeholder['play_count'] as int? ?? 0;
       final localCount = match['play_count'] as int? ?? 0;
+      final backupScore =
+          (placeholder['play_score'] as num?)?.toDouble() ?? backupCount * .1;
+      final localScore =
+          (match['play_score'] as num?)?.toDouble() ?? localCount * .1;
       await txn.update(
         'tracks',
         {
           'favorite': favorite ? 1 : 0,
           'play_count': backupCount > localCount ? backupCount : localCount,
+          'play_score': backupScore > localScore ? backupScore : localScore,
         },
         where: 'id = ?',
         whereArgs: [localId],

@@ -8,11 +8,23 @@ import '../music/app_controller.dart';
 import 'components.dart';
 
 Future<void> openAudioEffects(BuildContext context, AppController app) =>
-    present<void>(context, _AudioEffectsPage(app: app));
+    sheet<void>(
+      context,
+      context.t('Audio effects'),
+      (context, scrollController) => _AudioEffectsPage(
+        app: app,
+        scrollController: scrollController,
+      ),
+      fraction: .90,
+    );
 
 class _AudioEffectsPage extends StatefulWidget {
-  const _AudioEffectsPage({required this.app});
+  const _AudioEffectsPage({
+    required this.app,
+    required this.scrollController,
+  });
   final AppController app;
+  final ScrollController scrollController;
 
   @override
   State<_AudioEffectsPage> createState() => _AudioEffectsPageState();
@@ -182,9 +194,8 @@ class _AudioEffectsPageState extends State<_AudioEffectsPage> {
       : '${context.digits(hertz.round())} Hz';
 
   @override
-  Widget build(BuildContext context) => DetailPage(
-    title: context.t('Audio effects'),
-    child: ListView(
+  Widget build(BuildContext context) => ListView(
+      controller: widget.scrollController,
       padding: pageInsets,
       children: [
         Glass(
@@ -294,7 +305,6 @@ class _AudioEffectsPageState extends State<_AudioEffectsPage> {
           style: context.muted,
         ),
       ],
-    ),
   );
 
   Widget _statusMessage(

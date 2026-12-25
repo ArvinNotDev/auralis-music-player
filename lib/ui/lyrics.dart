@@ -37,8 +37,9 @@ Future<void> openLyrics(
         alignment: Alignment.bottomCenter,
         child: DraggableScrollableSheet(
           initialChildSize: .90,
-          minChildSize: .42,
+          minChildSize: .10,
           maxChildSize: .96,
+          shouldCloseOnMinExtent: true,
           snap: true,
           snapSizes: const [.62, .90],
           builder: (context, controller) => SafeArea(

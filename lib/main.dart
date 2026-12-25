@@ -663,36 +663,49 @@ class _AuralisShellState extends State<AuralisShell>
           fit: StackFit.expand,
           clipBehavior: Clip.none,
           children: [
-            NotificationListener<ScrollStartNotification>(
-              onNotification: (notification) {
-                if (notification.depth == 0 &&
-                    notification.dragDetails != null) {
-                  // User-driven scrolling takes priority over a tab animation.
-                  _navigationRevision++;
-                  _programmaticPageChange = false;
-                }
-                return false;
-              },
-              child: PageView(
-                controller: _pageController,
-                physics: const _TabPageScrollPhysics(),
-                onPageChanged: _handlePageChanged,
-                children: [
-                  for (final (index, page) in pages.indexed)
-                    _PersistentPage(
-                      child: PrimaryScrollController(
-                        controller: _tabScrollControllers[index],
-                        child: TickerMode(
-                          enabled: index == _destination.index,
-                          child: ExcludeFocus(
-                            excluding: index != _destination.index,
-                            child: page,
+            LayoutBuilder(
+              builder: (context, bounds) {
+                final landscape = bounds.maxWidth > bounds.maxHeight;
+                return Padding(
+                  // Reserve the left edge for the mirrored volume notch and
+                  // the right edge for the landscape navigation rail.
+                  padding: EdgeInsets.only(
+                    left: landscape ? 58 : 0,
+                    right: landscape ? 100 : 0,
+                  ),
+                  child: NotificationListener<ScrollStartNotification>(
+                    onNotification: (notification) {
+                      if (notification.depth == 0 &&
+                          notification.dragDetails != null) {
+                        // User-driven scrolling takes priority over a tab animation.
+                        _navigationRevision++;
+                        _programmaticPageChange = false;
+                      }
+                      return false;
+                    },
+                    child: PageView(
+                      controller: _pageController,
+                      physics: const _TabPageScrollPhysics(),
+                      onPageChanged: _handlePageChanged,
+                      children: [
+                        for (final (index, page) in pages.indexed)
+                          _PersistentPage(
+                            child: PrimaryScrollController(
+                              controller: _tabScrollControllers[index],
+                              child: TickerMode(
+                                enabled: index == _destination.index,
+                                child: ExcludeFocus(
+                                  excluding: index != _destination.index,
+                                  child: page,
+                                ),
+                              ),
+                            ),
                           ),
-                        ),
-                      ),
+                      ],
                     ),
-                ],
-              ),
+                  ),
+                );
+              },
             ),
             PositionedDirectional(
               top: 0,
@@ -753,11 +766,29 @@ class _AuralisShellState extends State<AuralisShell>
               destinations: destinations,
               onSelect: (index) => _select(destinations[index]),
             ),
-            PositionedDirectional(
-              end: 0,
+            Positioned(
+              left: MediaQuery.sizeOf(context).width > MediaQuery.sizeOf(context).height
+                  ? 0
+                  : null,
+              right: MediaQuery.sizeOf(context).width > MediaQuery.sizeOf(context).height
+                  ? null
+                  : 0,
               top: 0,
               bottom: 0,
-              child: SafeArea(left: false, right: false, child: const SystemVolumeButton()),
+              child: MediaQuery.sizeOf(context).width > MediaQuery.sizeOf(context).height
+                  ? Transform.flip(
+                      flipX: true,
+                      child: SafeArea(
+                        left: false,
+                        right: false,
+                        child: const SystemVolumeButton(),
+                      ),
+                    )
+                  : const SafeArea(
+                      left: false,
+                      right: false,
+                      child: SystemVolumeButton(),
+                    ),
             ),
           ],
         ),
@@ -787,29 +818,65 @@ class _KeyboardAwareBottomControls extends StatelessWidget {
       return const SizedBox.shrink();
     }
 
-    return PositionedDirectional(
-      start: 12,
-      end: 12,
-      bottom: MediaQuery.paddingOf(context).bottom + 8,
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          MiniPlayer(app: app),
-          const SizedBox(height: 9),
-          LiquidDock(
-            index: index,
-            items: [
-              for (final item in destinations)
-                (
-                  label: context.t(item.label),
-                  icon: item.icon,
-                  activeIcon: item.activeIcon,
+    final dockItems = [
+      for (final item in destinations)
+        (
+          label: context.t(item.label),
+          icon: item.icon,
+          activeIcon: item.activeIcon,
+        ),
+    ];
+    final safe = MediaQuery.paddingOf(context);
+
+    return LayoutBuilder(
+      builder: (context, bounds) {
+        final landscape = bounds.maxWidth > bounds.maxHeight;
+        if (landscape) {
+          return Stack(
+            fit: StackFit.expand,
+            children: [
+              Positioned(
+                left: 12,
+                right: 106,
+                bottom: safe.bottom + 8,
+                child: MiniPlayer(app: app),
+              ),
+              Positioned(
+                right: 12,
+                top: safe.top + 12,
+                bottom: safe.bottom + 12,
+                width: 82,
+                child: Center(
+                  child: LiquidDock(
+                    index: index,
+                    items: dockItems,
+                    vertical: true,
+                    onSelect: onSelect,
+                  ),
                 ),
+              ),
             ],
-            onSelect: onSelect,
+          );
+        }
+
+        return PositionedDirectional(
+          start: 12,
+          end: 12,
+          bottom: safe.bottom + 8,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              MiniPlayer(app: app),
+              const SizedBox(height: 9),
+              LiquidDock(
+                index: index,
+                items: dockItems,
+                onSelect: onSelect,
+              ),
+            ],
           ),
-        ],
-      ),
+        );
+      },
     );
   }
 }

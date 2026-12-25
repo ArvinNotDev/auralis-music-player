@@ -1,8 +1,10 @@
+import 'dart:async';
 import 'dart:math' as math;
 import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import '../app/strings.dart';
 
@@ -10,8 +12,37 @@ const MethodChannel _systemVolumeChannel = MethodChannel(
   'dev.auralis.auralis/system_volume',
 );
 
-// Preserve the dragged position when the button is rebuilt or reinserted.
-final ValueNotifier<double> _systemVolumeOffset = ValueNotifier<double>(0);
+const _systemVolumePositionKey = 'system_volume_position';
+
+// A normalized value survives layout changes; -1 means use the default position.
+final ValueNotifier<double> _systemVolumePosition = ValueNotifier<double>(-1);
+bool _systemVolumePositionLoaded = false;
+bool _systemVolumePositionTouched = false;
+
+Future<void> _restoreSystemVolumePosition() async {
+  try {
+    final preferences = await SharedPreferences.getInstance();
+    final saved = preferences.getDouble(_systemVolumePositionKey);
+    if (!_systemVolumePositionTouched && saved != null && saved.isFinite) {
+      _systemVolumePosition.value = saved.clamp(0.0, 1.0).toDouble();
+    }
+  } on Object {
+    // The default placement remains available if preferences cannot be read.
+  }
+}
+
+void _saveSystemVolumePosition() {
+  final value = _systemVolumePosition.value;
+  if (value < 0 || !value.isFinite) return;
+  unawaited(() async {
+    try {
+      final preferences = await SharedPreferences.getInstance();
+      await preferences.setDouble(_systemVolumePositionKey, value);
+    } on Object {
+      // Volume controls remain usable if persistence fails.
+    }
+  }());
+}
 
 class _NotchStyle {
   const _NotchStyle._();
@@ -28,7 +59,7 @@ static const double roundness = .58;
 static const double edgeCurve = .56;
 
 // Position
-static const double bottomSpacing = 96;
+static const double defaultVerticalFraction = .43;
 static const double topSpacing = 16;
 static const double minBottomSpacing = 16;
 
@@ -63,6 +94,15 @@ class _SystemVolumeButtonState extends State<SystemVolumeButton> {
   bool _pressed = false;
   bool _dragging = false;
   bool _showFocus = false;
+
+  @override
+  void initState() {
+    super.initState();
+    if (!_systemVolumePositionLoaded) {
+      _systemVolumePositionLoaded = true;
+      unawaited(_restoreSystemVolumePosition());
+    }
+  }
 
   Future<void> _showSystemVolume() async {
     if (_opening || _dragging) return;
@@ -123,15 +163,17 @@ class _SystemVolumeButtonState extends State<SystemVolumeButton> {
             return value.clamp(minPosition, maxPosition).toDouble();
           }
 
-          final initialPosition = clampPosition(
-            travel - _NotchStyle.bottomSpacing,
+          double positionFor(double normalized) => clampPosition(
+            travel * (normalized < 0
+                ? _NotchStyle.defaultVerticalFraction
+                : normalized),
           );
           final canDrag = maxPosition > minPosition;
 
           return SizedBox(
             height: availableHeight,
             child: ValueListenableBuilder<double>(
-              valueListenable: _systemVolumeOffset,
+              valueListenable: _systemVolumePosition,
 
               // A drag only translates this child; it doesn't rebuild it.
               child: FocusableActionDetector(
@@ -164,22 +206,34 @@ class _SystemVolumeButtonState extends State<SystemVolumeButton> {
                         canDrag ? (_) => _setDragging(true) : null,
                     onVerticalDragUpdate: canDrag
                         ? (details) {
-                            final currentPosition = clampPosition(
-                              initialPosition + _systemVolumeOffset.value,
+                            final currentPosition = positionFor(
+                              _systemVolumePosition.value,
                             );
                             final nextPosition = clampPosition(
                               currentPosition + details.delta.dy,
                             );
                             if (nextPosition != currentPosition) {
-                              _systemVolumeOffset.value =
-                                  nextPosition - initialPosition;
+                              _systemVolumePositionTouched = true;
+                              _systemVolumePosition.value = travel <= 0
+                                  ? _NotchStyle.defaultVerticalFraction
+                                  : (nextPosition / travel)
+                                        .clamp(0.0, 1.0)
+                                        .toDouble();
                             }
                           }
                         : null,
-                    onVerticalDragEnd:
-                        canDrag ? (_) => _setDragging(false) : null,
-                    onVerticalDragCancel:
-                        canDrag ? () => _setDragging(false) : null,
+                    onVerticalDragEnd: canDrag
+                        ? (_) {
+                            _setDragging(false);
+                            _saveSystemVolumePosition();
+                          }
+                        : null,
+                    onVerticalDragCancel: canDrag
+                        ? () {
+                            _setDragging(false);
+                            _saveSystemVolumePosition();
+                          }
+                        : null,
                     child: RepaintBoundary(
                       child: SizedBox(
                         width: _NotchStyle.touchWidth,
@@ -197,8 +251,8 @@ class _SystemVolumeButtonState extends State<SystemVolumeButton> {
                   ),
                 ),
               ),
-              builder: (context, offset, child) {
-                final position = clampPosition(initialPosition + offset);
+              builder: (context, normalizedPosition, child) {
+                final position = positionFor(normalizedPosition);
 
                 // Keep this on the physical right edge, including in RTL.
                 return Align(

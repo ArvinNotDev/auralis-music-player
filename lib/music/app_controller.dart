@@ -64,7 +64,14 @@ class AppController extends ChangeNotifier {
 
   late final StreamSubscription<List<MediaItem>> _queueSubscription;
   late final StreamSubscription<PlaybackState> _playSubscription;
-  String? _lastSessionTrack;
+  String? _listeningTrackId;
+  int? _lastListeningPositionMs;
+  DateTime? _lastListeningUpdateAt;
+  int _sessionListenedMs = 0;
+  int _sessionMilestones = 0;
+  bool _sessionWasPlaying = false;
+  bool _sessionHasStarted = false;
+  bool _sessionCompleted = false;
   String? _lastSnapshotTrack;
   int? _lastSnapshotIndex;
   bool? _lastSnapshotPlaying;
@@ -91,20 +98,138 @@ class AppController extends ChangeNotifier {
 
   void _observePlayback(PlaybackState state) {
     _persistPlaybackSnapshot(state);
-    if (!state.playing || state.processingState != AudioProcessingState.ready) {
-      if (state.processingState == AudioProcessingState.completed ||
-          state.processingState == AudioProcessingState.idle) {
-        _lastSessionTrack = null;
-      }
-      return;
-    }
+
     final index = state.queueIndex;
     final queue = playback.currentQueue;
-    if (index == null || index < 0 || index >= queue.length) return;
+    if (index == null || index < 0 || index >= queue.length) {
+      _resetListeningSession();
+      return;
+    }
+
     final track = queue[index];
-    if (track.id == _lastSessionTrack) return;
-    _lastSessionTrack = track.id;
-    unawaited(_recordPlay(track));
+    final durationMs = track.durationMs;
+    final rawPositionMs = state.updatePosition.inMilliseconds;
+    final positionMs = durationMs > 0
+        ? rawPositionMs.clamp(0, durationMs).toInt()
+        : rawPositionMs.clamp(0, 1 << 30).toInt();
+    final playing = state.playing &&
+        state.processingState == AudioProcessingState.ready;
+
+    if (_listeningTrackId != track.id || (_sessionCompleted && playing)) {
+      _beginListeningSession(track, positionMs);
+    }
+
+    final now = DateTime.now();
+    final previousPosition = _lastListeningPositionMs;
+    final elapsedMs = _lastListeningUpdateAt == null
+        ? 0
+        : now.difference(_lastListeningUpdateAt!).inMilliseconds;
+
+    if (durationMs > 0 &&
+        playing &&
+        _sessionWasPlaying &&
+        previousPosition != null) {
+      final delta = positionMs - previousPosition;
+      final maxExpectedDelta = elapsedMs * 2 + 1500;
+      if (delta > 0 && delta <= (maxExpectedDelta < 3000 ? 3000 : maxExpectedDelta)) {
+        _sessionListenedMs += delta;
+      } else if (delta < -1000 &&
+          previousPosition >= durationMs * .8 &&
+          positionMs <= durationMs * .2) {
+        // A same-track repeat starts a fresh listening session.
+        _sessionListenedMs = 0;
+        _sessionMilestones = 0;
+      }
+    } else if (durationMs > 0 &&
+        state.processingState == AudioProcessingState.completed &&
+        _sessionWasPlaying &&
+        previousPosition != null) {
+      final remainingMs = durationMs - previousPosition;
+      if (remainingMs > 0 && remainingMs <= 2500) {
+        _sessionListenedMs += remainingMs;
+      }
+      if (_sessionListenedMs >= durationMs * .95) {
+        _sessionListenedMs = durationMs;
+      }
+    }
+
+    _lastListeningPositionMs = positionMs;
+    _lastListeningUpdateAt = now;
+    _sessionWasPlaying = playing;
+
+    if (playing && !_sessionHasStarted) {
+      _sessionHasStarted = true;
+      _rememberRecentTrack(track);
+    }
+
+    if (durationMs <= 0) return;
+
+    final milestones = <int>[
+      (durationMs / 3).ceil(),
+      (durationMs * 2 / 3).ceil(),
+      durationMs,
+    ];
+    while (_sessionMilestones < milestones.length &&
+        _sessionListenedMs >= milestones[_sessionMilestones]) {
+      _sessionMilestones++;
+      _recordListeningMilestone(track, counted: _sessionMilestones == 1);
+    }
+    if (state.processingState == AudioProcessingState.completed) {
+      _sessionCompleted = true;
+      _sessionWasPlaying = false;
+    }
+  }
+
+  void _resetListeningSession() {
+    _listeningTrackId = null;
+    _lastListeningPositionMs = null;
+    _lastListeningUpdateAt = null;
+    _sessionListenedMs = 0;
+    _sessionMilestones = 0;
+    _sessionWasPlaying = false;
+    _sessionHasStarted = false;
+    _sessionCompleted = false;
+  }
+
+  void _beginListeningSession(Track track, int positionMs) {
+    _listeningTrackId = track.id;
+    _lastListeningPositionMs = positionMs;
+    _lastListeningUpdateAt = DateTime.now();
+    _sessionListenedMs = 0;
+    _sessionMilestones = 0;
+    _sessionWasPlaying = false;
+    _sessionHasStarted = false;
+    _sessionCompleted = false;
+  }
+
+  void _rememberRecentTrack(Track track) {
+    unawaited(() async {
+      try {
+        await preferences.setStringList('recent_track_ids', [
+          track.id,
+          ...recentIds.where((id) => id != track.id).take(39),
+        ]);
+      } on Object {
+        // Recent history is optional and must never interrupt playback.
+      }
+    }());
+    _schedulePlayStatsNotification();
+  }
+
+  void _recordListeningMilestone(Track track, {required bool counted}) {
+    Track update(Track item) => item.id == track.id
+        ? item.copyWithListeningStats(
+            item.playCount + (counted ? 1 : 0),
+            item.playScore + .1,
+          )
+        : item;
+    tracks = List<Track>.unmodifiable(tracks.map(update));
+    favorites = List<Track>.unmodifiable(favorites.map(update));
+    unawaited(library.recordListeningMilestone(track.id, counted: counted)
+        .catchError((Object _) {
+          // Keep playback running if the statistics write fails.
+        }));
+    _schedulePlayStatsNotification();
   }
 
   void _persistPlaybackSnapshot(PlaybackState state) {
@@ -236,27 +361,6 @@ class AppController extends ChangeNotifier {
     _lastSnapshotTrack = null;
     _lastSnapshotIndex = null;
     _lastSnapshotPlaying = null;
-  }
-
-  Future<void> _recordPlay(Track track) async {
-    try {
-      await preferences.setStringList('recent_track_ids', [
-        track.id,
-        ...recentIds.where((id) => id != track.id).take(39),
-      ]);
-      await library.recordPlay(track);
-      if (_disposed) return;
-
-      Track updatePlayCount(Track item) => item.id == track.id
-          ? item.copyWithPlayCount(item.playCount + 1)
-          : item;
-      tracks = List<Track>.unmodifiable(tracks.map(updatePlayCount));
-      favorites = List<Track>.unmodifiable(favorites.map(updatePlayCount));
-      // Rapid track changes should not rebuild every library row each time.
-      _schedulePlayStatsNotification();
-    } on Exception {
-      // A history write failure must not interrupt playback.
-    }
   }
 
   late final discovery = DeviceDiscovery(
@@ -812,12 +916,12 @@ class AppController extends ChangeNotifier {
   }
 
   Future<void> play(Track track, {List<Track>? source}) async {
-    _lastSessionTrack = null;
+    _resetListeningSession();
     await playback.playTrack(track, source ?? tracks);
   }
 
   Future<void> playAll(List<Track> list) async {
-    _lastSessionTrack = null;
+    _resetListeningSession();
     await playback.playTracks(list);
   }
 

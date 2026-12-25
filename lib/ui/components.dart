@@ -508,15 +508,21 @@ Future<T?> present<T>(
   );
 }
 
+typedef SheetContentBuilder = Widget Function(
+  BuildContext context,
+  ScrollController scrollController,
+);
+
 Future<T?> sheet<T>(
   BuildContext context,
   String title,
-  WidgetBuilder content, {
+  SheetContentBuilder content, {
   double fraction = .76,
 }) => showModalBottomSheet<T>(
   context: context,
   isScrollControlled: true,
   useSafeArea: true,
+  enableDrag: true,
   barrierColor: Colors.black.withValues(alpha: .45),
   sheetAnimationStyle: MediaQuery.disableAnimationsOf(context)
       ? AnimationStyle.noAnimation
@@ -525,29 +531,26 @@ Future<T?> sheet<T>(
           reverseDuration: Duration(milliseconds: 190),
         ),
   backgroundColor: Colors.transparent,
-  builder: (context) => Padding(
-    padding: EdgeInsets.fromLTRB(
-      10,
-      8,
-      10,
-      8 + MediaQuery.viewInsetsOf(context).bottom,
-    ),
-    child: SafeArea(
-      top: false,
-      child: Glass(
-        radius: 29,
-        role: GlassRole.floating,
-        elevation: true,
-        child: ConstrainedBox(
-          constraints: BoxConstraints(
-            maxHeight:
-                (MediaQuery.sizeOf(context).height * fraction -
-                        MediaQuery.viewInsetsOf(context).bottom)
-                    .clamp(180.0, double.infinity)
-                    .toDouble(),
-          ),
+  builder: (context) => DraggableScrollableSheet(
+    expand: false,
+    initialChildSize: fraction.clamp(.28, .95).toDouble(),
+    minChildSize: .10,
+    maxChildSize: .96,
+    shouldCloseOnMinExtent: true,
+    builder: (context, scrollController) => Padding(
+      padding: EdgeInsets.fromLTRB(
+        10,
+        8,
+        10,
+        8 + MediaQuery.viewInsetsOf(context).bottom,
+      ),
+      child: SafeArea(
+        top: false,
+        child: Glass(
+          radius: 29,
+          role: GlassRole.floating,
+          elevation: true,
           child: Column(
-            mainAxisSize: MainAxisSize.min,
             children: [
               const SizedBox(height: 9),
               Container(
@@ -578,7 +581,12 @@ Future<T?> sheet<T>(
                   ],
                 ),
               ),
-              Flexible(child: Builder(builder: content)),
+              const SizedBox(height: 2),
+              Expanded(
+                child: Builder(
+                  builder: (context) => content(context, scrollController),
+                ),
+              ),
             ],
           ),
         ),
@@ -594,7 +602,8 @@ Future<T?> options<T>(
 ) => sheet<T>(
   context,
   title,
-  (context) => ListView(
+  (context, scrollController) => ListView(
+    controller: scrollController,
     shrinkWrap: true,
     padding: const EdgeInsets.fromLTRB(10, 0, 10, 10),
     children: [

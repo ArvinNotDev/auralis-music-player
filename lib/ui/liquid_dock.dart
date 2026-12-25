@@ -13,6 +13,7 @@ class LiquidDock extends StatefulWidget {
     required this.items,
     required this.onSelect,
     this.haptics = true,
+    this.vertical = false,
     super.key,
   });
 
@@ -21,6 +22,7 @@ class LiquidDock extends StatefulWidget {
   /// Set the current page here. Called once on contact and on tab changes.
   final ValueChanged<int> onSelect;
   final bool haptics;
+  final bool vertical;
 
   @override
   State<LiquidDock> createState() => _LiquidDockState();
@@ -75,6 +77,10 @@ class _LiquidDockState extends State<LiquidDock>
   @override
   void didUpdateWidget(covariant LiquidDock oldWidget) {
     super.didUpdateWidget(oldWidget);
+    if (oldWidget.vertical != widget.vertical) {
+      _reset();
+      return;
+    }
     final resized = oldWidget.items.length != widget.items.length;
     if (resized) {
       _reset();
@@ -212,6 +218,8 @@ class _LiquidDockState extends State<LiquidDock>
     final height = 60.0 + math.max(0.0, labelSize - 11) * 1.15;
     final radius = (height + 10) / 2;
 
+    if (widget.vertical) return _verticalDock(selected, colors, light);
+
     final tabs = _tabs(selected, colors, light);
     return Glass(
       radius: radius,
@@ -250,6 +258,66 @@ class _LiquidDockState extends State<LiquidDock>
                 child: RepaintBoundary(child: tabs),
               );
             }),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _verticalDock(int selected, ColorScheme colors, bool light) {
+    final items = widget.items;
+    final radius = 28.0;
+    return SizedBox(
+      width: 82,
+      child: Glass(
+        radius: radius,
+        role: GlassRole.dock,
+        elevation: true,
+        child: DecoratedBox(
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(radius),
+            gradient: LinearGradient(
+              begin: Alignment.topLeft,
+              end: Alignment.bottomRight,
+              colors: [
+                Colors.white.withValues(alpha: light ? .22 : .085),
+                Colors.white.withValues(alpha: .012),
+                Theme.of(context).colorScheme.primary.withValues(
+                  alpha: light ? .035 : .055,
+                ),
+              ],
+            ),
+          ),
+          child: Padding(
+            padding: const EdgeInsets.all(5),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                for (final (index, item) in items.indexed)
+                  SizedBox(
+                    height: 54,
+                    child: AnimatedContainer(
+                      duration: _reduced
+                          ? Duration.zero
+                          : const Duration(milliseconds: 190),
+                      decoration: BoxDecoration(
+                        borderRadius: BorderRadius.circular(22),
+                        color: index == selected
+                            ? colors.primary.withValues(alpha: .12)
+                            : Colors.transparent,
+                      ),
+                      child: _DockItem(
+                        label: item.label,
+                        icon: index == selected ? item.activeIcon : item.icon,
+                        selected: index == selected,
+                        pressed: false,
+                        reduced: _reduced,
+                        onTap: () => widget.onSelect(index),
+                      ),
+                    ),
+                  ),
+              ],
+            ),
           ),
         ),
       ),

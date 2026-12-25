@@ -27,6 +27,8 @@ class _PlayStatisticsSheet extends StatelessWidget {
     builder: (context, _) {
       final songs = [...app.tracks]
         ..sort((a, b) {
+          final score = b.playScore.compareTo(a.playScore);
+          if (score != 0) return score;
           final count = b.playCount.compareTo(a.playCount);
           return count == 0
               ? a.title.toLowerCase().compareTo(b.title.toLowerCase())
@@ -37,8 +39,9 @@ class _PlayStatisticsSheet extends StatelessWidget {
       return DraggableScrollableSheet(
         expand: false,
         initialChildSize: .82,
-        minChildSize: .48,
-        maxChildSize: .94,
+        minChildSize: .10,
+        maxChildSize: .96,
+        shouldCloseOnMinExtent: true,
         builder: (context, scrollController) => Glass(
           radius: 28,
           role: GlassRole.floating,

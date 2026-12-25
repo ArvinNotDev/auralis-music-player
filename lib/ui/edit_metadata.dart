@@ -12,29 +12,27 @@ Future<void> editTrackMetadata(
   BuildContext context,
   AppController app,
   Track track,
-) => showModalBottomSheet<void>(
-  context: context,
-  isScrollControlled: true,
-  useSafeArea: true,
-  backgroundColor: Colors.transparent,
-  builder: (context) => Padding(
-    padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(context).bottom),
-    child: SafeArea(
-      top: false,
-      child: Glass(
-        radius: 28,
-        role: GlassRole.floating,
-        child: _EditMetadataPanel(app: app, track: track),
-      ),
-    ),
+) => sheet<void>(
+  context,
+  context.t('Edit metadata'),
+  (context, scrollController) => _EditMetadataPanel(
+    app: app,
+    track: track,
+    scrollController: scrollController,
   ),
+  fraction: .90,
 );
 
 class _EditMetadataPanel extends StatefulWidget {
-  const _EditMetadataPanel({required this.app, required this.track});
+  const _EditMetadataPanel({
+    required this.app,
+    required this.track,
+    required this.scrollController,
+  });
 
   final AppController app;
   final Track track;
+  final ScrollController scrollController;
 
   @override
   State<_EditMetadataPanel> createState() => _EditMetadataPanelState();
@@ -127,6 +125,7 @@ class _EditMetadataPanelState extends State<_EditMetadataPanel> {
 
   @override
   Widget build(BuildContext context) => SingleChildScrollView(
+    controller: widget.scrollController,
     keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
     padding: const EdgeInsets.fromLTRB(18, 12, 18, 18),
     child: Form(
@@ -136,22 +135,6 @@ class _EditMetadataPanelState extends State<_EditMetadataPanel> {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         mainAxisSize: MainAxisSize.min,
         children: [
-          Row(
-            children: [
-              Expanded(
-                child: Text(
-                  context.t('Edit metadata'),
-                  style: context.type.titleLarge,
-                ),
-              ),
-              IconButton(
-                tooltip: context.t('Close'),
-                onPressed: _saving ? null : () => Navigator.pop(context),
-                icon: const Icon(Icons.close_rounded),
-              ),
-            ],
-          ),
-          const SizedBox(height: 8),
           Row(
             children: [
               SizedBox.square(

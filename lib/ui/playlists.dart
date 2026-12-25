@@ -236,7 +236,11 @@ class _PlaylistDetails extends StatelessWidget {
   Future<void> _add(BuildContext context) => sheet<void>(
     context,
     context.t('Add tracks'),
-    (_) => _AddTracks(app: app, id: id),
+    (context, scrollController) => _AddTracks(
+      app: app,
+      id: id,
+      scrollController: scrollController,
+    ),
   );
 
   @override
@@ -323,9 +327,14 @@ class _PlaylistDetails extends StatelessWidget {
 }
 
 class _AddTracks extends StatefulWidget {
-  const _AddTracks({required this.app, required this.id});
+  const _AddTracks({
+    required this.app,
+    required this.id,
+    required this.scrollController,
+  });
   final AppController app;
   final String id;
+  final ScrollController scrollController;
   @override
   State<_AddTracks> createState() => _AddTracksState();
 }
@@ -388,6 +397,7 @@ class _AddTracksState extends State<_AddTracks> {
           Flexible(
             child: tracks.isEmpty
                 ? ListView(
+                    controller: widget.scrollController,
                     shrinkWrap: true,
                     padding: const EdgeInsets.all(12),
                     children: [
@@ -409,6 +419,7 @@ class _AddTracksState extends State<_AddTracks> {
                     ],
                   )
                 : ListView.builder(
+                    controller: widget.scrollController,
                     keyboardDismissBehavior:
                         ScrollViewKeyboardDismissBehavior.onDrag,
                     padding: const EdgeInsets.only(bottom: 10),

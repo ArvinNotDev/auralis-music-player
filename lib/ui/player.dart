@@ -458,6 +458,126 @@ class _PlayerState extends State<_Player> {
     route?.settle(velocity, cancel: cancel);
   }
 
+  Widget _playerArtwork(
+    BuildContext context,
+    MediaItem item,
+    String? path,
+    Track? previousTrack,
+    Track? nextTrack,
+    double side,
+  ) => SizedBox.square(
+    dimension: side,
+    child: DecoratedBox(
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(24),
+        boxShadow: [
+          BoxShadow(
+            color: context.colors.shadow.withValues(alpha: .26),
+            blurRadius: 26,
+            offset: const Offset(0, 12),
+          ),
+        ],
+      ),
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onVerticalDragStart: _dragStart,
+        onVerticalDragUpdate: _dragUpdate,
+        onVerticalDragEnd: _dragEnd,
+        onVerticalDragCancel: () => _settle(0, cancel: true),
+        onTap: () => openLyrics(context, app, item),
+        child: Semantics(
+          button: true,
+          label: context.t('Open lyrics'),
+          child: Hero(
+            tag: _artHero,
+            child: _QueueSwipeArtwork(
+              itemId: item.id,
+              path: path,
+              side: side,
+              previousPath: previousTrack?.artworkPath,
+              nextPath: nextTrack?.artworkPath,
+              hasPrevious: previousTrack != null,
+              hasNext: nextTrack != null,
+              onPrevious: () => attempt(
+                context,
+                app.playback.skipToPreviousTrack,
+                error: playbackError,
+              ),
+              onNext: () => attempt(
+                context,
+                app.playback.skipToNext,
+                error: playbackError,
+              ),
+            ),
+          ),
+        ),
+      ),
+    ),
+  );
+
+  Widget _landscapeContent(
+    BuildContext context, {
+    required BoxConstraints bounds,
+    required MediaItem item,
+    required String? path,
+    required Track? previousTrack,
+    required Track? nextTrack,
+  }) {
+    final side = math.max(
+      0.0,
+      math.min(
+        320.0,
+        math.min(bounds.maxHeight - 18, bounds.maxWidth * .42),
+      ),
+    ).toDouble();
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(72, 8, 22, 8),
+      child: Row(
+        children: [
+          Expanded(
+            flex: 9,
+            child: Center(
+              child: _playerArtwork(
+                context,
+                item,
+                path,
+                previousTrack,
+                nextTrack,
+                side,
+              ),
+            ),
+          ),
+          const SizedBox(width: 22),
+          Expanded(
+            flex: 11,
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 560),
+              child: Column(
+                mainAxisAlignment: MainAxisAlignment.center,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  _TrackInfo(app: app, item: item, compact: true),
+                  _PlaybackWarning(app: app),
+                  const SizedBox(height: 7),
+                  _Timeline(
+                    key: ValueKey(item.id),
+                    app: app,
+                    item: item,
+                    compact: true,
+                  ),
+                  const SizedBox(height: 4),
+                  _PlayerTransportControls(app: app, compact: true),
+                ],
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+
   @override
   Widget build(BuildContext context) => Scaffold(
     backgroundColor: context.colors.surfaceContainerLowest,
@@ -501,6 +621,17 @@ class _PlayerState extends State<_Player> {
                           );
                         }
 
+                        if (bounds.maxWidth > bounds.maxHeight) {
+                          return _landscapeContent(
+                            context,
+                            bounds: bounds,
+                            item: item,
+                            path: path,
+                            previousTrack: previousTrack,
+                            nextTrack: nextTrack,
+                          );
+                        }
+
                         final compact = bounds.maxHeight < 590;
                         final horizontalPadding =
                             bounds.maxWidth < 360 ? 14.0 : 20.0;
@@ -533,69 +664,16 @@ class _PlayerState extends State<_Player> {
                                             ),
                                           ),
                                         ).toDouble();
-                                        final artHeight = side;
                                         return SizedBox(
-                                          height: artHeight,
+                                          height: side,
                                           child: Center(
-                                            child: SizedBox.square(
-                                              dimension: side,
-                                              child: DecoratedBox(
-                                                decoration: BoxDecoration(
-                                                  borderRadius:
-                                                      BorderRadius.circular(24),
-                                                  boxShadow: [
-                                                    BoxShadow(
-                                                      color: context.colors.shadow
-                                                          .withValues(alpha: .26),
-                                                      blurRadius: 26,
-                                                      offset: const Offset(0, 12),
-                                                    ),
-                                                  ],
-                                                ),
-                                                child: GestureDetector(
-                                                  behavior: HitTestBehavior.opaque,
-                                                  onVerticalDragStart: _dragStart,
-                                                  onVerticalDragUpdate: _dragUpdate,
-                                                  onVerticalDragEnd: _dragEnd,
-                                                  onVerticalDragCancel: () =>
-                                                      _settle(0, cancel: true),
-                                                  onTap: () => openLyrics(
-                                                    context,
-                                                    app,
-                                                    item,
-                                                  ),
-                                                  child: Semantics(
-                                                    button: true,
-                                                    label: context.t('Open lyrics'),
-                                                    child: Hero(
-                                                      tag: _artHero,
-                                                      child: _QueueSwipeArtwork(
-                                                        itemId: item.id,
-                                                        path: path,
-                                                        side: side,
-                                                        previousPath:
-                                                            previousTrack?.artworkPath,
-                                                        nextPath:
-                                                            nextTrack?.artworkPath,
-                                                        hasPrevious:
-                                                            previousTrack != null,
-                                                        hasNext: nextTrack != null,
-                                                        onPrevious: () => attempt(
-                                                          context,
-                                                          app.playback
-                                                              .skipToPreviousTrack,
-                                                          error: playbackError,
-                                                        ),
-                                                        onNext: () => attempt(
-                                                          context,
-                                                          app.playback.skipToNext,
-                                                          error: playbackError,
-                                                        ),
-                                                      ),
-                                                    ),
-                                                  ),
-                                                ),
-                                              ),
+                                            child: _playerArtwork(
+                                              context,
+                                              item,
+                                              path,
+                                              previousTrack,
+                                              nextTrack,
+                                              side,
                                             ),
                                           ),
                                         );
@@ -616,66 +694,7 @@ class _PlayerState extends State<_Player> {
                                     item: item,
                                   ),
                                   SizedBox(height: compact ? 7 : 11),
-                                  Padding(
-                                    padding: EdgeInsets.symmetric(
-                                      horizontal: 0,
-                                      vertical: compact ? 2 : 5,
-                                    ),
-                                    child: Directionality(
-                                        textDirection: TextDirection.ltr,
-                                        child: Row(
-                                          mainAxisAlignment:
-                                              MainAxisAlignment.spaceEvenly,
-                                          children: [
-                                            Expanded(
-                                              child: _PlaybackModeButton(
-                                                app: app,
-                                              ),
-                                            ),
-                                            Expanded(
-                                              child: LiquidIcon(
-                                                tooltip: context.t('Previous'),
-                                                onPressed: () => attempt(
-                                                  context,
-                                                  app.playback.skipToPrevious,
-                                                  error: playbackError,
-                                                ),
-                                                iconSize: 30,
-                                                icon: const Icon(
-                                                  Icons.skip_previous_rounded,
-                                                ),
-                                              ),
-                                            ),
-                                            _PlayButton(app: app, large: true),
-                                            Expanded(
-                                              child: LiquidIcon(
-                                                tooltip: context.t('Next'),
-                                                onPressed: () => attempt(
-                                                  context,
-                                                  app.playback.skipToNext,
-                                                  error: playbackError,
-                                                ),
-                                                iconSize: 30,
-                                                icon: const Icon(
-                                                  Icons.skip_next_rounded,
-                                                ),
-                                              ),
-                                            ),
-                                            Expanded(
-                                              child: LiquidIcon(
-                                                tooltip: context.t('Queue'),
-                                                onPressed: () =>
-                                                    openQueue(context, app),
-                                                iconSize: 25,
-                                                icon: const Icon(
-                                                  Icons.queue_music_rounded,
-                                                ),
-                                              ),
-                                            ),
-                                          ],
-                                        ),
-                                    ),
-                                  ),
+                                  _PlayerTransportControls(app: app, compact: compact),
                                 ],
                               ),
                             ),
@@ -688,11 +707,29 @@ class _PlayerState extends State<_Player> {
               ),
             ),
               ),
-              PositionedDirectional(
-                end: 0,
+              Positioned(
+                left: MediaQuery.sizeOf(context).width > MediaQuery.sizeOf(context).height
+                    ? 0
+                    : null,
+                right: MediaQuery.sizeOf(context).width > MediaQuery.sizeOf(context).height
+                    ? null
+                    : 0,
                 top: 0,
                 bottom: 0,
-                child: SafeArea(left: false, right: false, child: const SystemVolumeButton()),
+                child: MediaQuery.sizeOf(context).width > MediaQuery.sizeOf(context).height
+                    ? Transform.flip(
+                        flipX: true,
+                        child: SafeArea(
+                          left: false,
+                          right: false,
+                          child: const SystemVolumeButton(),
+                        ),
+                      )
+                    : const SafeArea(
+                        left: false,
+                        right: false,
+                        child: SystemVolumeButton(),
+                      ),
               ),
             ],
           );
@@ -779,6 +816,63 @@ class _PlayerState extends State<_Player> {
                   child: _PlayerOptionsMenu(app: app, item: item),
                 ),
               ],
+            ),
+          ),
+        ],
+      ),
+    ),
+  );
+}
+
+class _PlayerTransportControls extends StatelessWidget {
+  const _PlayerTransportControls({
+    required this.app,
+    this.compact = false,
+  });
+
+  final AppController app;
+  final bool compact;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: EdgeInsets.symmetric(vertical: compact ? 2 : 5),
+    child: Directionality(
+      textDirection: TextDirection.ltr,
+      child: Row(
+        mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+        children: [
+          Expanded(child: _PlaybackModeButton(app: app)),
+          Expanded(
+            child: LiquidIcon(
+              tooltip: context.t('Previous'),
+              onPressed: () => attempt(
+                context,
+                app.playback.skipToPrevious,
+                error: playbackError,
+              ),
+              iconSize: 30,
+              icon: const Icon(Icons.skip_previous_rounded),
+            ),
+          ),
+          _PlayButton(app: app, large: true),
+          Expanded(
+            child: LiquidIcon(
+              tooltip: context.t('Next'),
+              onPressed: () => attempt(
+                context,
+                app.playback.skipToNext,
+                error: playbackError,
+              ),
+              iconSize: 30,
+              icon: const Icon(Icons.skip_next_rounded),
+            ),
+          ),
+          Expanded(
+            child: LiquidIcon(
+              tooltip: context.t('Queue'),
+              onPressed: () => openQueue(context, app),
+              iconSize: 25,
+              icon: const Icon(Icons.queue_music_rounded),
             ),
           ),
         ],
@@ -1060,6 +1154,23 @@ class _TrackInfo extends StatelessWidget {
                   overlayColor: Colors.transparent,
                 ),
                 icon: const Icon(Icons.equalizer_rounded),
+              ),
+              const Spacer(),
+              IconButton(
+                tooltip: context.t('Playback speed'),
+                onPressed: () => openSpeed(context, app),
+                iconSize: 23,
+                padding: EdgeInsets.zero,
+                constraints: const BoxConstraints.tightFor(
+                  width: 46,
+                  height: 42,
+                ),
+                style: IconButton.styleFrom(
+                  foregroundColor: context.colors.onSurfaceVariant,
+                  backgroundColor: Colors.transparent,
+                  overlayColor: Colors.transparent,
+                ),
+                icon: const Icon(Icons.speed_rounded),
               ),
               const Spacer(),
               ListenableBuilder(
@@ -1384,75 +1495,52 @@ void _showTrackDetails(BuildContext context, Track track) {
     ),
   ];
 
-  showModalBottomSheet<void>(
-    context: context,
-    isScrollControlled: true,
-    useSafeArea: true,
-    backgroundColor: Colors.transparent,
-    builder: (context) => Padding(
-      padding: const EdgeInsets.fromLTRB(12, 8, 12, 12),
-      child: Glass(
-        radius: 26,
-        role: GlassRole.floating,
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.fromLTRB(18, 12, 18, 20),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
+  sheet<void>(
+    context,
+    context.t('Track details'),
+    (context, scrollController) => SingleChildScrollView(
+      controller: scrollController,
+      padding: const EdgeInsets.fromLTRB(18, 12, 18, 20),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
             children: [
-              Row(
-                children: [
-                  Expanded(
-                    child: Text(
-                      context.t('Track details'),
-                      style: context.type.titleLarge,
-                    ),
-                  ),
-                  IconButton(
-                    tooltip: context.t('Close'),
-                    onPressed: () => Navigator.pop(context),
-                    icon: const Icon(Icons.close_rounded),
-                  ),
-                ],
+              SizedBox.square(
+                dimension: 68,
+                child: Artwork(path: track.artworkPath, radius: 14),
               ),
-              const SizedBox(height: 10),
-              Row(
-                children: [
-                  SizedBox.square(
-                    dimension: 68,
-                    child: Artwork(path: track.artworkPath, radius: 14),
-                  ),
-                  const SizedBox(width: 14),
-                  Expanded(
-                    child: Text(
-                      track.title,
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
-                      style: context.type.titleMedium,
-                    ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 12),
-              for (final (label, value) in details)
-                Padding(
-                  padding: const EdgeInsets.symmetric(vertical: 7),
-                  child: Row(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      SizedBox(
-                        width: 112,
-                        child: Text(context.t(label), style: context.muted),
-                      ),
-                      Expanded(child: SelectableText(value)),
-                    ],
-                  ),
+              const SizedBox(width: 14),
+              Expanded(
+                child: Text(
+                  track.title,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: context.type.titleMedium,
                 ),
+              ),
             ],
           ),
-        ),
+          const SizedBox(height: 12),
+          for (final (label, value) in details)
+            Padding(
+              padding: const EdgeInsets.symmetric(vertical: 7),
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  SizedBox(
+                    width: 112,
+                    child: Text(context.t(label), style: context.muted),
+                  ),
+                  Expanded(child: SelectableText(value)),
+                ],
+              ),
+            ),
+        ],
       ),
     ),
+    fraction: .68,
   );
 }
 
@@ -1734,13 +1822,12 @@ class _PlayButton extends StatelessWidget {
                     : context.colors.primary,
               ),
             )
-          : Icon(
-              playing
-                  ? Icons.pause_rounded
-                  : completed
-                  ? Icons.replay_rounded
-                  : Icons.play_arrow_rounded,
-              key: ValueKey((playing, completed)),
+          : completed
+          ? const Icon(Icons.replay_rounded, key: ValueKey('replay'))
+          : _MorphingPlayPauseIcon(
+              playing: playing,
+              size: large ? 34 : (mini ? 22 : 26),
+              color: large ? context.colors.onPrimary : context.colors.onSurface,
             );
       final tooltip = context.t(
         playing
@@ -1799,6 +1886,82 @@ class _PlayButton extends StatelessWidget {
       );
     },
   );
+}
+
+class _MorphingPlayPauseIcon extends StatelessWidget {
+  const _MorphingPlayPauseIcon({
+    required this.playing,
+    required this.size,
+    required this.color,
+  });
+
+  final bool playing;
+  final double size;
+  final Color color;
+
+  @override
+  Widget build(BuildContext context) => TweenAnimationBuilder<double>(
+    tween: Tween<double>(end: playing ? 1 : 0),
+    duration: MediaQuery.disableAnimationsOf(context)
+        ? Duration.zero
+        : const Duration(milliseconds: 300),
+    curve: Curves.easeInOutCubic,
+    builder: (context, progress, _) => CustomPaint(
+      size: Size.square(size),
+      painter: _PlayPauseMorphPainter(progress: progress, color: color),
+    ),
+  );
+}
+
+class _PlayPauseMorphPainter extends CustomPainter {
+  const _PlayPauseMorphPainter({
+    required this.progress,
+    required this.color,
+  });
+
+  final double progress;
+  final Color color;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final t = progress.clamp(0.0, 1.0).toDouble();
+    canvas.save();
+    canvas.scale(size.width / 36, size.height / 36);
+
+    final leftWidth = 5 * (1 - t);
+    final leftHeight = 24 * (1 - t * .18);
+    if (leftWidth > .25) {
+      final leftPaint = Paint()
+        ..color = color.withValues(alpha: 1 - t)
+        ..style = PaintingStyle.fill;
+      final leftRect = Rect.fromLTWH(
+        8 + t * 2,
+        (36 - leftHeight) / 2,
+        leftWidth,
+        leftHeight,
+      );
+      canvas.drawRRect(
+        RRect.fromRectAndRadius(leftRect, const Radius.circular(1.5)),
+        leftPaint,
+      );
+    }
+
+    final left = 21 - 12 * t;
+    final right = 26 + 4 * t;
+    final inset = 12 * t;
+    final shape = Path()
+      ..moveTo(left, 6)
+      ..lineTo(right, 6 + inset)
+      ..lineTo(right, 30 - inset)
+      ..lineTo(left, 30)
+      ..close();
+    canvas.drawPath(shape, Paint()..color = color);
+    canvas.restore();
+  }
+
+  @override
+  bool shouldRepaint(covariant _PlayPauseMorphPainter oldDelegate) =>
+      oldDelegate.progress != progress || oldDelegate.color != color;
 }
 
 class _Timeline extends StatefulWidget {

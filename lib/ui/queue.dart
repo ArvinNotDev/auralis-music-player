@@ -11,13 +11,17 @@ import 'tracks.dart';
 Future<void> openQueue(BuildContext context, AppController app) => sheet<void>(
   context,
   context.t('Queue'),
-  (_) => _Queue(app: app),
+  (context, scrollController) => _Queue(
+    app: app,
+    scrollController: scrollController,
+  ),
   fraction: .84,
 );
 
 class _Queue extends StatefulWidget {
-  const _Queue({required this.app});
+  const _Queue({required this.app, required this.scrollController});
   final AppController app;
+  final ScrollController scrollController;
   @override
   State<_Queue> createState() => _QueueState();
 }
@@ -84,6 +88,7 @@ class _QueueState extends State<_Queue> {
       final items = queue.data ?? const <MediaItem>[];
       if (items.isEmpty) {
         return ListView(
+          controller: widget.scrollController,
           shrinkWrap: true,
           padding: const EdgeInsets.fromLTRB(12, 0, 12, 12),
           children: [
@@ -159,6 +164,7 @@ class _QueueState extends State<_Queue> {
               const SizedBox(height: 4),
               Expanded(
                 child: ReorderableListView.builder(
+                  scrollController: widget.scrollController,
                   buildDefaultDragHandles: false,
                   padding: const EdgeInsets.fromLTRB(10, 0, 10, 10),
                   itemCount: items.length,

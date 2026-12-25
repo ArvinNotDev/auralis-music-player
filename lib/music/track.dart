@@ -9,6 +9,7 @@ class Track {
     this.trackNumber,
     this.favorite = false,
     this.playCount = 0,
+    this.playScore = 0.0,
     this.artworkPath,
     this.importOrder = 0,
     this.mediaUri,
@@ -28,6 +29,7 @@ class Track {
   final int? trackNumber;
   final bool favorite;
   final int playCount;
+  final double playScore;
   final String? artworkPath;
   final int importOrder;
   final String? mediaUri, sourceFolder, fileName, albumArtist, genre;
@@ -48,7 +50,9 @@ class Track {
       : Uri.file(playbackLocation);
 
   Duration get duration => Duration(milliseconds: durationMs);
-  Track copyWithPlayCount(int value) => Track(
+  Track copyWithPlayCount(int value) => copyWithListeningStats(value, playScore);
+
+  Track copyWithListeningStats(int count, double score) => Track(
     id: id,
     path: path,
     title: title,
@@ -57,7 +61,8 @@ class Track {
     durationMs: durationMs,
     trackNumber: trackNumber,
     favorite: favorite,
-    playCount: value,
+    playCount: count,
+    playScore: score,
     artworkPath: artworkPath,
     importOrder: importOrder,
     mediaUri: mediaUri,
@@ -80,6 +85,8 @@ class Track {
         trackNumber: map['track_number'] as int?,
         favorite: (map['favorite'] as int? ?? 0) == 1,
         playCount: map['play_count'] as int? ?? 0,
+        playScore: (map['play_score'] as num?)?.toDouble() ??
+            (map['play_count'] as int? ?? 0) * .1,
         artworkPath: map['artwork_path'] as String?,
         importOrder: map['import_order'] as int? ?? 0,
         mediaUri: useMedia && (map['available'] as int? ?? 1) == 1
@@ -104,6 +111,7 @@ class Track {
     'track_number': trackNumber,
     'favorite': favorite ? 1 : 0,
     'play_count': playCount,
+    'play_score': playScore,
     'artwork_path': artworkPath,
     'available': available ? 1 : 0,
   };
