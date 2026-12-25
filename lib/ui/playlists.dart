@@ -49,7 +49,7 @@ class PlaylistOverview extends StatelessWidget {
               ? ListView(
                   padding: pageInsets.copyWith(
                     top: topPadding > 0 ? topPadding : pageInsets.top,
-                    bottom: 170,
+                    bottom: pageBottomInset(context),
                   ),
                   children: [
                     BlankState(
@@ -90,7 +90,7 @@ class PlaylistOverview extends StatelessWidget {
                         ),
                       ),
                     SliverPadding(
-                      padding: pageInsets.copyWith(bottom: 170),
+                      padding: pageInsets.copyWith(bottom: pageBottomInset(context)),
                       sliver: SliverGrid.builder(
                         gridDelegate: SliverGridDelegateWithMaxCrossAxisExtent(
                           maxCrossAxisExtent: 245,
@@ -316,7 +316,7 @@ class _PlaylistDetails extends StatelessWidget {
             ),
             if (tracks.isNotEmpty)
               SliverPadding(
-                padding: pageInsets.copyWith(bottom: 170),
+                padding: pageInsets.copyWith(bottom: pageBottomInset(context)),
                 sliver: songSliver(app, tracks, playlistId: id),
               ),
           ],

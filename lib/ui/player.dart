@@ -406,6 +406,339 @@ class _MiniPlayerState extends State<MiniPlayer> {
   );
 }
 
+class LandscapeNowPlayingPane extends StatelessWidget {
+  const LandscapeNowPlayingPane({
+    required this.app,
+    required this.collapsed,
+    required this.onToggleCollapsed,
+    super.key,
+  });
+
+  final AppController app;
+  final bool collapsed;
+  final VoidCallback onToggleCollapsed;
+
+  Widget _action(
+    BuildContext context, {
+    required String tooltip,
+    required IconData icon,
+    required VoidCallback onPressed,
+    Color? color,
+    double size = 18,
+  }) => IconButton(
+    tooltip: context.t(tooltip),
+    onPressed: onPressed,
+    icon: Icon(icon, size: size),
+    padding: EdgeInsets.zero,
+    constraints: const BoxConstraints.tightFor(width: 30, height: 32),
+    style: IconButton.styleFrom(
+      foregroundColor: color ?? context.colors.onSurfaceVariant,
+      backgroundColor: Colors.transparent,
+      overlayColor: Colors.transparent,
+      tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+      visualDensity: VisualDensity.compact,
+    ),
+  );
+
+  Widget _favoriteAction(BuildContext context, MediaItem item) =>
+      ListenableBuilder(
+        listenable: app,
+        builder: (context, _) {
+          final track = app.tracks
+              .where((track) => track.id == item.id)
+              .firstOrNull;
+          if (track == null) {
+            return const SizedBox(width: 30, height: 32);
+          }
+          return _action(
+            context,
+            tooltip: track.favorite ? 'Remove favorite' : 'Add to favorites',
+            icon: track.favorite
+                ? Icons.favorite_rounded
+                : Icons.favorite_border_rounded,
+            color: track.favorite
+                ? context.colors.primary
+                : context.colors.onSurfaceVariant,
+            onPressed: () =>
+                attempt(context, () => app.toggleFavorite(track)),
+            size: 19,
+          );
+        },
+      );
+
+  Widget _collapsed(BuildContext context, MediaItem? item) => Glass(
+    radius: 25,
+    role: GlassRole.floating,
+    elevation: true,
+    child: Padding(
+      padding: const EdgeInsets.symmetric(vertical: 9, horizontal: 7),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          _action(
+            context,
+            tooltip: 'Open player',
+            icon: Icons.chevron_left_rounded,
+            onPressed: onToggleCollapsed,
+            size: 24,
+          ),
+          if (item != null) ...[
+            const SizedBox(height: 9),
+            SizedBox.square(
+              dimension: 46,
+              child: ClipRRect(
+                borderRadius: BorderRadius.circular(13),
+                child: Artwork(
+                  path: artworkPath(item.artUri),
+                  decodeSize: 144,
+                  radius: 13,
+                ),
+              ),
+            ),
+            const SizedBox(height: 8),
+            _PlayButton(app: app, mini: true),
+          ],
+        ],
+      ),
+    ),
+  );
+
+  Widget _expanded(BuildContext context, MediaItem? item) {
+    if (item == null) {
+      return Glass(
+        radius: 28,
+        role: GlassRole.floating,
+        elevation: true,
+        child: Column(
+          children: [
+            _header(context, null),
+            Expanded(
+              child: BlankState(
+                icon: Icons.headphones_rounded,
+                title: context.t('Nothing playing'),
+                detail: context.t(
+                  'Pick a song from your library to start listening.',
+                ),
+              ),
+            ),
+          ],
+        ),
+      );
+    }
+
+    return Glass(
+      radius: 28,
+      role: GlassRole.floating,
+      elevation: true,
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(12, 9, 12, 11),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            _header(context, item),
+            const SizedBox(height: 7),
+            Expanded(
+              child: LayoutBuilder(
+                builder: (context, bounds) {
+                  final coverSide = math.min(
+                    120.0,
+                    bounds.maxHeight * .42,
+                  ).clamp(84.0, 120.0).toDouble();
+                  return Column(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      SizedBox(
+                        height: coverSide,
+                        child: Row(
+                          children: [
+                            SizedBox.square(
+                              dimension: coverSide,
+                              child: Semantics(
+                                button: true,
+                                label: context.t('Open player'),
+                                child: LiquidPress(
+                                  radius: 17,
+                                  onTap: () => _openPlayer(context, app),
+                                  child: ClipRRect(
+                                    borderRadius: BorderRadius.circular(17),
+                                    child: Hero(
+                                      tag: _artHero,
+                                      child: Artwork(
+                                        path: artworkPath(item.artUri),
+                                        radius: 17,
+                                        decodeSize: 360,
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                              ),
+                            ),
+                            const SizedBox(width: 10),
+                            Expanded(
+                              child: Column(
+                                mainAxisAlignment: MainAxisAlignment.center,
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  _MarqueeTitle(
+                                    key: ValueKey(item.id),
+                                    title: item.title,
+                                    textStyle: context.type.titleMedium
+                                        ?.copyWith(
+                                          fontWeight: FontWeight.w800,
+                                          height: 1.16,
+                                        ),
+                                  ),
+                                  const SizedBox(height: 4),
+                                  Text(
+                                    context.artist(item.artist),
+                                    maxLines: 2,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: context.type.bodySmall?.copyWith(
+                                      color: context.colors.onSurfaceVariant,
+                                    ),
+                                  ),
+                                  const SizedBox(height: 7),
+                                  Directionality(
+                                    textDirection: TextDirection.ltr,
+                                    child: Row(
+                                      mainAxisSize: MainAxisSize.min,
+                                      children: [
+                                        _action(
+                                          context,
+                                          tooltip: 'Audio effects',
+                                          icon: Icons.equalizer_rounded,
+                                          onPressed: () =>
+                                              openAudioEffects(context, app),
+                                        ),
+                                        _action(
+                                          context,
+                                          tooltip: 'Playback speed',
+                                          icon: Icons.speed_rounded,
+                                          onPressed: () => openSpeed(context, app),
+                                        ),
+                                        _favoriteAction(context, item),
+                                      ],
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                      _Timeline(
+                        key: ValueKey('landscape-${item.id}'),
+                        app: app,
+                        item: item,
+                        compact: true,
+                      ),
+                      Directionality(
+                        textDirection: TextDirection.ltr,
+                        child: Row(
+                          mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+                          children: [
+                            _PlaybackModeButton(app: app),
+                            _action(
+                              context,
+                              tooltip: 'Previous',
+                              icon: Icons.skip_previous_rounded,
+                              onPressed: () => attempt(
+                                context,
+                                app.playback.skipToPrevious,
+                                error: playbackError,
+                              ),
+                              size: 25,
+                            ),
+                            _PlayButton(app: app, large: true),
+                            _action(
+                              context,
+                              tooltip: 'Next',
+                              icon: Icons.skip_next_rounded,
+                              onPressed: () => attempt(
+                                context,
+                                app.playback.skipToNext,
+                                error: playbackError,
+                              ),
+                              size: 25,
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
+                  );
+                },
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _header(BuildContext context, MediaItem? item) => Row(
+    children: [
+      Icon(
+        Icons.graphic_eq_rounded,
+        color: context.colors.primary,
+        size: 17,
+      ),
+      const SizedBox(width: 7),
+      Expanded(
+        child: Text(
+          context.t('Now playing'),
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: context.type.labelLarge?.copyWith(
+            fontWeight: FontWeight.w800,
+            letterSpacing: .25,
+          ),
+        ),
+      ),
+      if (item != null) ...[
+        _action(
+          context,
+          tooltip: 'Queue',
+          icon: Icons.queue_music_rounded,
+          onPressed: () => openQueue(context, app),
+        ),
+        _action(
+          context,
+          tooltip: 'Lyrics',
+          icon: Icons.lyrics_outlined,
+          onPressed: () => openLyrics(context, app, item),
+        ),
+      ],
+      _action(
+        context,
+        tooltip: 'Collapse player',
+        icon: Icons.chevron_right_rounded,
+        onPressed: onToggleCollapsed,
+        size: 23,
+      ),
+    ],
+  );
+
+  @override
+  Widget build(BuildContext context) => StreamBuilder<MediaItem?>(
+    stream: app.playback.mediaItem,
+    initialData: app.playback.mediaItem.value,
+    builder: (context, snapshot) => AnimatedSwitcher(
+      duration: MediaQuery.disableAnimationsOf(context)
+          ? Duration.zero
+          : const Duration(milliseconds: 210),
+      switchInCurve: Curves.easeOutCubic,
+      switchOutCurve: Curves.easeInCubic,
+      child: SizedBox.expand(
+        key: ValueKey(collapsed),
+        child: collapsed
+            ? _collapsed(context, snapshot.data)
+            : _expanded(context, snapshot.data),
+      ),
+    ),
+  );
+}
+
 class _Player extends StatefulWidget {
   const _Player({required this.app});
   final AppController app;
@@ -531,7 +864,7 @@ class _PlayerState extends State<_Player> {
       ),
     ).toDouble();
     return Padding(
-      padding: const EdgeInsets.fromLTRB(72, 8, 22, 8),
+      padding: const EdgeInsets.fromLTRB(22, 8, 72, 8),
       child: Row(
         children: [
           Expanded(
@@ -621,7 +954,7 @@ class _PlayerState extends State<_Player> {
                           );
                         }
 
-                        if (bounds.maxWidth > bounds.maxHeight) {
+                        if (isLandscapePhoneLayout(context)) {
                           return _landscapeContent(
                             context,
                             bounds: bounds,
@@ -708,28 +1041,14 @@ class _PlayerState extends State<_Player> {
             ),
               ),
               Positioned(
-                left: MediaQuery.sizeOf(context).width > MediaQuery.sizeOf(context).height
-                    ? 0
-                    : null,
-                right: MediaQuery.sizeOf(context).width > MediaQuery.sizeOf(context).height
-                    ? null
-                    : 0,
+                right: 0,
                 top: 0,
                 bottom: 0,
-                child: MediaQuery.sizeOf(context).width > MediaQuery.sizeOf(context).height
-                    ? Transform.flip(
-                        flipX: true,
-                        child: SafeArea(
-                          left: false,
-                          right: false,
-                          child: const SystemVolumeButton(),
-                        ),
-                      )
-                    : const SafeArea(
-                        left: false,
-                        right: false,
-                        child: SystemVolumeButton(),
-                      ),
+                child: SafeArea(
+                  left: false,
+                  right: false,
+                  child: const SystemVolumeButton(),
+                ),
               ),
             ],
           );

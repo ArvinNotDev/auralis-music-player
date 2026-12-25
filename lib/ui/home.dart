@@ -179,7 +179,7 @@ class _HomePageState extends State<HomePage> {
 
     return ListView(
       key: const PageStorageKey('home-scroll'),
-      padding: const EdgeInsets.only(bottom: 174),
+      padding: EdgeInsets.only(bottom: pageBottomInset(context, portrait: 174)),
       children: [
         PageHeader(
           _greeting(context),

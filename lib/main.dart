@@ -460,6 +460,7 @@ class AuralisShell extends StatefulWidget {
 class _AuralisShellState extends State<AuralisShell>
     with WidgetsBindingObserver {
   bool _startupFlowRunning = true;
+  bool _landscapePlayerCollapsed = false;
 
   @override
   void initState() {
@@ -659,19 +660,30 @@ class _AuralisShellState extends State<AuralisShell>
       },
       child: Scaffold(
         resizeToAvoidBottomInset: false,
-        body: Stack(
-          fit: StackFit.expand,
-          clipBehavior: Clip.none,
-          children: [
-            LayoutBuilder(
-              builder: (context, bounds) {
-                final landscape = bounds.maxWidth > bounds.maxHeight;
-                return Padding(
-                  // Reserve the left edge for the mirrored volume notch and
-                  // the right edge for the landscape navigation rail.
+        body: LayoutBuilder(
+          builder: (context, bounds) {
+            final landscape = isLandscapePhoneLayout(context);
+            final safe = MediaQuery.paddingOf(context);
+            final playerWidth = landscapePlayerPaneWidth(context);
+            final collapsedInset = 72.0 + 76.0;
+            final rightInset = !landscape
+                ? 0.0
+                : _landscapePlayerCollapsed
+                ? collapsedInset
+                : playerWidth + 76.0;
+
+            return Stack(
+              fit: StackFit.expand,
+              clipBehavior: Clip.none,
+              children: [
+                AnimatedPadding(
+                  duration: MediaQuery.disableAnimationsOf(context)
+                      ? Duration.zero
+                      : const Duration(milliseconds: 240),
+                  curve: Curves.easeInOutCubic,
                   padding: EdgeInsets.only(
-                    left: landscape ? 58 : 0,
-                    right: landscape ? 100 : 0,
+                    left: landscape ? 94 : 0,
+                    right: rightInset,
                   ),
                   child: NotificationListener<ScrollStartNotification>(
                     onNotification: (notification) {
@@ -704,93 +716,98 @@ class _AuralisShellState extends State<AuralisShell>
                       ],
                     ),
                   ),
-                );
-              },
-            ),
-            PositionedDirectional(
-              top: 0,
-              start: 0,
-              end: 0,
-              height: MediaQuery.paddingOf(context).top + 62,
-              child: IgnorePointer(
-                child: DecoratedBox(
-                  decoration: BoxDecoration(
-                    gradient: LinearGradient(
-                      begin: Alignment.topCenter,
-                      end: Alignment.bottomCenter,
-                      colors: [
-                        Colors.black.withValues(alpha: .48),
-                        Colors.transparent,
-                      ],
-                      stops: const [0, 1],
-                    ),
-                  ),
                 ),
-              ),
-            ),
-            PositionedDirectional(
-              bottom: 0,
-              start: 0,
-              end: 0,
-              height: MediaQuery.paddingOf(context).bottom + 122,
-              child: IgnorePointer(
-                child: DecoratedBox(
-                  decoration: BoxDecoration(
-                    gradient: LinearGradient(
-                      begin: Alignment.topCenter,
-                      end: Alignment.bottomCenter,
-                      colors: [
-                        Colors.transparent,
-                        Colors.black.withValues(alpha: .58),
-                      ],
-                      stops: const [0, 1],
-                    ),
-                  ),
-                ),
-              ),
-            ),
-            PositionedDirectional(
-              top: MediaQuery.paddingOf(context).top,
-              start: 0,
-              end: 0,
-              child: ListenableBuilder(
-                listenable: app,
-                builder: (context, _) => app.importing
-                    ? const LinearProgressIndicator(minHeight: 2)
-                    : const SizedBox.shrink(),
-              ),
-            ),
-            _KeyboardAwareBottomControls(
-              app: app,
-              index: _destination.index,
-              destinations: destinations,
-              onSelect: (index) => _select(destinations[index]),
-            ),
-            Positioned(
-              left: MediaQuery.sizeOf(context).width > MediaQuery.sizeOf(context).height
-                  ? 0
-                  : null,
-              right: MediaQuery.sizeOf(context).width > MediaQuery.sizeOf(context).height
-                  ? null
-                  : 0,
-              top: 0,
-              bottom: 0,
-              child: MediaQuery.sizeOf(context).width > MediaQuery.sizeOf(context).height
-                  ? Transform.flip(
-                      flipX: true,
-                      child: SafeArea(
-                        left: false,
-                        right: false,
-                        child: const SystemVolumeButton(),
+                PositionedDirectional(
+                  top: 0,
+                  start: 0,
+                  end: 0,
+                  height: safe.top + 62,
+                  child: IgnorePointer(
+                    child: DecoratedBox(
+                      decoration: BoxDecoration(
+                        gradient: LinearGradient(
+                          begin: Alignment.topCenter,
+                          end: Alignment.bottomCenter,
+                          colors: [
+                            Colors.black.withValues(alpha: .48),
+                            Colors.transparent,
+                          ],
+                          stops: const [0, 1],
+                        ),
                       ),
-                    )
-                  : const SafeArea(
-                      left: false,
-                      right: false,
-                      child: SystemVolumeButton(),
                     ),
-            ),
-          ],
+                  ),
+                ),
+                PositionedDirectional(
+                  bottom: 0,
+                  start: 0,
+                  end: 0,
+                  height: safe.bottom + (landscape ? 42 : 122),
+                  child: IgnorePointer(
+                    child: DecoratedBox(
+                      decoration: BoxDecoration(
+                        gradient: LinearGradient(
+                          begin: Alignment.topCenter,
+                          end: Alignment.bottomCenter,
+                          colors: [
+                            Colors.transparent,
+                            Colors.black.withValues(alpha: landscape ? .30 : .58),
+                          ],
+                          stops: const [0, 1],
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+                PositionedDirectional(
+                  top: safe.top,
+                  start: 0,
+                  end: 0,
+                  child: ListenableBuilder(
+                    listenable: app,
+                    builder: (context, _) => app.importing
+                        ? const LinearProgressIndicator(minHeight: 2)
+                        : const SizedBox.shrink(),
+                  ),
+                ),
+                _KeyboardAwareBottomControls(
+                  app: app,
+                  index: _destination.index,
+                  destinations: destinations,
+                  onSelect: (index) => _select(destinations[index]),
+                ),
+                if (landscape)
+                  AnimatedPositioned(
+                    duration: MediaQuery.disableAnimationsOf(context)
+                        ? Duration.zero
+                        : const Duration(milliseconds: 240),
+                    curve: Curves.easeInOutCubic,
+                    right: 62,
+                    top: safe.top + 10,
+                    bottom: safe.bottom + 10,
+                    width: _landscapePlayerCollapsed ? 72 : playerWidth,
+                    child: LandscapeNowPlayingPane(
+                      app: app,
+                      collapsed: _landscapePlayerCollapsed,
+                      onToggleCollapsed: () => setState(
+                        () => _landscapePlayerCollapsed =
+                            !_landscapePlayerCollapsed,
+                      ),
+                    ),
+                  ),
+                Positioned(
+                  right: 0,
+                  top: 0,
+                  bottom: 0,
+                  child: SafeArea(
+                    left: false,
+                    right: false,
+                    child: const SystemVolumeButton(),
+                  ),
+                ),
+              ],
+            );
+          },
         ),
       ),
     );
@@ -828,55 +845,44 @@ class _KeyboardAwareBottomControls extends StatelessWidget {
     ];
     final safe = MediaQuery.paddingOf(context);
 
-    return LayoutBuilder(
-      builder: (context, bounds) {
-        final landscape = bounds.maxWidth > bounds.maxHeight;
-        if (landscape) {
-          return Stack(
-            fit: StackFit.expand,
-            children: [
-              Positioned(
-                left: 12,
-                right: 106,
-                bottom: safe.bottom + 8,
-                child: MiniPlayer(app: app),
-              ),
-              Positioned(
-                right: 12,
-                top: safe.top + 12,
-                bottom: safe.bottom + 12,
-                width: 82,
-                child: Center(
-                  child: LiquidDock(
-                    index: index,
-                    items: dockItems,
-                    vertical: true,
-                    onSelect: onSelect,
-                  ),
-                ),
-              ),
-            ],
-          );
-        }
-
-        return PositionedDirectional(
-          start: 12,
-          end: 12,
-          bottom: safe.bottom + 8,
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              MiniPlayer(app: app),
-              const SizedBox(height: 9),
-              LiquidDock(
+    if (isLandscapePhoneLayout(context)) {
+      return Stack(
+        fit: StackFit.expand,
+        children: [
+          Positioned(
+            left: 10,
+            top: safe.top + 12,
+            bottom: safe.bottom + 12,
+            width: 82,
+            child: Center(
+              child: LiquidDock(
                 index: index,
                 items: dockItems,
+                vertical: true,
                 onSelect: onSelect,
               ),
-            ],
+            ),
           ),
-        );
-      },
+        ],
+      );
+    }
+
+    return PositionedDirectional(
+      start: 12,
+      end: 12,
+      bottom: safe.bottom + 8,
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          MiniPlayer(app: app),
+          const SizedBox(height: 9),
+          LiquidDock(
+            index: index,
+            items: dockItems,
+            onSelect: onSelect,
+          ),
+        ],
+      ),
     );
   }
 }

@@ -1,6 +1,9 @@
 import 'dart:io';
 import 'dart:math' as math;
 
+import 'package:flutter/foundation.dart'
+    show TargetPlatform, defaultTargetPlatform, kIsWeb;
+
 // ignore: deprecated_member_use
 import 'package:flutter/material.dart';
 
@@ -12,6 +15,20 @@ export 'liquid_glass.dart';
 
 const pageInsets = EdgeInsets.fromLTRB(20, 8, 20, 24);
 const gentle = Duration(milliseconds: 240);
+
+bool isLandscapePhoneLayout(BuildContext context) {
+  final size = MediaQuery.sizeOf(context);
+  final mobilePlatform = !kIsWeb &&
+      (defaultTargetPlatform == TargetPlatform.android ||
+          defaultTargetPlatform == TargetPlatform.iOS);
+  return mobilePlatform && size.width > size.height;
+}
+
+double pageBottomInset(BuildContext context, {double portrait = 170}) =>
+    isLandscapePhoneLayout(context) ? 24 : portrait;
+
+double landscapePlayerPaneWidth(BuildContext context) =>
+    (MediaQuery.sizeOf(context).width * .37).clamp(248.0, 318.0).toDouble();
 
 extension AuralisStyle on BuildContext {
   ColorScheme get colors => Theme.of(this).colorScheme;

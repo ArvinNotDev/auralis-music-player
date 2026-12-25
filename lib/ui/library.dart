@@ -728,7 +728,7 @@ class _LibraryPageState extends State<LibraryPage> {
           key: PageStorageKey(tab),
           slivers: [
             SliverPadding(
-              padding: pageInsets.copyWith(top: _contentTop, bottom: 170),
+              padding: pageInsets.copyWith(top: _contentTop, bottom: pageBottomInset(context)),
               sliver: groupSliver(context, app, tab, groups),
             ),
           ],
@@ -816,7 +816,7 @@ class _LibraryPageState extends State<LibraryPage> {
                   ),
                 ),
                 SliverPadding(
-                  padding: pageInsets.copyWith(bottom: 170),
+                  padding: pageInsets.copyWith(bottom: pageBottomInset(context)),
                   sliver: _playbackRows(songs),
                 ),
               ],
@@ -848,7 +848,7 @@ class _LibraryPageState extends State<LibraryPage> {
   );
 
   Widget _empty(String title, String detail, {bool import = false}) => ListView(
-    padding: pageInsets.copyWith(top: _contentTop, bottom: 170),
+    padding: pageInsets.copyWith(top: _contentTop, bottom: pageBottomInset(context)),
     children: [
       BlankState(
         icon: tab.icon,
@@ -1114,7 +1114,7 @@ void openGroup(
                 ),
               ),
               SliverPadding(
-                padding: pageInsets.copyWith(bottom: 170),
+                padding: pageInsets.copyWith(bottom: pageBottomInset(context)),
                 sliver: songSliver(
                   app,
                   songs,
