@@ -373,6 +373,7 @@ Future<void> choosePlaylist(
 Future<String?> playlistName(BuildContext context, {String? initial}) =>
     showDialog<String>(
       context: context,
+      useSafeArea: true,
       builder: (_) => _PlaylistNameDialog(initial: initial),
     );
 
@@ -403,33 +404,43 @@ class _PlaylistNameDialogState extends State<_PlaylistNameDialog> {
   }
 
   @override
-  Widget build(BuildContext context) => AlertDialog(
-    scrollable: true,
-    title: Text(
-      context.t(widget.initial == null ? 'New playlist' : 'Rename playlist'),
-    ),
-    content: TextField(
-      controller: _input,
-      autofocus: true,
-      maxLength: 90,
-      textInputAction: TextInputAction.done,
-      onSubmitted: (_) => _save(),
-      decoration: InputDecoration(labelText: context.t('Playlist name')),
-    ),
-    actions: [
-      TextButton(
-        onPressed: () => Navigator.pop(context),
-        child: Text(context.t('Cancel')),
+  Widget build(BuildContext context) {
+    final landscape = isLandscapePhoneLayout(context);
+    final size = MediaQuery.sizeOf(context);
+    return AlertDialog(
+      scrollable: true,
+      insetPadding: EdgeInsets.symmetric(
+        horizontal: landscape
+            ? (size.width * .20).clamp(32.0, 120.0).toDouble()
+            : 40,
+        vertical: landscape ? 12 : 24,
       ),
-      ValueListenableBuilder<TextEditingValue>(
-        valueListenable: _input,
-        builder: (context, value, _) => FilledButton(
-          onPressed: value.text.trim().isEmpty ? null : _save,
-          child: Text(context.t(widget.initial == null ? 'Create' : 'Save')),
+      title: Text(
+        context.t(widget.initial == null ? 'New playlist' : 'Rename playlist'),
+      ),
+      content: TextField(
+        controller: _input,
+        autofocus: true,
+        maxLength: 90,
+        textInputAction: TextInputAction.done,
+        onSubmitted: (_) => _save(),
+        decoration: InputDecoration(labelText: context.t('Playlist name')),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.pop(context),
+          child: Text(context.t('Cancel')),
         ),
-      ),
-    ],
-  );
+        ValueListenableBuilder<TextEditingValue>(
+          valueListenable: _input,
+          builder: (context, value, _) => FilledButton(
+            onPressed: value.text.trim().isEmpty ? null : _save,
+            child: Text(context.t(widget.initial == null ? 'Create' : 'Save')),
+          ),
+        ),
+      ],
+    );
+  }
 }
 
 Widget playButtons(
