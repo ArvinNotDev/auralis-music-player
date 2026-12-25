@@ -52,11 +52,16 @@ class _PlayerRoute extends PageRouteBuilder<void> {
     motion.value = (motion.value - fraction).clamp(.01, 1.0);
   }
 
-  void settle(double velocity, {bool cancel = false}) {
+  void settle(
+    double velocity, {
+    bool cancel = false,
+    double dismissThreshold = .76,
+  }) {
     final motion = controller!;
     if (!cancel &&
         isCurrent &&
-        (motion.value < .76 || (motion.value < .98 && velocity > 600)) &&
+        (motion.value < dismissThreshold ||
+            (motion.value < .98 && velocity > 600)) &&
         velocity > -500) {
       navigator!.pop();
     } else if (isCurrent) {
@@ -563,9 +568,9 @@ class LandscapeNowPlayingPane extends StatelessWidget {
               child: LayoutBuilder(
                 builder: (context, bounds) {
                   final coverSide = math.min(
-                    112.0,
-                    bounds.maxHeight * .36,
-                  ).clamp(76.0, 112.0).toDouble();
+                    108.0,
+                    bounds.maxHeight * .30,
+                  ).clamp(56.0, 108.0).toDouble();
                   return Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
@@ -664,6 +669,7 @@ class LandscapeNowPlayingPane extends StatelessWidget {
                             app: app,
                             item: item,
                             compact: true,
+                            showTimeLabels: true,
                           ),
                         ),
                       ),
@@ -805,9 +811,7 @@ class _PlayerState extends State<_Player> {
 
   void _dragUpdate(DragUpdateDetails details) {
     _dragDistance += details.delta.dy;
-    if (details.delta.dy > 0) {
-      _dragRoute?.dragBy(details.delta.dy / MediaQuery.sizeOf(context).height);
-    }
+    _dragRoute?.dragBy(details.delta.dy / MediaQuery.sizeOf(context).height);
   }
 
   void _dragEnd(DragEndDetails details) {
@@ -825,7 +829,10 @@ class _PlayerState extends State<_Player> {
       if (item != null) unawaited(openLyrics(context, app, item));
       return;
     }
-    route?.settle(velocity);
+    route?.settle(
+      velocity,
+      dismissThreshold: isLandscapePhoneLayout(context) ? .88 : .76,
+    );
   }
 
   void _settle(double velocity, {bool cancel = false}) {
@@ -858,10 +865,6 @@ class _PlayerState extends State<_Player> {
       ),
       child: GestureDetector(
         behavior: HitTestBehavior.opaque,
-        onVerticalDragStart: _dragStart,
-        onVerticalDragUpdate: _dragUpdate,
-        onVerticalDragEnd: _dragEnd,
-        onVerticalDragCancel: () => _settle(0, cancel: true),
         onTap: () => openLyrics(context, app, item),
         child: Semantics(
           button: true,
@@ -943,6 +946,7 @@ class _PlayerState extends State<_Player> {
                     app: app,
                     item: item,
                     compact: true,
+                    showTimeLabels: true,
                   ),
                   const SizedBox(height: 4),
                   _PlayerTransportControls(app: app, compact: true),
@@ -1111,13 +1115,7 @@ class _PlayerState extends State<_Player> {
 
   Widget _header(BuildContext context, MediaItem? item) => Padding(
     padding: const EdgeInsetsDirectional.fromSTEB(16, 8, 12, 0),
-    child: GestureDetector(
-      behavior: HitTestBehavior.translucent,
-      onVerticalDragStart: _dragStart,
-      onVerticalDragUpdate: _dragUpdate,
-      onVerticalDragEnd: _dragEnd,
-      onVerticalDragCancel: () => _settle(0, cancel: true),
-      child: Column(
+    child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
           Container(
@@ -1191,7 +1189,6 @@ class _PlayerState extends State<_Player> {
           ),
         ],
       ),
-    ),
   );
 }
 
@@ -1632,7 +1629,13 @@ class _PlayerOptionsMenu extends StatelessWidget {
       color: context.colors.surfaceContainerHigh,
       surfaceTintColor: Colors.transparent,
       shadowColor: Colors.black.withValues(alpha: .32),
-      constraints: const BoxConstraints(minWidth: 232, maxWidth: 276),
+      constraints: BoxConstraints(
+        minWidth: 232,
+        maxWidth: 276,
+        maxHeight: isLandscapePhoneLayout(context)
+            ? MediaQuery.sizeOf(context).height * .78
+            : double.infinity,
+      ),
       padding: EdgeInsets.zero,
       menuPadding: const EdgeInsets.symmetric(vertical: 7),
       popUpAnimationStyle: MediaQuery.disableAnimationsOf(context)
@@ -2340,11 +2343,13 @@ class _Timeline extends StatefulWidget {
     required this.app,
     required this.item,
     this.compact = false,
+    this.showTimeLabels = false,
     super.key,
   });
   final AppController app;
   final MediaItem item;
   final bool compact;
+  final bool showTimeLabels;
   @override
   State<_Timeline> createState() => _TimelineState();
 }
@@ -2437,7 +2442,7 @@ class _TimelineState extends State<_Timeline> {
                       onChangeEnd: duration <= Duration.zero ? null : _commit,
                     ),
                   ),
-                  if (!widget.compact)
+                  if (!widget.compact || widget.showTimeLabels)
                     Padding(
                       padding: const EdgeInsets.only(top: 1),
                       child: Row(
@@ -2448,7 +2453,11 @@ class _TimelineState extends State<_Timeline> {
                               Duration(milliseconds: value.round()),
                             ),
                             style: _scrub == null
-                                ? context.muted
+                                ? (widget.compact
+                                      ? context.type.labelSmall?.copyWith(
+                                          color: context.colors.onSurfaceVariant,
+                                        )
+                                      : context.muted)
                                 : context.type.bodyMedium?.copyWith(
                                     color: context.colors.primary,
                                     fontWeight: FontWeight.w700,
@@ -2469,7 +2478,11 @@ class _TimelineState extends State<_Timeline> {
                                 _remaining && duration > Duration.zero
                                     ? '−${context.time(duration - Duration(milliseconds: value.round()))}'
                                     : context.time(duration),
-                                style: context.muted,
+                                style: widget.compact
+                                    ? context.type.labelSmall?.copyWith(
+                                        color: context.colors.onSurfaceVariant,
+                                      )
+                                    : context.muted,
                               ),
                             ),
                           ),
