@@ -375,7 +375,10 @@ class _ThemeEditorPageState extends State<ThemeEditorPage> {
     final selected = await sheet<Color>(
       context,
       context.t(label),
-      (_) => _ColorPickerContents(initialColor: current),
+      (_, scrollController) => _ColorPickerContents(
+        initialColor: current,
+        scrollController: scrollController,
+      ),
       fraction: .9,
     );
     if (!mounted || selected == null) return;
@@ -839,9 +842,13 @@ class _ColorRoleTile extends StatelessWidget {
 }
 
 class _ColorPickerContents extends StatefulWidget {
-  const _ColorPickerContents({required this.initialColor});
+  const _ColorPickerContents({
+    required this.initialColor,
+    required this.scrollController,
+  });
 
   final Color initialColor;
+  final ScrollController scrollController;
 
   @override
   State<_ColorPickerContents> createState() => _ColorPickerContentsState();
@@ -889,6 +896,7 @@ class _ColorPickerContentsState extends State<_ColorPickerContents> {
 
   @override
   Widget build(BuildContext context) => SingleChildScrollView(
+    controller: widget.scrollController,
     keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
     padding: const EdgeInsets.fromLTRB(18, 5, 18, 18),
     child: Column(
